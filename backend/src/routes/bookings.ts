@@ -576,6 +576,27 @@ router.get('/me', authenticateToken, async (req: Request, res: Response) => {
  *                   items: { $ref: '#/components/schemas/Listing' }
  */
 // Get provider's bookings
+/**
+ * @openapi
+ * /bookings/provider/waiting:
+ *   get:
+ *     summary: How many booking requests wait for this host's Accept or Decline (the Bookings tab badge)
+ *     description: Same rule as `awaiting_host` on GET /bookings/provider, without building the list.
+ *     tags: [Bookings]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ waiting: number }" }
+ */
+router.get('/provider/waiting', authenticateToken, async (req: Request, res: Response) => {
+  const owners = await ownListingIds(req.user.id);
+  const rows = await db.select({ type: schema.listings.type, providerId: schema.listings.providerId })
+    .from(schema.bookings)
+    .innerJoin(schema.listings, eq(schema.listings.id, schema.bookings.listingId))
+    .where(and(inArray(schema.listings.providerId, owners), eq(schema.bookings.status, 'pending_payment')));
+  const hosts = await realHostIds(rows.map((r) => r.providerId));
+  res.json({ waiting: rows.filter((r) => approvalRequired(r.type, r.providerId, hosts)).length });
+});
+
 router.get('/provider', authenticateToken, async (req: Request, res: Response) => {
   const possibleProviderIds = await ownListingIds(req.user.id);
 

@@ -9,6 +9,7 @@ import { toPublicUser } from '../lib/publicUser';
 import { assignReferralCode, countReferrals } from '../lib/referrals';
 import { readProfilePatch } from '../lib/travellerProfile';
 import { readAccountPatch } from '../lib/accountFields';
+import { businessFollowsAccountPhoto } from '../lib/profilePhoto';
 import { travellerDashboard } from '../lib/travellerDashboard';
 
 const router = Router();
@@ -94,6 +95,8 @@ router.patch('/me', authenticateToken, async (req: Request, res: Response) => {
   if (Object.keys(updateFields).length > 0) {
     await db.update(schema.users).set(updateFields).where(eq(schema.users.id, req.user.id));
   }
+  // One photo per person: a host's business photo follows (lib/profilePhoto.ts).
+  if (account.patch.avatar !== undefined) await businessFollowsAccountPhoto(req.user.id, account.patch.avatar);
 
   const [updatedUser] = await db.select().from(schema.users).where(eq(schema.users.id, req.user.id)).limit(1);
   res.json({ user: toPublicUser(updatedUser) });

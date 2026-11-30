@@ -1,6 +1,6 @@
 /**
  * Each category's page title (in the prototype's words) and its address. Shared by the category
- * page's heading and the breadcrumb (components/PageBack), so both name a category the same way.
+ * page's heading and the back button's fallback (components/PageBack).
  */
 export const CATEGORY_TITLE: Record<string, [string, string]> = {
   homestay: ['home.tile.stays', 'Homestay'],

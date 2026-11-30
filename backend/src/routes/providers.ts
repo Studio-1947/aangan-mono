@@ -7,6 +7,7 @@ import { assignSlug, pagePath, PAGE_TYPES } from '../lib/providerSlug';
 import { buildHostPage, hostBadges, hostIsPublic } from '../lib/hostPage';
 import { hostStats } from '../lib/hostStats';
 import { optionalUser } from '../middleware/auth';
+import { accountFollowsBusinessPhoto } from '../lib/profilePhoto';
 import { kindsOf, listingFieldsOf, missingMandatory, profileKeysFor, profilePatchForKinds, profilePatchFrom, PROPERTY_FIELDS, startingPriceFor, themeOf } from '../lib/hostProfile';
 import { isHostApprovalPending, isHostPlanLive } from '../lib/hostPlan';
 import { graceStateFor, publishFirstListing } from '../lib/hostGrace';
@@ -831,6 +832,13 @@ router.patch('/me', authenticateToken, async (req: Request, res: Response) => {
       }
       if (Object.keys(next).length) await db.update(schema.listings).set(next).where(eq(schema.listings.id, l.id));
     }
+  }
+  // One photo per person (lib/profilePhoto.ts): a new business photo is also the main owner's own.
+  // Only on a real change: the form sends host_avatar on every save, and an unchanged (or empty)
+  // one must not wipe an account photo set elsewhere. A co-owner's change stays the business's.
+  if (host!.access === 'owner' && typeof businessPatch.host_avatar === 'string'
+    && businessPatch.host_avatar !== (provider.extras?.host_avatar || '')) {
+    await accountFollowsBusinessPhoto(provider.userId, businessPatch.host_avatar);
   }
   // Moving the pin voided its verification, which a homestay's "verified" status depends on.
   if (body.latitude !== undefined || body.longitude !== undefined) {

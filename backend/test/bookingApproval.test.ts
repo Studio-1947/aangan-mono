@@ -61,9 +61,13 @@ describe('host approval before a booking can be confirmed', () => {
 
       const hostView = await request(app).get('/api/bookings/provider').set(auth(hostToken));
       expect(hostView.body.items.find((b: any) => b.id === booking.id).awaiting_host).toBe(true);
+      // The Bookings tab badge counts it, and stops once the host has answered.
+      const badge = async () => (await request(app).get('/api/bookings/provider/waiting').set(auth(hostToken))).body.waiting;
+      expect(await badge()).toBe(1);
 
       const accepted = await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(hostToken));
       expect(accepted.status).toBe(200);
+      expect(await badge()).toBe(0);
       // No guest step: the host's yes is the confirmation.
       expect(accepted.body.booking.status).toBe('confirmed');
 
@@ -94,6 +98,7 @@ describe('host approval before a booking can be confirmed', () => {
     // Not sent: the host does not see it, cannot accept it, and it is not in My Trips.
     const hostBefore = await request(app).get('/api/bookings/provider').set(auth(hostToken));
     expect(hostBefore.body.items.find((b: any) => b.id === booking.id)).toBeUndefined();
+    expect((await request(app).get('/api/bookings/provider/waiting').set(auth(hostToken))).body.waiting).toBe(0);
     const early = await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(hostToken));
     expect(early.status).toBe(409);
     expect(early.body.code).toBe('not_sent');

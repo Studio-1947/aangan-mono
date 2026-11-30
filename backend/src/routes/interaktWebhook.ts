@@ -98,6 +98,12 @@ router.post('/', async (req: Request, res: Response) => {
   const eventType = [payload.event, payload.eventType, payload.type].find((value) => typeof value === 'string');
   const eventData = payload.data as Record<string, unknown> | undefined;
   const message = eventData?.message as Record<string, unknown> | undefined;
+  const record = (value: unknown) =>
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
+  // A quick-reply click carries the reference only in data.message.meta_data.source_data; the
+  // call-to-action variant puts it in a top-level `event` object.
+  const sourceData = record(record(message?.meta_data)?.source_data);
+  const clickEvent = record(payload.event);
   const callbackData = [
     payload.callbackData,
     payload.callback_data,
@@ -105,13 +111,23 @@ router.post('/', async (req: Request, res: Response) => {
     eventData?.callback_data,
     message?.callbackData,
     message?.callback_data,
+    sourceData?.callback_data,
+    sourceData?.callbackData,
+    clickEvent?.callbackData,
+    clickEvent?.callback_data,
   ]
     .find((value) => typeof value === 'string');
+  // The CTA-style envelope names its event in `event`, an object, not a string.
+  const isClick = eventType === CLICK_EVENT || typeof clickEvent?.click_type === 'string' || typeof message?.click_type === 'string';
 
   // A host tapping Accept or Decline on a booking request.
   const requestId = typeof callbackData === 'string' ? parseRequestCallback(callbackData) : null;
-  if (eventType === CLICK_EVENT && requestId) {
-    const choice = buttonChoice(eventData ?? payload);
+  if (isClick && requestId) {
+    // The tapped label sits in button_text; read it first, because the message itself also lists
+    // both buttons, which would make a whole-payload search see Accept and Decline at once.
+    const tapped = [message?.button_text, clickEvent?.button_text, record(record(message?.button_payload)?.payload)?.text]
+      .find((value) => typeof value === 'string');
+    const choice = (typeof tapped === 'string' ? buttonChoice({ button: tapped }) : null) ?? buttonChoice(eventData ?? payload);
     if (!choice) {
       // Only key names: enough to see where Interakt put the label, nothing about the person.
       log.warn(`[interakt webhook] click on booking request ${requestId} without a readable Accept/Decline (data keys: ${Object.keys(eventData ?? {}).join(',')})`);

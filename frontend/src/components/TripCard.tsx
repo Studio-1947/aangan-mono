@@ -10,6 +10,7 @@ import { Bell, CircleNotch as Loader2, MapPin, X } from '@phosphor-icons/react';
 import { Button, ButtonA, FieldError, Status, TextArea } from '@/components/ag';
 import CancelSheet, { reasonLine, type CancelMode } from '@/components/CancelSheet';
 import { niceTime } from '@/lib/tripTime';
+import FeedbackSent from '@/components/FeedbackSent';
 
 const IconCheck = () => <AgIcon name="check" />;
 
@@ -92,12 +93,14 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
   const [problemOpen, setProblemOpen] = useState(false);
   const [problem, setProblem] = useState('');
   const [problemState, setProblemState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [problemSheet, setProblemSheet] = useState(false);
   const sendProblem = async () => {
     if (problem.trim().length < 5) return;
     setProblemState('sending');
     try {
       await api.post('/feedback/aangan', { message: `Problem with this booking: ${problem.trim()}`, booking_id: b.id });
       setProblemState('sent');
+      setProblemSheet(true);
       setProblem('');
     } catch {
       setProblemState('error');
@@ -281,7 +284,11 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       {/* A no-show the guest disputes is reported the same way. */}
       {(b.status === 'confirmed' || noShow) && (
         problemState === 'sent' ? (
-          <p className="text-sm text-[var(--ok)]" data-testid={`problem-sent-${b.id}`}>{t('trips.problem_sent')}</p>
+          <>
+            <p className="text-sm text-[var(--ok)]" data-testid={`problem-sent-${b.id}`}>{t('trips.problem_sent')}</p>
+            <FeedbackSent open={problemSheet} onClose={() => setProblemSheet(false)} testid={`problem-sent-sheet-${b.id}`}
+              title={t('feedbackSent.problem_title', 'Problem reported')} body={t('trips.problem_sent')} />
+          </>
         ) : problemOpen ? (
           <div className="flex flex-col gap-2" data-testid={`problem-form-${b.id}`}>
             <TextArea id={`problem-${b.id}`} label={t('trips.problem_title')} value={problem} onChange={(e) => setProblem(e.target.value)} rows={3} maxLength={1900}

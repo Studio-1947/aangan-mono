@@ -1,9 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Icon, type IconName } from '@/components/ag/Icon';
+import api from '@/lib/api';
+
+/** The Bookings badge's last count and when it was read (shared across page changes, as the bell's). */
+let lastWaiting = 0;
+let lastWaitingCheck = 0;
 
 type Tab = { key: string; to: string; match: string[]; label: string; icon: IconName; badge?: number };
 
@@ -22,12 +27,35 @@ export default function BottomNav() {
   const here = pathname + search;
   const isActive = (m: string[]) => m.some((x) => (x.includes('?') ? here.startsWith(x) : x.endsWith('/') ? pathname.startsWith(x) && !here.startsWith('/provider/dashboard?s=bookings') : pathname === x && !new URLSearchParams(search).get('s')));
   const savedCount = useFavorites().ids.size;
-  // In host mode the Account tab shows the business profile photo (provider.extras.host_avatar,
-  // set on Account > Business profile), falling back to the traveller photo; same for the initial.
-  const avatar: string | undefined = (isHostMode && provider?.extras?.host_avatar) || user?.avatar || undefined;
+  // One photo per person, in both modes (2026-11-30): the account photo, which a main owner's business
+  // photo is kept equal to on the server; the business photo only while the account has none.
+  const avatar: string | undefined = user?.avatar || (isHostMode && provider?.extras?.host_avatar) || undefined;
   const initialName: string | undefined = (isHostMode && (provider?.extras?.host_name || provider?.business_name)) || user?.name;
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => { setAvatarError(false); }, [avatar]);
+
+  // Business mode: how many booking requests wait for Accept or Decline, on the Bookings tab, read
+  // like the bell's count: on every page change (at most every 30 s), every 60 s while the app is
+  // open, and when the dashboard reloads its bookings (an Accept or Decline).
+  const [waiting, setWaiting] = useState(lastWaiting);
+  // A reply is kept while the same host is still signed in and in Business mode, even if the effect
+  // re-ran meanwhile (a page change), as the bell does (Header.tsx).
+  const waitingFor = useRef<string | undefined>(undefined);
+  waitingFor.current = isHostMode ? user?.id : undefined;
+  useEffect(() => {
+    if (!isHostMode || !user) { lastWaiting = 0; lastWaitingCheck = 0; setWaiting(0); return undefined; }
+    const forUser = user.id;
+    const read = () => {
+      lastWaitingCheck = Date.now();
+      api.get('/bookings/provider/waiting')
+        .then(({ data }) => { if (waitingFor.current !== forUser) return; lastWaiting = Number(data.waiting) || 0; setWaiting(lastWaiting); })
+        .catch(() => {});
+    };
+    if (Date.now() - lastWaitingCheck > 30_000) read();
+    window.addEventListener('aangan:bookings', read);
+    const every = window.setInterval(() => { if (document.visibilityState === 'visible') read(); }, 60_000);
+    return () => { window.clearInterval(every); window.removeEventListener('aangan:bookings', read); };
+  }, [isHostMode, user?.id, pathname]);
 
   // Hosts keep the traveller's five tabs, as in the prototype; My trip becomes Bookings. Home is the
   // same Home feed on both sides (2026-11-27: hosts want to watch it); the Business dashboard opens
@@ -36,7 +64,7 @@ export default function BottomNav() {
     ? [
         { key: 'home', to: '/', match: ['/'], label: t('nav.home'), icon: 't_home' },
         { key: 'feed', to: '/feed', match: ['/feed'], label: t('nav.feed_tab'), icon: 't_feed' },
-        { key: 'trips', to: '/provider/dashboard?s=bookings', match: ['/provider/dashboard?s=bookings'], label: t('host.bookings_tab', 'Bookings'), icon: 't_trip' },
+        { key: 'trips', to: '/provider/dashboard?s=bookings', match: ['/provider/dashboard?s=bookings'], label: t('host.bookings_tab', 'Bookings'), icon: 't_trip', badge: waiting },
         { key: 'saved', to: '/saved', match: ['/saved'], label: t('nav.saved'), icon: 't_saved', badge: savedCount },
         { key: 'account', to: '/dashboard', match: ['/dashboard', '/provider/', '/my-listings'], label: t('nav.account'), icon: 't_me' },
       ]

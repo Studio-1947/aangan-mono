@@ -98,6 +98,30 @@ describe('Accept / Decline from the WhatsApp request message', () => {
     expect(row.declined ?? true).toBeTruthy();
   });
 
+  it('reads a quick-reply tap shaped as Interakt documents it', async () => {
+    const { guest, id } = await sentRequest('Documented Tap', 55);
+    // Interakt's sample: reference only in meta_data.source_data, and the message itself still
+    // lists both buttons, so the tapped label must come from button_text.
+    const tap = signed({
+      version: '1.0',
+      type: 'message_api_clicked',
+      data: {
+        customer: { channel_phone_number: '919800000000' },
+        message: {
+          id: 'interakt-message-id',
+          message_content_type: 'Template',
+          click_type: 'QR',
+          button_text: 'Decline',
+          button_payload: { payload: { type: 'QUICK_REPLY', text: 'Decline' } },
+          message: { buttons: [{ type: 'QUICK_REPLY', text: 'Accept' }, { type: 'QUICK_REPLY', text: 'Decline' }] },
+          meta_data: { source: 'PublicInterakt', source_data: { callback_data: `aangan:req:${id}` } },
+        },
+      },
+    });
+    expect((await post(tap)).status).toBe(200);
+    expect(await statusOf(guest, id)).toBe('cancelled');
+  });
+
   it('a stale Decline never cancels a booking that is already confirmed', async () => {
     const { hostToken, guest, id } = await sentRequest('Stale Decline', 60);
     await request(app).patch(`/api/bookings/${id}/confirm`).set('Authorization', `Bearer ${hostToken}`).expect(200);

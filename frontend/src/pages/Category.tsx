@@ -77,7 +77,7 @@ const EYEBROW: Record<string, [string, string]> = {
   event: ['home.eyebrow_events', 'Celebrate'],
   biodiversity: ['home.eyebrow_nature', 'Wild side'],
 };
-// Titles live in lib/categoryNames so the breadcrumb names each category the same way.
+// Titles live in lib/categoryNames, shared with the back button's fallback (components/PageBack).
 const HEAD: Record<string, { eyebrow: [string, string]; title: [string, string] }> = Object.fromEntries(
   Object.entries(EYEBROW).map(([k, eyebrow]) => [k, { eyebrow, title: CATEGORY_TITLE[k] }]),
 );

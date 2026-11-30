@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { rateLimiter } from '../middleware/rateLimiter';
 import { makeToken } from '../middleware/auth';
 import { toPublicUser } from '../lib/publicUser';
+import { businessFollowsAccountPhoto } from '../lib/profilePhoto';
 import { log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
 
@@ -155,12 +156,15 @@ router.post(
       // Masked like every other log line that names a person (BUG-17).
       log.info(`[auth/google] Created new user ${user.id} via Google (${maskEmail(payload.email)})`);
     } else {
-      // Returning user  update avatar from Google if it changed.
-      if (payload.picture && payload.picture !== user.avatar) {
+      // Returning user: refresh the Google picture, but never over a photo they uploaded themselves
+      // (it is also their business photo, lib/profilePhoto.ts). Only none, or an older Google one.
+      const fromGoogle = !user.avatar || /^https:\/\/[^/]*googleusercontent\.com\//i.test(user.avatar);
+      if (payload.picture && payload.picture !== user.avatar && fromGoogle) {
         await db.update(schema.users)
           .set({ avatar: payload.picture })
           .where(eq(schema.users.id, user.id));
         user = { ...user, avatar: payload.picture };
+        await businessFollowsAccountPhoto(user.id, payload.picture);
       }
     }
 

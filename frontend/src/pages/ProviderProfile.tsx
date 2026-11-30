@@ -115,7 +115,7 @@ export default function ProviderProfile() {
   const { home_delivery: deliveryOn } = useAppStatus(); // TEMPORARY(legal-pause)
   useSeo({ title: t('hostProfile.title') });
   const nav = useNavigate();
-  const { user, loading: authLoading, provider, refreshProvider } = useAuth();
+  const { user, loading: authLoading, provider, refreshProvider, refresh } = useAuth();
 
   const [p, setP] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -160,7 +160,8 @@ export default function ProviderProfile() {
       contact_phone: provider.contact_phone || '',
       // The business page's cover (the public /business page); each listing can have its own on its page.
       cover: (provider.images || [])[0] || '',
-      host_avatar: e.host_avatar || '',
+      // One photo per person: a main owner without a business photo yet starts from their own.
+      host_avatar: e.host_avatar || (provider.user_id === user?.id ? user?.avatar || '' : ''),
       host_name: e.host_name || '',
       whatsapp: e.whatsapp || '',
       // An empty WhatsApp means "same as the phone" (the server and the public page read it so).
@@ -310,7 +311,8 @@ export default function ProviderProfile() {
     try {
       const { data } = await api.patch('/providers/me', body);
       setP((prev: any) => ({ ...prev, ...data.provider }));
-      await refreshProvider();
+      // refresh() reloads the account too: the business photo is also the owner's own photo.
+      await refresh();
       await loadListings();
       setMsg({ ok: true, text: t('hostProfile.saved') });
     } catch (e: any) {

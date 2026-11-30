@@ -22,7 +22,7 @@ import { DIETS, FOODS, GENDERS, PLACE_INTERESTS, TRAVELLER_TYPES, ageFromBirthYe
 export default function EditProfile() {
   const { t } = useTranslation();
   useSeo({ title: t('nav.edit_profile'), noindex: true });
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, setUser, refreshProvider } = useAuth();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const setup = sp.get('setup') === '1';
@@ -107,6 +107,8 @@ export default function EditProfile() {
         diet: form.diet || null,
       });
       setUser(data.user);
+      // A host's business photo follows the account photo on the server; reload it for Business mode.
+      if (data.user?.role === 'provider') await refreshProvider();
       toast.success(t('ui.editProfile.saved'));
       nav(next);
     } catch (e: any) {

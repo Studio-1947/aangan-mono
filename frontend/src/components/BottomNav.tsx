@@ -22,9 +22,9 @@ export default function BottomNav() {
   const here = pathname + search;
   const isActive = (m: string[]) => m.some((x) => (x.includes('?') ? here.startsWith(x) : x.endsWith('/') ? pathname.startsWith(x) && !here.startsWith('/provider/dashboard?s=bookings') : pathname === x && !new URLSearchParams(search).get('s')));
   const savedCount = useFavorites().ids.size;
-  // In host mode the Account tab shows the business profile photo (provider.extras.host_avatar,
-  // set on Account > Business profile), falling back to the traveller photo; same for the initial.
-  const avatar: string | undefined = (isHostMode && provider?.extras?.host_avatar) || user?.avatar || undefined;
+  // One photo per person, in both modes (2026-11-30): the account photo, which a main owner's business
+  // photo is kept equal to on the server; the business photo only while the account has none.
+  const avatar: string | undefined = user?.avatar || (isHostMode && provider?.extras?.host_avatar) || undefined;
   const initialName: string | undefined = (isHostMode && (provider?.extras?.host_name || provider?.business_name)) || user?.name;
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => { setAvatarError(false); }, [avatar]);

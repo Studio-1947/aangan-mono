@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Copy, Medal, Star } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import InviteHostLink from '@/components/provider/InviteHostLink';
+import FeedbackSent from '@/components/FeedbackSent';
 import api from '@/lib/api';
 import { fetchFavorites } from '@/lib/favorites';
 import PointsRules, { travellerPointsRows } from '@/components/PointsRules';
@@ -59,6 +60,7 @@ export default function TravellerPanels() {
   const [saved, setSaved] = useState<number | null>(null);
   const [fb, setFb] = useState({ rating: 0, message: '' });
   const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -86,7 +88,7 @@ export default function TravellerPanels() {
     try {
       await api.post('/feedback/aangan', { message: fb.message.trim(), rating: fb.rating || null });
       setFb({ rating: 0, message: '' });
-      toast.success(t('ui.travellerPanels.feedback_thanks'));
+      setSent(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.detail || t('ui.travellerPanels.feedback_failed'));
     } finally {
@@ -202,6 +204,7 @@ export default function TravellerPanels() {
           </Button>
         </form>
       </Box>
+      <FeedbackSent open={sent} onClose={() => setSent(false)} body={t('ui.travellerPanels.feedback_thanks')} />
     </div>
   );
 }

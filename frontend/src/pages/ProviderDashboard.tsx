@@ -24,6 +24,7 @@ import { Box, Button, ButtonA, ButtonLink, Chip, Chips, MenuIcon, PageHead, SecH
 import { Icon } from '@/components/ag/Icon';
 import { themeVars, useMode } from '@/lib/theme';
 import { isFreeHostType } from '@/lib/prices';
+import FeedbackSent from '@/components/FeedbackSent';
 
 type View = 'main' | 'bookings' | 'documents';
 
@@ -90,6 +91,7 @@ function ProviderDashboardPage() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState(false);
   const feedbackRef = useRef<HTMLFormElement>(null);
   // Opened at the foot of the page: bring the whole form into view above the tab bar, cursor in the box.
   useEffect(() => {
@@ -254,6 +256,10 @@ function ProviderDashboardPage() {
       const { data } = await api.post('/host-feedback', { message: feedbackMessage });
       setFeedback((items) => [data.feedback, ...items]);
       setFeedbackMessage('');
+      setFeedbackOpen(false);
+      setFeedbackSent(true);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.detail || t('ui.travellerPanels.feedback_failed', 'Could not send. Try again.'));
     } finally { setSendingFeedback(false); }
   };
 
@@ -337,6 +343,7 @@ function ProviderDashboardPage() {
           {t('pd.feedback_open')} <CaretDown size={14} weight="bold" className="inline align-middle" aria-hidden="true" />
         </Button>
       )}
+      <FeedbackSent open={feedbackSent} onClose={() => setFeedbackSent(false)} testid="host-feedback-sent" />
     </div>
   );
 

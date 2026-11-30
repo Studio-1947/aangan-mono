@@ -193,6 +193,12 @@
     "onboard": "List your business",
     "not_found": "Page not found"
   },
+  "feedbackSent": {
+    "title": "Feedback sent",
+    "body": "Thank you! The aangan team reads every note.",
+    "problem_title": "Problem reported",
+    "done": "Done"
+  },
   "common": {
     "price_on_request": "Ask for price",
     "book_now": "Reserve",

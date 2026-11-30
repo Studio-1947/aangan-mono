@@ -144,54 +144,12 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
 
   // Only the documents that are needed (the prototype's short list: an ID and one photo).
   const kycItems = profile.checklist.filter(c => c.kind === 'kyc' && c.required);
-  const profileItems = profile.checklist.filter(c => c.kind === 'profile');
-  const pct = Math.max(0, Math.min(100, Math.round(profile.completion_percent || 0)));
 
   return (
     <>
-      {/* provider.js documents screen: "Profile completion" with the bar and what is left. */}
-      <Box as="section" data-testid="kyc-completion">
-        <h2>{t('kyc.verifyProgress', 'Getting the Verified tick')}</h2>
-        <div className="ag-host-pct">
-          <span className="ag-host-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('kyc.verifyProgress', 'Getting the Verified tick')}><i style={{ width: `${pct}%` }} /></span>
-          <b>{pct}%</b>
-        </div>
-        <FieldError>{error}</FieldError>
-        {profileItems.length > 0 && (
-          <>
-            <span className="ag-small">{t('kyc.completeYourListing')}</span>
-            <ul className="ag-host-dots">
-              {profileItems.map(item => (
-                <li key={item.key} className={item.state === 'done' ? 'done' : undefined}>
-                  <span className="d" aria-hidden="true">{item.state === 'done' ? <Icon name="check" /> : '•'}</span>
-                  <div className="min-w-0 flex-1">
-                    <span>{checklistLabel(t, item, businessType)}</span>
-                    {/* Not done yet: a link straight to where it is fixed on the Business profile. */}
-                    {!item.action && item.state !== 'done' && FIX_AT[item.key] && (
-                      <Link to={`/provider/profile#${FIX_AT[item.key] === 'prices' && (businessType === 'cafe' || businessType === 'shop') ? 'menu' : FIX_AT[item.key]}`}
-                        className="ag-host-fix" data-testid={`kyc-fix-${item.key}`}>
-                        {t(`kyc.fix.${item.key}`, FIX_LABEL[item.key])} <Icon name="arrowne" />
-                      </Link>
-                    )}
-                    {/* Each listing verifies its own place, on its page (link, phone, or both). */}
-                    {item.action && item.state !== 'done' && item.listing_id && (
-                      <Link to={`/provider/listings/${item.listing_id}#location`} className="ag-host-fix" data-testid="kyc-fix-location">
-                        {t('lv.verify', 'Verify this place')} <Icon name="arrowne" />
-                      </Link>
-                    )}
-                    {item.action && item.state !== 'done' && !item.listing_id && (
-                      <LocationCheck action={item.action} onDone={async () => { await load().catch(() => {}); }} />
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Box>
-
       <Box as="section">
         <h2>{t('kyc.verification')}</h2>
+        <FieldError>{error}</FieldError>
         {/* What the upload takes, before a host picks a file (the server's own limits, routes/kyc.ts). */}
         <p className="ag-small" data-testid="kyc-docs-help">{t('kyc.verificationHelp')}</p>
         <ReviewBanner status={profile.verification?.status} allDone={kycItems.length > 0 && kycItems.every(i => i.state === 'done')} />
@@ -202,6 +160,7 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
             const label = checklistLabel(t, item, businessType);
             const pct = progress[item.key];
             const uploading = busyKey === item.key && pct !== undefined;
+            const submitted = item.state === 'in_review' && !!doc && busyKey !== item.key;
             return (
               <li key={item.key} className="ag-host-docrow" data-testid={`kyc-doc-${item.key}`}>
                 <div className="top">
@@ -222,8 +181,14 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
                     </div>
                   </div>
                   <div className="acts">
+                    {/* Sent and waiting on the team: a Submitted pill where the button was, Replace stays as a quiet link. */}
+                    {submitted && (
+                      <Status tone="info" data-testid={`kyc-doc-submitted-${item.key}`}>
+                        <Icon name="check" size={14} /> {t('kyc.submitted', 'Submitted')}
+                      </Status>
+                    )}
                     {/* A label styled as a button, so the file picker opens from it. */}
-                    <label className="ag-btn ag-host-upl cursor-pointer">
+                    <label className={`ag-btn${submitted ? ' text' : ''} ag-host-upl cursor-pointer`}>
                       <Icon name="download" />
                       <span>{busyKey === item.key ? (uploading && pct >= 100 ? t('kyc.saving', 'Saving…') : t('kyc.uploading')) : (item.state === 'missing' ? t('kyc.upload') : t('kyc.replace'))}</span>
                       <input
@@ -273,6 +238,67 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
         </ul>
       </Box>
     </>
+  );
+}
+
+/** A listing's parts that each checklist item is fixed in, on the listing's own edit page. */
+const PART_ON_LISTING: Record<string, string> = { description: 'details', photos: 'photos', price: 'prices', location: 'location' };
+
+/**
+ * "Getting the Verified tick": the bar and what is left (description, photos, price, location),
+ * shown on a listing's edit page (moved off the Documents screen, 2026-11-30). A part of this
+ * listing opens in place through `openPart`; another listing's location links to that listing.
+ */
+export function VerifyProgress({ listingId, openPart, version = 0 }: { listingId: string; openPart: (part: string) => void; version?: number }) {
+  const { t } = useTranslation();
+  const businessType = (useAuth() as any).provider?.business_type as string | undefined;
+  const [profile, setProfile] = useState<KycProfile | null>(null);
+  const load = () => getMyProfile().then(setProfile);
+  // Reloads whenever the page saves or a location is verified (the page bumps `version`).
+  useEffect(() => { load().catch(() => setProfile(null)); }, [listingId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!profile) return null;
+  const items = profile.checklist.filter(c => c.kind === 'profile');
+  if (!items.length) return null;
+  const pct = Math.max(0, Math.min(100, Math.round(profile.completion_percent || 0)));
+  const fixHere = (part: string, label: string, testid: string) => (
+    <button type="button" className="ag-host-fix" data-testid={testid} onClick={() => openPart(part)}>
+      {label} <Icon name="arrowne" />
+    </button>
+  );
+
+  return (
+    <Box as="section" data-testid="kyc-completion">
+      <h2>{t('kyc.verifyProgress', 'Getting the Verified tick')}</h2>
+      <div className="ag-host-pct">
+        <span className="ag-host-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('kyc.verifyProgress', 'Getting the Verified tick')}><i style={{ width: `${pct}%` }} /></span>
+        <b>{pct}%</b>
+      </div>
+      <span className="ag-small">{t('kyc.completeYourListing')}</span>
+      <ul className="ag-host-dots">
+        {items.map(item => (
+          <li key={item.key} className={item.state === 'done' ? 'done' : undefined}>
+            <span className="d" aria-hidden="true">{item.state === 'done' ? <Icon name="check" /> : '•'}</span>
+            <div className="min-w-0 flex-1">
+              <span>{checklistLabel(t, item, businessType)}</span>
+              {!item.action && item.state !== 'done' && FIX_AT[item.key] && PART_ON_LISTING[item.key]
+                && fixHere(PART_ON_LISTING[item.key], t(`kyc.fix.${item.key}`, FIX_LABEL[item.key]), `kyc-fix-${item.key}`)}
+              {/* Each listing verifies its own place: this one here, another on its own page. */}
+              {item.action && item.state !== 'done' && item.listing_id === listingId
+                && fixHere('location', t('lv.verify', 'Verify this place'), 'kyc-fix-location')}
+              {item.action && item.state !== 'done' && item.listing_id && item.listing_id !== listingId && (
+                <Link to={`/provider/listings/${item.listing_id}#location`} className="ag-host-fix" data-testid="kyc-fix-location">
+                  {t('lv.verify', 'Verify this place')} <Icon name="arrowne" />
+                </Link>
+              )}
+              {item.action && item.state !== 'done' && !item.listing_id && (
+                <LocationCheck action={item.action} onDone={async () => { await load().catch(() => {}); }} />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Box>
   );
 }
 

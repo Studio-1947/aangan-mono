@@ -7,6 +7,10 @@
  * the card and "₹1,000 per night, sleeps 2" on the room read as a contradiction, so a homestay
  * with priced rooms leads with its cheapest room, per room per night, and the per-person rate is
  * only shown for a homestay without rooms.
+ *
+ * Rooms may also be priced per person (user decision 2026-11-30). A homestay with whole rooms still
+ * leads with its cheapest whole room ("From" when it also has per-person rooms); one whose rooms are
+ * all per person leads with its cheapest per-person room.
  */
 export interface StayPrice {
   price: number;
@@ -18,14 +22,11 @@ export interface StayPrice {
 
 export function stayPrice(item: any): StayPrice | null {
   const rooms: any[] = Array.isArray(item?.extras?.rooms) ? item.extras.rooms : [];
-  const prices = rooms
-    .filter((r) => r && String(r.name || '').trim() && r.available !== false)
-    .map((r) => Number(r.price))
-    .filter((p) => Number.isFinite(p) && p > 0);
-  if (prices.length) {
-    const lowest = Math.min(...prices);
-    return { price: lowest, perRoom: true, from: new Set(prices).size > 1 };
-  }
+  const open = rooms.filter((r) => r && String(r.name || '').trim() && r.available !== false && Number(r.price) > 0);
+  const whole = open.filter((r) => r.per_person !== true).map((r) => Number(r.price));
+  const perPerson = open.filter((r) => r.per_person === true).map((r) => Number(r.price));
+  if (whole.length) return { price: Math.min(...whole), perRoom: true, from: new Set(whole).size > 1 || perPerson.length > 0 };
+  if (perPerson.length) return { price: Math.min(...perPerson), perRoom: false, from: new Set(perPerson).size > 1 };
   const rate = Number(item?.price);
   return Number.isFinite(rate) && rate > 0 ? { price: rate, perRoom: false, from: false } : null;
 }

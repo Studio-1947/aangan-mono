@@ -30,7 +30,7 @@ export const hostIsPublic = (p: Provider) => p.status === 'active' && isHostPlan
 
 const priced = (list: unknown, nameKey = 'name') =>
   (Array.isArray(list) ? list : [])
-    .map((r: any) => ({ name: String(r?.[nameKey] ?? r?.name ?? '').trim(), price: Number(r?.price) || 0, unit: r?.unit || undefined, photo: r?.photo || undefined }))
+    .map((r: any) => ({ name: String(r?.[nameKey] ?? r?.name ?? '').trim(), price: Number(r?.price) || 0, unit: r?.per_person === true ? 'head' : (r?.unit || undefined), photo: r?.photo || undefined }))
     .filter((r) => r.name);
 
 /** What the host offers, as photo + rate tiles, by host type. */

@@ -9,7 +9,7 @@ import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { needsSupport } from '@/lib/support';
 import { niceTime } from '@/lib/tripTime';
-import { roomFit, roomOpen } from '@/lib/roomFit';
+import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
 import { rupees, usePrice } from '@/lib/prices';
 
 /** Listing types whose bookings are requests the host accepts first (server: HOST_APPROVAL_TYPES). */
@@ -187,6 +187,15 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
   const totalBox = (
     <Box data-testid="booking-breakdown">
       <div className="ag-listing-sum">
+        {/* A per-person room: say how the night adds up ("₹600 × 3 guests × 2 nights"). */}
+        {isStay && room && roomPerPerson(room) && nights > 0 && Number(room.price) > 0 && (
+          <>
+            <span data-testid="booking-perperson-line">
+              {t('booking.per_person_line', { price: rs(Number(room.price)), guests: Math.min(guests, maxGuests), count: nights, defaultValue: '{{price}} × {{guests}} guests × {{count}} nights' })}
+            </span>
+            <span className="price">{rs(Number(room.price) * Math.min(guests, maxGuests) * nights)}</span>
+          </>
+        )}
         {extraGuests > 0 && nights > 0 && (
           <>
             <span data-testid="booking-extra-line">{t('booking.extra_mattress_line', { count: extraGuests, nights })}</span>
@@ -242,7 +251,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
               {rooms.map((r, i) => (
                 <option key={i} value={r.name} disabled={!roomOpen(r)}>
                   {/* Short, as the prototype writes it, so it fits a phone: name · price · people. */}
-                  {r.name}{Number(r.price) > 0 ? ` · ${rs(Number(r.price))}` : ''}
+                  {r.name}{Number(r.price) > 0 ? ` · ${rs(Number(r.price))}${roomPerPerson(r) ? ` ${t('listing.per_person_short', '/person')}` : ''}` : ''}
                   {Number(r.occ) > 0 ? ` · ${t('listing.ppl_many', '{{count}} people', { count: Number(r.occ) })}` : ''}
                   {roomFit(r).extraBeds > 0 ? ` (+${roomFit(r).extraBeds})` : ''}
                   {roomOpen(r) ? '' : ` · ${t('listing.room_full', 'Full')}`}

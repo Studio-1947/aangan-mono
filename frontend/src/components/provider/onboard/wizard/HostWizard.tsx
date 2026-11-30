@@ -7,7 +7,7 @@ import AreasPicker from '@/components/provider/AreasPicker';
 import { nearestAreaLabel } from '@/lib/hostQuickFill';
 import { CaretDown, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { capPrice, isValidPhone, MAX_PRICE } from '@/lib/hostFormChecks';
-import { MAX_ROOM_PHOTOS, ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomFit, roomPhotos, roomsCapacity, roomSpecKeys } from '@/lib/roomFit';
+import { MAX_ROOM_PHOTOS, ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomFit, roomPerPerson, roomPhotos, roomsCapacity, roomSpecKeys } from '@/lib/roomFit';
 import RoomPhotos from '@/components/provider/RoomPhotos';
 import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextField } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
@@ -409,7 +409,8 @@ function Pick<V extends string | number>({ label, value, opts, onPick, clearable
 
 /**
  * A homestay is priced by its rooms only (user decision 2026-11-27; lib/roomFit.ts): each room one
- * price a night for the whole room, what it sleeps, an optional extra mattress, and what it has.
+ * price a night for the whole room or per person (user decision 2026-11-30), what it sleeps, an
+ * optional extra mattress, and what it has.
  */
 function RoomsStep({ w }: { w: HostWizard }) {
   const { t, d, set } = w;
@@ -418,7 +419,7 @@ function RoomsStep({ w }: { w: HostWizard }) {
   const setRoom = (k: number, patch: Partial<Room>) => set({ rooms: d.rooms.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
   return (
     <Frame w={w} title={t('ob.wz.prHow', 'Your rooms and prices')}
-      sub={t('ob.wz.roomsSub', 'One price for the whole room, per night.')}>
+      sub={t('ob.wz.roomsSub2', 'Price each room for the whole room or per person, by the night.')}>
       {d.rooms.map((r, k) => {
         const occ = Math.max(1, Math.floor(Number(r.occ)) || 0);
         const extra = r.extra || 0;
@@ -434,9 +435,18 @@ function RoomsStep({ w }: { w: HostWizard }) {
             </div>
             <TextField label={t('ob.wz.rnShort')} value={r.name} placeholder={t('ob.wz.rStd')} maxLength={60}
               onChange={(e) => setRoom(k, { name: e.target.value })} data-testid={`wz-room-name-${k}`} />
+            {/* How the room is priced: the whole room a night, or each guest a night. */}
+            <div className="ag-seg" role="radiogroup" aria-label={t('ob.wz.roomPriced', 'How is this room priced?')}>
+              {([false, true] as const).map((pp) => (
+                <button key={String(pp)} type="button" role="radio" aria-checked={!!r.perPerson === pp}
+                  onClick={() => setRoom(k, { perPerson: pp })} data-testid={`wz-room-${pp ? 'person' : 'whole'}-${k}`}>
+                  {pp ? t('ob.wz.roomPerPerson', 'Per person') : t('ob.wz.roomWhole', 'Whole room')}
+                </button>
+              ))}
+            </div>
             {/* The two answers every room needs, side by side. */}
             <div className="grid grid-cols-2 items-end gap-3">
-              <TextField label={t('ob.wz.roomPrice', 'Price a night (₹)')} type="number" inputMode="numeric" min={0} max={MAX_PRICE}
+              <TextField label={r.perPerson ? t('ob.wz.roomPricePP', 'Per person a night (₹)') : t('ob.wz.roomPrice', 'Price a night (₹)')} type="number" inputMode="numeric" min={0} max={MAX_PRICE}
                 value={r.price} onChange={(e) => setRoom(k, { price: capPrice(e.target.value) })} data-testid={`wz-room-price-${k}`} />
               <div className="ag-field" role="group" aria-label={t('ob.wz.sleeps', 'Guests it sleeps')}>
                 <span>{t('ob.wz.sleeps', 'Guests it sleeps')}</span>
@@ -728,10 +738,11 @@ function ReviewRooms({ w }: { w: HostWizard }) {
   const { t, listedRooms } = w;
   const rooms = listedRooms();
   if (!rooms.length) return null;
-  const prices = rooms.map((r) => r.price);
-  const low = Math.min(...prices);
-  const high = Math.max(...prices);
-  const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+  // The average and range are of whole-room prices only: a per-person price is not comparable.
+  const prices = rooms.filter((r) => !roomPerPerson(r)).map((r) => r.price);
+  const low = prices.length ? Math.min(...prices) : 0;
+  const high = prices.length ? Math.max(...prices) : 0;
+  const avg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
   const guests = roomsCapacity(rooms);
   return (
     <section className="part" data-testid="wz-review-rooms">
@@ -757,7 +768,7 @@ function ReviewRooms({ w }: { w: HostWizard }) {
           ].filter(Boolean);
           return (
             <li key={i}>
-              <span className="row"><b>{r.name}</b><span><b>{rupees(r.price)}</b> <span className="ag-small">{t('ob.wz.room_night', 'room / night')}</span></span></span>
+              <span className="row"><b>{r.name}</b><span><b>{rupees(r.price)}</b> <span className="ag-small">{roomPerPerson(r) ? t('ob.wz.person_night', 'person / night') : t('ob.wz.room_night', 'room / night')}</span></span></span>
               {parts.length > 0 && <span className="ag-small">{parts.join(' · ')}</span>}
             </li>
           );

@@ -1,7 +1,7 @@
 /**
  * How many people a homestay room sleeps and takes, the same rule as the server
- * (backend/src/lib/bookingDetails.ts roomFit). A room has one price a night for the whole room
- * (user decision 2026-11-21: never per person). It sleeps `occ` people; only when the host allows
+ * (backend/src/lib/bookingDetails.ts roomFit). A room has one price a night for the whole room, or
+ * per person a night when `per_person` is true (user decision 2026-11-30: each room picks one). It sleeps `occ` people; only when the host allows
  * an extra mattress (`extra_beds`, +1 or +2) can more stay, each extra person adding
  * `extra_bed_price` to the night (0 = free). A room that never said what it sleeps has no cap (`max` null).
  */
@@ -31,11 +31,18 @@ export function roomsCapacity(rooms: any[] | undefined): number {
  */
 export const roomOpen = (r: any): boolean => r?.available !== false;
 
-/** What one night of this room costs a party of `guests`: the room's price, plus each extra guest's mattress. */
+/** Whether a room is priced per person a night (else one price for the whole room). */
+export const roomPerPerson = (r: any): boolean => r?.per_person === true;
+
+/**
+ * What one night of this room costs a party of `guests`: the room's price (times the guests for a
+ * per-person room), plus each extra guest's mattress. The server's roomNightly (lib/bookingDetails.ts).
+ */
 export function roomNightly(r: any, guests: number): number {
   const price = Math.max(0, Math.floor(Number(r?.price)) || 0);
   const { occ, extraBedPrice } = roomFit(r);
-  return price + (occ ? Math.max(0, guests - occ) : 0) * extraBedPrice;
+  const people = Math.max(1, Math.floor(Number(guests)) || 1);
+  return (roomPerPerson(r) ? price * people : price) + (occ ? Math.max(0, people - occ) : 0) * extraBedPrice;
 }
 
 /**

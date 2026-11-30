@@ -4,7 +4,7 @@ import { Icon, type IconName } from '@/components/ag/Icon';
 import api from '@/lib/api';
 import { Box, SecHead, Status } from '@/components/ag';
 import { Section, PriceRow, PersonCard, MiniCard } from './primitives';
-import { roomFit, roomOpen, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
+import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
 import PhotoViewer from '@/components/PhotoViewer';
 
 /**
@@ -115,7 +115,7 @@ export function RoomsFoodSection({ rooms, meals }: { rooms: Priced[]; meals: Pri
               <PriceRow key={i} photo={photos[0]} photoCount={photos.length} name={r.name} sub={sub} testid={`detail-room-${i}`}
                 onPhoto={photos.length ? () => setZoom({ name: r.name, photos }) : undefined}
                 photoLabel={t('listing.see_room_photos', { count: photos.length, room: r.name, defaultValue: 'See photos of {{room}}' })}
-                price={Number(r.price) || 0} unit={t('profile.unit_night')} />
+                price={Number(r.price) || 0} unit={roomPerPerson(r) ? t('profile.unit_person_night', 'per person a night') : t('profile.unit_night')} />
             );
           })}
         </div>

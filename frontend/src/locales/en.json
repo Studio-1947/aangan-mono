@@ -521,7 +521,9 @@
     "extra_free": "Free",
     "send_pass": "Your aangan pass covers this. Sending is free, and your request goes with a Member badge.",
     "send_fee": "Sending this request costs {{fee}}, an app convenience fee. It is not refundable.",
-    "send_fee_pass": "Free with the aangan pass"
+    "send_fee_pass": "Free with the aangan pass",
+    "per_person_line_one": "{{price}} × {{guests}} guests × {{count}} night",
+    "per_person_line_other": "{{price}} × {{guests}} guests × {{count}} nights"
   },
   "responsible": {
     "title": "Responsible Tourism",
@@ -1980,7 +1982,13 @@
       "offer_add": "Add your own",
       "offer_ph": "For example: Mountain view",
       "offer_save": "Add",
-      "offer_remove": "Remove {{name}}"
+      "offer_remove": "Remove {{name}}",
+      "roomsSub2": "Price each room for the whole room or per person, by the night.",
+      "roomPriced": "How is this room priced?",
+      "roomWhole": "Whole room",
+      "roomPerPerson": "Per person",
+      "roomPricePP": "Per person a night (₹)",
+      "person_night": "person / night"
     }
   },
   "pay": {
@@ -2533,7 +2541,8 @@
     "unit_dozen": "per dozen",
     "home_delivery_shop": "Home delivery available",
     "capacity_cafe": "Seats {{count}} guests",
-    "capacity_shop": "Room for {{count}} customers at a time"
+    "capacity_shop": "Room for {{count}} customers at a time",
+    "unit_person_night": "per person a night"
   },
   "hostProfile": {
     "more": "More settings",
@@ -3316,7 +3325,9 @@
       "extra_price": "₹ per extra person a night",
       "extra_price_note": "Each extra guest pays this a night. Leave it empty if the mattress is free.",
       "room_open_note": "Travellers can ask to book this room.",
-      "room_full_note": "Shown as full. Turn it back on when the room is free."
+      "room_full_note": "Shown as full. Turn it back on when the room is free.",
+      "per_room": "Whole room a night",
+      "per_person": "Per person a night"
     },
     "providerProfile": {
       "could_not_save": "Could not save",
@@ -4052,7 +4063,8 @@
     "extra_mattress_one": "+{{count}} on extra mattress",
     "extra_mattress_other": "+{{count}} on extra mattresses",
     "askfee": "Sending a request costs ₹1, or nothing with the aangan pass.",
-    "send_fee": "Send · {{fee}}"
+    "send_fee": "Send · {{fee}}",
+    "per_person_short": "/person"
   },
   "theme": {
     "title": "Theme colour",

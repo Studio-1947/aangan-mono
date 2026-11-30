@@ -32,11 +32,12 @@ export type StepKey = 'type' | 'place' | 'name' | 'price' | 'areas' | 'menu' | '
 /** `accuracy` (metres) is set when the place came from the phone's GPS. */
 export type Place = { name: string; lat: number; lng: number; accuracy?: number };
 /**
- * A homestay room as the wizard holds it: one price a night for the whole room, the guests it sleeps,
+ * A homestay room as the wizard holds it: one price a night for the whole room, or per person a night
+ * when `perPerson` is set (user decision 2026-11-30: each room picks one), the guests it sleeps,
  * up to two more on an extra mattress (each paying `extraPrice` a night, empty = free), and what it
  * has, each optional (lib/roomFit.ts ROOM_BEDS / ROOM_BATHS / ROOM_FOODS).
  */
-export type Room = { name: string; price: string; occ?: string; extra?: number; extraPrice?: string; bed?: string; bath?: string; food?: string; /** up to 4, the first is the cover */ photos?: string[] };
+export type Room = { name: string; price: string; perPerson?: boolean; occ?: string; extra?: number; extraPrice?: string; bed?: string; bath?: string; food?: string; /** up to 4, the first is the cover */ photos?: string[] };
 /** The room a homestay starts with, priced from an older draft's one price when there is one. */
 export const firstRoom = (name: string, price?: string): Room => ({ name, price: price || '1500', occ: '2' });
 /** A café dish or a shop item. `unit` is a shop's (per kg, per pack...); a café's is always per plate. */
@@ -361,6 +362,7 @@ export function useHostWizard() {
       const extraPrice = Math.floor(Number(r.extraPrice)) || 0;
       return {
         name: r.name, price: Math.floor(Number(r.price)), unit: 'night',
+        ...(r.perPerson ? { per_person: true } : {}),
         ...(occ > 0 ? { occ } : {}),
         ...(extra > 0 ? { extra_beds: extra, ...(extraPrice > 0 ? { extra_bed_price: extraPrice } : {}) } : {}),
         ...(r.bed ? { bed: r.bed } : {}), ...(r.bath ? { bath: r.bath } : {}), ...(r.food ? { food: r.food } : {}),

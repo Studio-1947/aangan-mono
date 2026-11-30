@@ -18,6 +18,11 @@ describe('room size and extra mattress', () => {
     expect(roomNightly({ ...room, unit: 'head', price: 900 }, 3)).toBe(1300);
   });
 
+  it('prices a per-person room by the guests, the mattress guest included', () => {
+    expect(roomNightly({ price: 600, occ: 4, per_person: true }, 3)).toBe(1800);
+    expect(roomNightly({ price: 700, occ: 2, extra_beds: 1, extra_bed_price: 200, per_person: true }, 3)).toBe(2300);
+  });
+
   it('adds the named rooms up into the guest occupancy, only when every room says what it sleeps', () => {
     expect(roomsCapacity([
       { name: 'Valley', occ: 2, extra_beds: 1 },

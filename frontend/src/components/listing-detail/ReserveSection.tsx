@@ -442,7 +442,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
                 {[
                   hasPass ? t('approval.step_send_pass', 'Send your request. Free with your pass.') : t('approval.step_send_fee', 'Send your request for {{fee}}, or free with the aangan pass.', { fee: feeText }),
                   t('approval.step_host_refund', 'The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes.'),
-                  t('approval.step_confirm_free', 'You confirm it in My Trips. It is free.'),
+                  t('approval.step_confirm_free', 'When the host accepts, your booking is confirmed. Nothing more to do or pay.'),
                   t('approval.step_contact'),
                 ].map((s, i) => (
                   <li key={i} className="flex items-start gap-3">

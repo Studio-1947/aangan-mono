@@ -3,6 +3,8 @@ import { Request, Response, Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db, schema } from '../db';
 import { INTERAKT_WEBHOOK_SECRET, log } from '../config';
+import { parseRequestCallback } from '../lib/notifications';
+import { acceptRequest, declineRequest } from '../lib/hostDecision';
 
 const router = Router();
 const DELIVERY_EVENTS = new Set([
@@ -11,6 +13,52 @@ const DELIVERY_EVENTS = new Set([
   'message_api_read',
   'message_api_failed',
 ]);
+
+/** Interakt's event for a tap on a template's quick-reply or link button (Growth plan and up). */
+const CLICK_EVENT = 'message_api_clicked';
+
+type Choice = 'accept' | 'decline';
+
+/**
+ * Which button was tapped. Interakt has sent the button's label under a few names across API
+ * versions, so this looks at every string under a key that names a button, a payload or a title,
+ * and reads the label the template gives it (docs/WHATSAPP_TEMPLATES.md #7: "Accept", "Decline").
+ * Anything it cannot read as one of the two is left alone rather than guessed.
+ */
+export function buttonChoice(payload: unknown): Choice | null {
+  const found = new Set<Choice>();
+  const walk = (v: unknown, key: string, depth: number) => {
+    if (depth > 6 || v == null) return;
+    if (typeof v === 'string') {
+      if (!/button|payload|title|text|reply/i.test(key)) return;
+      const t = v.trim().toLowerCase();
+      // A button label is a word or two; a long string is the message body or something else.
+      if (t.length > 20) return;
+      if (/^(accept|approve|yes)\b/.test(t)) found.add('accept');
+      else if (/^(decline|deny|reject|no)\b/.test(t)) found.add('decline');
+      return;
+    }
+    if (Array.isArray(v)) { for (const x of v) walk(x, key, depth + 1); return; }
+    if (typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) walk(x, k, depth + 1);
+  };
+  walk(payload, '', 0);
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/**
+ * The host answered a booking request from WhatsApp. The request message went only to the
+ * listing's contact number and its owners' numbers (notifyBookingRequest), and the reference is
+ * per message, so a signed click carrying it is the host's answer. Both actions are idempotent and
+ * refuse anything that is no longer a pending request, so a redelivered or stale tap is harmless.
+ */
+async function handleRequestClick(bookingId: string, choice: Choice): Promise<void> {
+  const result = choice === 'accept' ? await acceptRequest(bookingId) : await declineRequest(bookingId, 'whatsapp');
+  if (result.ok) {
+    log.info(`[interakt webhook] ${choice} on WhatsApp for booking ${bookingId}${result.already ? ' (already done)' : ''}`);
+  } else {
+    log.warn(`[interakt webhook] ${choice} on WhatsApp for booking ${bookingId} refused: ${result.code}`);
+  }
+}
 
 function safeEquals(expected: string, supplied: string | undefined): boolean {
   if (!supplied || !supplied.startsWith('sha256=')) return false;
@@ -59,6 +107,22 @@ router.post('/', async (req: Request, res: Response) => {
     message?.callback_data,
   ]
     .find((value) => typeof value === 'string');
+
+  // A host tapping Accept or Decline on a booking request.
+  const requestId = typeof callbackData === 'string' ? parseRequestCallback(callbackData) : null;
+  if (eventType === CLICK_EVENT && requestId) {
+    const choice = buttonChoice(eventData ?? payload);
+    if (!choice) {
+      // Only key names: enough to see where Interakt put the label, nothing about the person.
+      log.warn(`[interakt webhook] click on booking request ${requestId} without a readable Accept/Decline (data keys: ${Object.keys(eventData ?? {}).join(',')})`);
+      return res.status(200).json({ received: true });
+    }
+    // Answer Interakt at once (it retries slow webhooks); confirming sends its own messages.
+    res.status(200).json({ received: true });
+    void handleRequestClick(requestId, choice).catch((err) =>
+      log.error(`[interakt webhook] ${choice} for booking ${requestId} failed: ${(err as Error)?.message || err}`));
+    return;
+  }
 
   if (typeof eventType !== 'string' || !DELIVERY_EVENTS.has(eventType) || typeof callbackData !== 'string' || !callbackData.startsWith('aangan:otp:')) {
     // Acknowledging unrelated, correctly signed Interakt events prevents retry storms. We only

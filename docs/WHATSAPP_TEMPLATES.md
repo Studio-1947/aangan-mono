@@ -327,7 +327,9 @@ You will now see the aangan verified badge on your page.
 ## 7. New booking request, to the host  `booking_request_host`
 
 Category **UTILITY**. Optional, like #5. Sent when a guest asks to book a homestay, driver or guide
-that has a real host, because nothing is confirmed until the host presses **Accept**. Goes to the
+that has a real host, because nothing is confirmed until the host presses **Accept**. Since
+2026-11-30 the host can answer from WhatsApp itself: the template carries two **quick-reply buttons**,
+and **Accept confirms the booking** (there is no guest confirm step any more). Goes to the
 listing's contact number and to each owner's own number. Until this template is approved the host
 only sees the request inside the app or on the dashboard.
 
@@ -342,8 +344,42 @@ only sees the request inside the app or on the dashboard.
 ```
 New booking request on aangan: {{2}} would like to book {{1}} for {{3}}.
 
-Open your aangan dashboard to accept or decline. The guest is waiting for your answer.
+Tap Accept to confirm the booking, or Decline. You can also answer from your aangan dashboard.
 ```
+
+**Buttons** (type *Quick reply*, in this order, labels exactly as written):
+
+| # | Label |
+|---|---|
+| 1 | `Accept` |
+| 2 | `Decline` |
+
+How a tap reaches the server: every request message is sent with `callbackData` =
+`aangan:req:<booking id>`. Interakt posts a signed `message_api_clicked` event to
+`/api/webhooks/interakt` with that reference and the tapped label, and
+`routes/interaktWebhook.ts` accepts (which confirms) or declines the request through
+`lib/hostDecision.ts`, the same code the dashboard uses. A stale tap is harmless: Decline never
+cancels a booking that is already confirmed, and Accept on a closed request does nothing.
+
+To make it work in production:
+
+1. The buttoned version was created as a **new** template, `aangan_booking_request_host_v2`
+   (2026-11-30), so the approved `aangan_booking_request_host` keeps working while it is in review.
+   Once it is approved, set `INTERAKT_BOOKING_REQUEST_HOST_TEMPLATE=aangan_booking_request_host_v2`.
+2. **The Interakt account is shared with Elegant Sip, and Interakt allows one webhook URL**, which
+   points at Elegant Sip (`/api/v1/webhooks/interakt`). Elegant Sip passes every event whose
+   callback data starts with `aangan:` on to `AANGAN_INTERAKT_WEBHOOK_URL` (this app's
+   `/api/webhooks/interakt`) unchanged, with the original signature, which this app checks with
+   the same `INTERAKT_WEBHOOK_SECRET`. Do not repoint the Interakt webhook here. In Interakt →
+   Developer Settings → Webhooks, tick **"Button Click" status (CTA & Quick Reply Buttons)** under
+   *Template Messages Sent via API*.
+3. Test once with your own number: send yourself a request, tap a button, and check the backend
+   log for `[interakt webhook] accept on WhatsApp for booking …`. If it instead logs
+   `without a readable Accept/Decline (data keys: …)`, Interakt put the label somewhere the parser
+   does not look: send those key names to the developer (the line holds no personal data).
+
+The direct Meta Cloud API adapter (`MESSAGING_PROVIDER=whatsapp`) has no webhook route, so the
+buttons do nothing there yet.
 
 **Footer** `aangan`. Interakt env var: `INTERAKT_BOOKING_REQUEST_HOST_TEMPLATE` (WhatsApp Cloud API:
 `WHATSAPP_BOOKING_REQUEST_HOST_TEMPLATE`, MSG91: `MSG91_BOOKING_REQUEST_HOST_TEMPLATE_ID`).
@@ -352,8 +388,11 @@ Open your aangan dashboard to accept or decline. The guest is waiting for your a
 
 ## 8. Host said yes, to the guest  `booking_accepted_guest`
 
-Category **UTILITY**. Optional, like #5. Sent when the host accepts a request, so the guest comes
-back and confirms it (free with the aangan pass, or the small booking fee).
+**No longer sent (2026-11-30).** The host's Accept now confirms the booking, so the guest gets
+`booking_confirmed_guest` (#2) instead. Kept here only because the env var may still be set.
+
+Category **UTILITY**. Optional, like #5. Was sent when the host accepted a request, so the guest
+came back and confirmed it.
 
 | Slot | Variable | Example |
 |---|---|---|

@@ -43,7 +43,7 @@ async function ask(token: string, listing: any, body: Record<string, unknown> = 
 
 describe('host approval before a booking can be confirmed', () => {
   for (const type of ['homestay', 'driver', 'guide'] as const) {
-    it(`a ${type} request waits for the host, then confirms once accepted`, async () => {
+    it(`a ${type} request waits for the host, and the host's accept confirms it`, async () => {
       const { hostToken, listing } = await hostListing(`Approve ${type}`, type);
       const { token: guest } = await registerUser({ name: `Guest ${type}` }); // has the pass
 
@@ -64,11 +64,15 @@ describe('host approval before a booking can be confirmed', () => {
 
       const accepted = await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(hostToken));
       expect(accepted.status).toBe(200);
-      expect(accepted.body.booking.status).toBe('accepted');
+      // No guest step: the host's yes is the confirmation.
+      expect(accepted.body.booking.status).toBe('confirmed');
 
       const after = await request(app).get('/api/bookings/me').set(auth(guest));
-      expect(after.body.items.find((b: any) => b.id === booking.id).awaiting_host).toBe(false);
+      const row = after.body.items.find((b: any) => b.id === booking.id);
+      expect(row.awaiting_host).toBe(false);
+      expect(row.status).toBe('confirmed');
 
+      // An older app still calling checkout afterwards gets the confirmed booking back.
       const done = await request(app).post(`/api/bookings/${booking.id}/checkout`).set(auth(guest));
       expect(done.status).toBe(200);
       expect(done.body.booking.status).toBe('confirmed');
@@ -107,12 +111,12 @@ describe('host approval before a booking can be confirmed', () => {
     const hostAfter = await request(app).get('/api/bookings/provider').set(auth(hostToken));
     expect(hostAfter.body.items.find((b: any) => b.id === booking.id)).toBeDefined();
 
-    await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(hostToken)).expect(200);
-    // The fee was for sending; confirming costs nothing more.
+    // The host's accept confirms it; the fee was for sending, nothing more is ever charged.
+    const ok = await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(hostToken)).expect(200);
+    expect(ok.body.booking.status).toBe('confirmed');
     const fee = await request(app).post('/api/payments/order').set(auth(guest))
       .send({ flow: 'booking_commission', reference_id: booking.id });
     expect(fee.status).toBe(409);
-    expect(fee.body.code).toBe('booking_free');
     const checkout = await request(app).post(`/api/bookings/${booking.id}/checkout`).set(auth(guest));
     expect(checkout.status).toBe(200);
     expect(checkout.body.booking.status).toBe('confirmed');
@@ -160,7 +164,7 @@ describe('host approval before a booking can be confirmed', () => {
     const admin = await loginAdmin();
     const res = await request(app).patch(`/api/bookings/${booking.id}/confirm`).set(auth(admin));
     expect(res.status).toBe(200);
-    expect(res.body.booking.status).toBe('accepted');
+    expect(res.body.booking.status).toBe('confirmed');
   });
 
   it('tells the listing page when booking is a request, so the button says "Request to book"', async () => {
@@ -192,7 +196,7 @@ describe('host approval before a booking can be confirmed', () => {
     const c = await ask(later, listing, { check_in: inDays(41), check_out: inDays(43) }); // does not
 
     const ok = await request(app).patch(`/api/bookings/${a.id}/confirm`).set(auth(hostToken));
-    expect(ok.body.booking.status).toBe('accepted');
+    expect(ok.body.booking.status).toBe('confirmed');
 
     const mineB = (await request(app).get('/api/bookings/me').set(auth(second))).body.items.find((x: any) => x.id === b.id);
     expect(mineB.status).toBe('cancelled');

@@ -2164,7 +2164,7 @@
       {
         "h": "4. Bookings",
         "items": [
-          "A booking begins as a request. It reaches the business once it is sent: with the convenience fee waived under an active Traveller Pass, or for the ₹1 app convenience fee (3.2) without one. It is confirmed when you confirm it at checkout, at which point both you and the business are notified. There is no charge to confirm.",
+          "A booking begins as a request. It reaches the business once it is sent: with the convenience fee waived under an active Traveller Pass, or for the ₹1 app convenience fee (3.2) without one. It is confirmed when the business accepts it, at which point both you and the business are notified. There is no charge to confirm.",
           "For homestays, confirmed dates are held exclusively. While a checkout is in progress, those dates are held briefly against other travellers so two people cannot pay for the same room; an abandoned checkout releases them again.",
           "If two travellers confirm the same homestay for the same dates at the same moment, only the first can be confirmed. The second booking is cancelled automatically and that traveller is told.",
           "A confirmed booking is a confirmed request to the business. We do not take any booking money: the price of the stay, ride, tour, meal or goods, any advance or deposit, check-in times, house rules and extra charges are agreed and settled directly between you and the business. We do not guarantee that a business accepts a request, honours a booking or provides what it offers, and we are not liable if it does not."
@@ -2820,12 +2820,12 @@
   "approval": {
     "request_eyebrow": "Request sent",
     "request_title": "Waiting for the host",
-    "request_body": "{{title}} will accept or decline your request. We will let you know, and you can confirm it from My Trips.",
+    "request_body": "{{title}} will accept or decline your request. If they accept, your booking is confirmed and we will let you know.",
     "next_steps": "What happens next",
     "step_ask": "Ask the host. Sending a request is free.",
     "refund_link": "Fees and refunds",
     "step_host": "The host checks availability and accepts. If they do not answer within 24 hours, the request closes and nothing is charged.",
-    "step_confirm": "You confirm it in My Trips (free with the aangan pass, or ₹1).",
+    "step_confirm": "When the host accepts, your booking is confirmed. Nothing more to do or pay.",
     "step_contact": "You get the host's number to call or WhatsApp.",
     "go_trips": "Go to My Trips",
     "accepted_note": "The host accepted. Confirm it to lock it in.",
@@ -2836,8 +2836,8 @@
     "host_accepted_note": "Accepted. Waiting for the guest to confirm.",
     "host_request_note": "Check you are free, then accept or decline.",
     "accept_failed": "Could not accept this request. Please try again.",
-    "step_confirm_pass": "You confirm it in My Trips. Free with your pass.",
-    "step_confirm_free": "You confirm it in My Trips. It is free.",
+    "step_confirm_pass": "When the host accepts, your booking is confirmed. Nothing more to do or pay.",
+    "step_confirm_free": "When the host accepts, your booking is confirmed. Nothing more to do or pay.",
     "step_send_pass": "Send your request. Free with your pass.",
     "step_send_fee": "Send your request for {{fee}}, or free with the aangan pass.",
     "step_host_refund": "The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes."
@@ -3637,7 +3637,7 @@
       },
       "booking_confirmed_host": {
         "title": "Booking confirmed",
-        "body": "{{guest}} confirmed a booking for {{place}}."
+        "body": "{{place}} is booked for {{guest}}."
       },
       "grace_ended": {
         "title": "Your free bookings are used up",
@@ -3722,6 +3722,10 @@
       "request_declined": {
         "title": "Request declined",
         "body": "The host of {{place}} declined your request. You can book somewhere else."
+      },
+      "request_declined_by_you": {
+        "title": "Request declined",
+        "body": "You declined the request for {{place}}."
       },
       "cancel_request_host": {
         "title": "Guest asked to cancel",
@@ -3903,7 +3907,7 @@
     "st_cancelled": "Cancelled",
     "st_conf": "Host confirmed",
     "st_acc": "You accepted",
-    "st_guest_conf": "Guest confirmed",
+    "st_guest_conf": "Booking confirmed",
     "st_kept": "You kept the booking",
     "st_done": "Completed",
     "st_sent": "Request sent",
@@ -4419,7 +4423,7 @@
         "items": [
           {
             "q": "How does booking work?",
-            "a": "Open a listing, choose your dates or details and send a request. The host checks and accepts or declines. Once they accept, you confirm the booking, and both of you are told."
+            "a": "Open a listing, choose your dates or details and send a request. The host checks and accepts or declines. Once they accept, your booking is confirmed and both of you are told."
           },
           {
             "q": "What is the ₹1 fee?",
@@ -4527,7 +4531,7 @@
           },
           {
             "q": "What happens when I get a booking request?",
-            "a": "You see it on your Business dashboard and hear about it by WhatsApp or email. Accept or decline within 24 hours, or the request closes. Once the guest confirms, you both see each other's numbers."
+            "a": "You see it on your Business dashboard and hear about it by WhatsApp or email. Accept or decline within 24 hours, from the dashboard or with the Accept and Decline buttons on the WhatsApp message, or the request closes. Accepting confirms the booking, and you both see each other's numbers."
           },
           {
             "q": "Does the plan renew automatically?",

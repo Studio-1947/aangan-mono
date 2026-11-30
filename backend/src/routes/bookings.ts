@@ -10,7 +10,8 @@ import { eq, desc, inArray, and, ne, lt, gt, gte, isNull, or, sql } from 'drizzl
 import { authenticateToken } from '../middleware/auth';
 import { acceptedCutoff, findBlockingBooking, holdCutoff, isDateExclusive, lockBookingForChange, lockListingForBooking } from '../lib/bookingAvailability';
 import { checkBookingRequest, hasStartDatePassed, MAX_OPEN_REQUESTS, PAST_DATE_DETAIL } from '../lib/bookingRules';
-import { notifyBookingAccepted, notifyBookingCancelled } from '../lib/notifications';
+import { notifyBookingCancelled } from '../lib/notifications';
+import { acceptRequest } from '../lib/hostDecision';
 import { routeParam } from '../lib/routeParam';
 import { isListingGracePaused, isListingPlanLapsed, listingPlanShape } from '../lib/listingPlan';
 import { GRACE_PAUSED_CODE, GRACE_PAUSED_DETAIL } from '../lib/hostGrace';
@@ -347,7 +348,7 @@ router.post('/', authenticateToken, requireTravellerMode, async (req: Request, r
   } catch (err) {
     if (err === TOO_MANY) {
       return res.status(409).json({
-        detail: `You have ${MAX_OPEN_REQUESTS} open requests. Confirm or cancel one in My Trips, or wait for a host to answer, then ask again.`,
+        detail: `You have ${MAX_OPEN_REQUESTS} open requests. Cancel one in My Trips, or wait for a host to answer, then ask again.`,
         code: 'too_many_requests',
       });
     }
@@ -771,12 +772,12 @@ const bookingShape = (b: typeof schema.bookings.$inferSelect) => ({
  * @openapi
  * /bookings/{id}/confirm:
  *   patch:
- *     summary: Accept a booking request (host or admin only)
+ *     summary: Accept a booking request, which confirms it (host or admin only)
  *     description: >
- *       Moves a `pending_payment` booking to `accepted`  the host has agreed to take it. This
- *       does NOT confirm the booking: payment is still what confirms, and the status becomes
- *       `confirmed` when the commission settles. An accepted booking holds its dates
- *       unconditionally, unlike a pending one, which expires with the checkout hold window.
+ *       Confirms a sent `pending_payment` request straight away: the guest paid the fee (or used
+ *       the pass) when sending it, so there is no second guest step. Both sides are told and see
+ *       each other's numbers. Overlapping requests for the same nights are declined. Idempotent:
+ *       an already-confirmed booking is returned as it is. The WhatsApp Accept button does the same.
  *     tags: [Bookings]
  *     security: [{ bearerAuth: [] }]
  *     parameters:
@@ -785,7 +786,7 @@ const bookingShape = (b: typeof schema.bookings.$inferSelect) => ({
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       200: { description: The accepted booking }
+ *       200: { description: The confirmed booking }
  *       403: { description: Not the host of this listing }
  *       404: { description: Booking not found }
  *       409: { description: The booking is cancelled, or its dates went to someone else }
@@ -801,99 +802,14 @@ router.patch('/:id/confirm', authenticateToken, async (req: Request, res: Respon
     return res.status(403).json({ detail: 'Only the host of this listing can accept this booking' });
   }
 
-  // Idempotent, and already-confirmed is a success rather than an error  the guest paid before
-  // the host got to the request, which is a normal race on an instant-confirm rate.
-  if (booking.status === 'accepted' || booking.status === 'confirmed') {
-    return res.json({ booking: bookingShape(booking) });
+  // Accepting confirms the booking (no guest step since 2026-11-30). Shared with the WhatsApp
+  // Accept button in lib/hostDecision.ts, so both answers mean the same thing.
+  const result = await acceptRequest(booking.id);
+  if (!result.ok) {
+    const code = result.code === 'dates_taken' ? undefined : result.code;
+    return res.status(result.status).json({ detail: result.detail, ...(code ? { code } : {}) });
   }
-  if (booking.status === 'cancelled') {
-    return res.status(409).json({ detail: 'This booking was cancelled and cannot be accepted' });
-  }
-  if (booking.status === AWAITING_FEE) {
-    return res.status(409).json({ detail: 'This request has not been sent yet', code: 'not_sent' });
-  }
-  // A request whose date has passed (one saved before dates were checked) cannot be promised.
-  if (hasStartDatePassed(booking.checkIn)) {
-    return res.status(409).json({ detail: PAST_DATE_DETAIL, code: 'date_in_past' });
-  }
-
-  // Accepting takes the dates off the market unconditionally, so it has to be serialised against
-  // the settlement path the same way that path serialises against itself  otherwise a host could
-  // accept one guest at the same instant another guest's payment confirms the same nights.
-  const outcome = await db.transaction(async (tx) => {
-    // Re-read under lock: the guest may have cancelled, or request expiry closed it, since the
-    // checks above. Accepting must not undo either.
-    const now = await lockBookingForChange(tx, booking.id);
-    if (!now || now.status === 'cancelled' || now.status === AWAITING_FEE) return { closed: true as const };
-    if (now.status === 'accepted' || now.status === 'confirmed') return { already: now };
-    if (isDateExclusive(booking.listingType) && booking.checkIn && booking.checkOut) {
-      const clash = await findBlockingBooking(
-        tx, booking.listingId, booking.checkIn, booking.checkOut, booking.id, now.roomName
-      );
-      if (clash && (clash.status === 'confirmed' || clash.status === 'accepted')) {
-        return { taken: true as const };
-      }
-    }
-    const [accepted] = await tx.update(schema.bookings)
-      .set({ status: 'accepted', acceptedAt: new Date().toISOString() })
-      .where(eq(schema.bookings.id, booking.id))
-      .returning();
-    // Other guests who asked for some of the same nights can no longer get them. Close their
-    // requests now, so they are told and can look elsewhere instead of waiting on a host who
-    // can no longer say yes.
-    let declined: typeof schema.bookings.$inferSelect[] = [];
-    if (isDateExclusive(booking.listingType) && booking.checkIn && booking.checkOut) {
-      declined = await tx.update(schema.bookings)
-        // The host's yes to one guest is a no to these: a decline, because the dates are taken.
-        .set({ status: 'cancelled', cancelledBy: 'host', cancelledAt: new Date().toISOString(), declined: true, cancelReason: 'fully_booked' })
-        .where(and(
-          eq(schema.bookings.listingId, booking.listingId),
-          eq(schema.bookings.status, 'pending_payment'),
-          ne(schema.bookings.id, booking.id),
-          lt(schema.bookings.checkIn, booking.checkOut),
-          gt(schema.bookings.checkOut, booking.checkIn),
-          // Accepting Room 1 closes only the requests it makes impossible: the same room, or the
-          // whole house. Requests for the other rooms stay open (BUG-04). Accepting the whole
-          // house (no room) closes every overlapping request, as before.
-          ...(now.roomName
-            ? [or(isNull(schema.bookings.roomName), eq(schema.bookings.roomName, now.roomName))]
-            : []),
-        ))
-        .returning();
-    }
-    return { taken: false as const, booking: accepted, declined };
-  });
-
-  if ('closed' in outcome) {
-    return res.status(409).json({ detail: 'This booking was cancelled and cannot be accepted', code: 'cancelled' });
-  }
-  if ('already' in outcome && outcome.already) return res.json({ booking: bookingShape(outcome.already) });
-  if (outcome.taken) {
-    return res.status(409).json({ detail: 'These dates have already gone to another guest' });
-  }
-
-  for (const other of outcome.declined) {
-    await releaseVoucherForBooking(db, other.id);
-    // The ₹1 that sent it is an app convenience fee for reaching the host: it is not refunded.
-    await addInAppNotification(other.userId, {
-      kind: 'booking_cancelled',
-      title: 'Those dates are no longer free',
-      body: `The host of ${other.listingTitle} accepted another guest for some of the same nights, so your request was closed. You can ask another host.`,
-      msg: { key: 'dates_taken_request', params: { place: other.listingTitle } },
-      refId: other.id,
-    });
-  }
-
-  await addInAppNotification(booking.userId, {
-    kind: 'booking_accepted',
-    title: 'Your request was accepted',
-    body: `The host accepted your request for ${booking.listingTitle}. Confirm it to lock it in.`,
-    msg: { key: 'request_accepted', params: { place: booking.listingTitle } },
-    refId: booking.id,
-  });
-  void notifyBookingAccepted(outcome.booking);
-
-  res.json({ booking: bookingShape(outcome.booking) });
+  res.json({ booking: bookingShape(result.booking) });
 });
 
 /**

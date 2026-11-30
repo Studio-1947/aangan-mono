@@ -215,7 +215,7 @@ export function createInteraktProvider(
       return { ref, channel: 'whatsapp' };
     },
 
-    async sendNotification({ phone, template, vars }: NotificationMessage) {
+    async sendNotification({ phone, template, vars, callbackData }: NotificationMessage) {
       const templateEnvVar = TEMPLATE_ENV_VARS[template];
       const templateName = env[templateEnvVar]?.trim();
 
@@ -234,6 +234,9 @@ export function createInteraktProvider(
         countryCode: cc,
         phoneNumber,
         type: 'Template',
+        // Comes back in the click webhook when the host taps Accept or Decline on a booking
+        // request (routes/interaktWebhook.ts). Opaque: a booking id, never a phone or a name.
+        ...(callbackData ? { callbackData } : {}),
         template: {
           name: templateName,
           languageCode: env.INTERAKT_TEMPLATE_LANGUAGE?.trim() || 'en',

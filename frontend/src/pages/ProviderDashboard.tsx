@@ -216,7 +216,7 @@ function ProviderDashboardPage() {
     await loadDashboard();
   };
 
-  // Board: the host accepts a request; the guest then confirms it from My Trips.
+  // Board: the host accepts a request, which confirms it (no guest step since 2026-11-30).
   const handleAcceptBooking = async (bookingId: string) => {
     await api.patch(`/bookings/${bookingId}/confirm`);
     await loadDashboard();

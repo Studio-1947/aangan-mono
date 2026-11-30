@@ -43,7 +43,7 @@ describe('notifications feed', () => {
     expect(res.body).toEqual({ items: [], unread_count: 0 });
   });
 
-  it('tells the guest when a host accepts, and marks read', async () => {
+  it('tells the guest when a host accepts (which confirms), and marks read', async () => {
     const host = await registerUser({ name: 'Host H', role: 'provider' });
     const guest = await registerUser({ name: 'Guest G' });
     const listing = await createListing({ title: 'Feed Homestay', type: 'homestay' });
@@ -66,7 +66,8 @@ describe('notifications feed', () => {
     const feed = await request(app).get('/api/notifications').set(auth(guest.token));
     expect(feed.body.unread_count).toBe(1);
     expect(feed.body.items[0]).toMatchObject({
-      kind: 'booking_accepted',
+      // The host's accept confirms the booking, so that is what the guest hears.
+      kind: 'booking_confirmed',
       ref_id: booking.body.booking.id,
       unread: true,
     });

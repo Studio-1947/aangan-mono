@@ -87,9 +87,12 @@ export const QUICK_DISHES = ['Veg momos', 'Chicken momos', 'Thukpa', 'Dal bhat t
 export const MAX_PHOTOS = 8;
 
 const isFood = (ty: HostType | '') => ty === 'cafe' || ty === 'shop';
-/** Drivers also say where they pick travellers up (optional: their base counts on its own). */
+/**
+ * Drivers also say where they pick travellers up (optional: their base counts on its own).
+ * What you give and the photos come before the rooms and prices (owner decision 2026-11-30).
+ */
 export const stepsFor = (ty: HostType | ''): StepKey[] => [
-  'type', 'place', 'name', isFood(ty) ? 'menu' : 'price', ...(ty === 'driver' ? ['areas' as const] : []), 'extras', 'review',
+  'type', 'place', 'name', 'extras', isFood(ty) ? 'menu' : 'price', ...(ty === 'driver' ? ['areas' as const] : []), 'review',
 ];
 
 type Draft = {

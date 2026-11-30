@@ -314,10 +314,19 @@ export function useHostWizard() {
     }
   };
 
+  // A step opened from the review card's Edit: its button goes straight back to the review once it checks out.
+  const [toReview, setToReview] = useState(false);
+  useEffect(() => { if (step === 'review' || step === 'done') setToReview(false); }, [step]);
+  const edit = (key: StepKey) => {
+    const n = steps.indexOf(key);
+    if (n < 0) return;
+    setToReview(true);
+    goTo(n);
+  };
   const next = () => {
     const problem = check();
     if (problem) { setErr(problem); return; }
-    goTo(i + 1);
+    goTo(toReview ? steps.length - 1 : i + 1);
   };
   const back = () => (i > 0 ? goTo(i - 1) : nav(-1));
 
@@ -531,7 +540,7 @@ export function useHostWizard() {
   }, [user, step, draftKey]);
 
   return {
-    t, user, nav, d, set, pickType, steps, i, step, err, setErr, fixAt, busy, uploading, next, back, goTo, adding, locationNote,
+    t, user, nav, d, set, pickType, steps, i, step, err, setErr, fixAt, busy, uploading, next, back, goTo, edit, toReview, adding, locationNote,
     addPhotos, photoUrl, startingPrice, offerLabels, listedRooms, submit,
   };
 }

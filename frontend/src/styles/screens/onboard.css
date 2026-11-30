@@ -140,6 +140,8 @@
 .ag-onboard-review > .ag-onboard-card { border: 0; border-radius: 0; }
 .ag-onboard-review .part { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--hairline); }
 .ag-onboard-review .part h2 { margin: 0; }
+.ag-onboard-review .part > .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.ag-onboard-rvedit { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
 .ag-onboard-review .ag-onboard-facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .ag-onboard-review .ag-onboard-facts li { gap: 6px; padding: 4px 12px 4px 10px; border-radius: var(--pill); background: var(--blush); color: var(--ink-strong); }
 .ag-onboard-review .ag-onboard-facts svg.i { width: 16px; height: 16px; }

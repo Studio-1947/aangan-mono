@@ -12,7 +12,7 @@ import RoomPhotos from '@/components/provider/RoomPhotos';
 import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextField } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
 import { HelpWhatsApp, useHostSignupInfo } from '@/components/provider/onboard/QuickFill';
-import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Room } from './useHostWizard';
+import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Room, type StepKey } from './useHostWizard';
 import { photoGoalFor } from '@/lib/photoGoal';
 import { costForTwo } from '@/lib/cafePrice';
 import PaymentDoneCard from '@/components/PaymentDoneCard';
@@ -38,6 +38,21 @@ function NextButton({ onClick, children, ...rest }: { onClick: () => void; child
   return <Button variant="primary" go className="ag-onboard-next" onClick={onClick} {...rest}>{children}</Button>;
 }
 
+/** "Next", or "Back to review" on a step opened from the review card's Edit. */
+const nextLabel = (w: HostWizard) => (w.toReview ? w.t('ob.wz.back_review', 'Back to review') : w.t('ob.wz.next'));
+
+/** A review card part's heading with its Edit, which opens that step and comes back here. */
+function PartHead({ w, title, to, testid }: { w: HostWizard; title: React.ReactNode; to: StepKey; testid: string }) {
+  return (
+    <div className="head">
+      <h2 className="ag-eyebrow">{title}</h2>
+      <Button variant="text" size="sm" icon={<Icon name="back" className="rotate-180" />} onClick={() => w.edit(to)} data-testid={`wz-edit-${testid}`}>
+        {w.t('ob.wz.edit', 'Edit')}
+      </Button>
+    </div>
+  );
+}
+
 /** Step bar, "Step n / total" and the question over every step except done. */
 function Frame({ w, title, sub, children, cta }: { w: HostWizard; title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; cta?: React.ReactNode }) {
   const { t, i, steps, err, next, fixAt, goTo } = w;
@@ -56,7 +71,7 @@ function Frame({ w, title, sub, children, cta }: { w: HostWizard; title: React.R
           {fixAt === 'place' ? t('ob.wz.fix_place', 'Change the place') : t('ob.wz.fix_name', 'Change the name')}
         </Button>
       )}
-      {cta ?? <NextButton onClick={next} data-testid="wz-next">{t('ob.wz.next')}</NextButton>}
+      {cta ?? <NextButton onClick={next} data-testid="wz-next">{nextLabel(w)}</NextButton>}
     </section>
   );
 }
@@ -81,7 +96,7 @@ function TypeStep({ w }: { w: HostWizard }) {
       )}
       cta={(
         <div className="ag-onboard-ctarow">
-          <NextButton onClick={w.next} data-testid="wz-next">{t('ob.wz.next')}</NextButton>
+          <NextButton onClick={w.next} data-testid="wz-next">{nextLabel(w)}</NextButton>
           <HelpWhatsApp type={d.type || undefined} />
         </div>
       )}>
@@ -700,9 +715,20 @@ function ReviewStep({ w }: { w: HostWizard }) {
             {from > 0 && <span><b className="price">₹{from.toLocaleString('en-IN')}</b> {unit && <span className="ag-small">{unit}</span>}</span>}
           </span>
         </div>
+        {/* Last-minute changes to what the card shows: each opens its step and comes straight back here. */}
+        <div className="ag-onboard-rvedit" data-testid="wz-review-edits">
+          {([
+            ['name', t('ob.wz.edit_name', 'Edit name')],
+            ['place', t('ob.wz.edit_place', 'Edit place')],
+            ['extras', t('ob.wz.edit_photos', 'Edit photos')],
+            ...(d.type === 'driver' || d.type === 'guide' ? [['price', t('ob.wz.edit_price', 'Edit price')]] : []),
+          ] as [StepKey, string][]).map(([to, label]) => (
+            <button key={to} type="button" className="ag-onboard-chip" onClick={() => w.edit(to)} data-testid={`wz-edit-${to}`}>{label}</button>
+          ))}
+        </div>
         {offerLabels().length > 0 && (
           <section className="part">
-            <h2 className="ag-eyebrow">{t('ob.wz.rv_offers', 'What you give')}</h2>
+            <PartHead w={w} title={t('ob.wz.rv_offers', 'What you give')} to="extras" testid="offers" />
             <ul className="ag-onboard-facts">
               {offerLabels().map((l) => <li key={l}><Icon name="check" />{l}</li>)}
             </ul>
@@ -712,14 +738,14 @@ function ReviewStep({ w }: { w: HostWizard }) {
         {(d.type === 'cafe' || d.type === 'shop') && <ReviewItems w={w} />}
         {d.type === 'driver' && d.areas.length > 0 && (
           <section className="part">
-            <h2 className="ag-eyebrow">{t('ob.wz.rv_areas', 'Picks up from')}</h2>
+            <PartHead w={w} title={t('ob.wz.rv_areas', 'Picks up from')} to="areas" testid="areas" />
             <ul className="ag-onboard-facts" data-testid="wz-review-areas">
               {d.areas.map((a) => <li key={a.name}><Icon name="pin" />{a.name}</li>)}
             </ul>
           </section>
         )}
         <section className="part">
-          <h2 className="ag-eyebrow">{t('ob.wz.rv_phone', 'WhatsApp number')}</h2>
+          <PartHead w={w} title={t('ob.wz.rv_phone', 'WhatsApp number')} to="name" testid="phone" />
           <p className="ag-onboard-muted">+91 {d.phone}</p>
         </section>
       </article>
@@ -746,7 +772,7 @@ function ReviewRooms({ w }: { w: HostWizard }) {
   const guests = roomsCapacity(rooms);
   return (
     <section className="part" data-testid="wz-review-rooms">
-      <h2 className="ag-eyebrow">{t('ob.wz.rv_rooms', 'Rooms')}</h2>
+      <PartHead w={w} title={t('ob.wz.rv_rooms', 'Rooms')} to="price" testid="rooms" />
       <ul className="ag-onboard-facts">
         <li><Icon name="home" />{t('ob.wz.rv_rooms_n', { count: rooms.length, defaultValue: '{{count}} rooms' })}</li>
         {guests > 0 && <li><Icon name="person" />{t('ob.wz.rv_guests', { count: guests, defaultValue: 'Sleeps up to {{count}} guests' })}</li>}
@@ -787,7 +813,7 @@ function ReviewItems({ w }: { w: HostWizard }) {
   if (!items.length) return null;
   return (
     <section className="part" data-testid="wz-review-items">
-      <h2 className="ag-eyebrow">{shop ? t('ob.wz.sh_h') : t('ob.wz.mn_h')}</h2>
+      <PartHead w={w} title={shop ? t('ob.wz.sh_h') : t('ob.wz.mn_h')} to="menu" testid="menu" />
       <ul className="ag-onboard-rvrooms">
         {items.map((m, k) => (
           <li key={k}>

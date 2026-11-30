@@ -1988,7 +1988,13 @@
       "roomWhole": "Whole room",
       "roomPerPerson": "Per person",
       "roomPricePP": "Per person a night (₹)",
-      "person_night": "person / night"
+      "person_night": "person / night",
+      "back_review": "Back to review",
+      "edit": "Edit",
+      "edit_name": "Edit name",
+      "edit_place": "Edit place",
+      "edit_photos": "Edit photos",
+      "edit_price": "Edit price"
     }
   },
   "pay": {

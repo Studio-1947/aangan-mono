@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { noteText } from '@/lib/serverText';
 import { Checks, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { Icon } from '@/components/ag/Icon';
-import { Box, Button, ButtonLink, MenuIcon, PageHead } from '@/components/ag';
+import { toast } from 'sonner';
+import { Box, Button, ButtonLink, IconButton, MenuIcon, PageHead } from '@/components/ag';
 import { isBookingNote, noteTarget } from '@/lib/notificationLink';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -80,6 +81,25 @@ export default function Notifications() {
     else if (target?.kind === 'external') window.open(target.href, '_blank', 'noopener,noreferrer');
   };
 
+  // Clearing hides a notification from this list for good (the server keeps it, hidden). One at a
+  // time with its ✕, or all at once; read ones also drop off by themselves after 30 days.
+  const clearOne = async (n: Note) => {
+    setItems((list) => (list || []).filter((x) => x.id !== n.id));
+    await api.post(`/notifications/${n.id}/clear`).catch(() => {});
+    if (n.unread) window.dispatchEvent(new Event('aangan:notifications'));
+  };
+  const clearAll = async () => {
+    const before = items;
+    setItems([]);
+    try {
+      await api.post('/notifications/clear-all');
+      window.dispatchEvent(new Event('aangan:notifications'));
+    } catch {
+      setItems(before);
+      toast.error(t('ui.notes.clear_failed', 'Could not clear them. Try again.'));
+    }
+  };
+
   const unread = !!items && items.some((n) => n.unread);
 
   return (
@@ -88,8 +108,15 @@ export default function Notifications() {
         <PageHead eyebrow={t('ui.notes.eyebrow', 'Updates')} title={t('notes.title')} />
         <GetAppCard />
         <PushCard />
-        {unread && (
-          <Button size="sm" icon={<Checks />} className="self-start" onClick={markAll} data-testid="notes-read-all">{t('notes.read_all')}</Button>
+        {!!items?.length && (
+          <div className="flex flex-wrap gap-2">
+            {unread && (
+              <Button size="sm" icon={<Checks />} onClick={markAll} data-testid="notes-read-all">{t('notes.read_all')}</Button>
+            )}
+            <Button size="sm" variant="text" icon={<Icon name="close" />} onClick={clearAll} data-testid="notes-clear-all">
+              {t('ui.notes.clear_all', 'Clear all')}
+            </Button>
+          </div>
         )}
         {items === null ? (
           <p className="ag-small inline-flex items-center gap-2"><Loader2 size={18} className="animate-spin text-[var(--r)]" aria-hidden="true" /> {t('common.loading')}</p>
@@ -103,18 +130,27 @@ export default function Notifications() {
             <ul className="ag-menu" data-testid="notes-list">
               {items.map((n) => {
                 const text = noteText(t, n);
+                const goes = !!noteTarget(n, isHostMode);
                 return (
-                  <li key={n.id} className="!p-0">
+                  <li key={n.id} className="!p-0 flex items-start">
                     <button type="button" onClick={() => open(n)} data-testid={`note-${n.id}`}
-                      className="w-full flex items-start gap-3.5 py-3 px-3 text-left bg-transparent border-0 cursor-pointer">
+                      className="min-w-0 flex-1 flex items-start gap-3.5 py-3 pl-3 pr-1 text-left bg-transparent border-0 cursor-pointer">
                       <MenuIcon><Icon name={n.kind === 'announcement' ? 'news' : isBooking(n.kind) ? 't_trip' : 'bell'} /></MenuIcon>
                       <span className="ag-mlab">
                         <span className={`text-[var(--ink-strong)] ${n.unread ? 'font-medium' : 'font-normal'}`}>{text.title}</span>
                         {text.body && <span className="ag-small whitespace-pre-line">{text.body}</span>}
                         <span className="text-xs text-[var(--ink-faint)]">{timeAgo(n.created_at, i18n.language, t)}</span>
                       </span>
-                      {n.unread && <span className="mt-2 w-2.5 h-2.5 flex-none rounded-full bg-[var(--r)]" role="img" aria-label={t('notes.unread')} />}
+                      {/* The unread dot, and under it an arrow when tapping opens something. */}
+                      <span className="flex-none flex flex-col items-center gap-2 pt-2 w-5">
+                        {n.unread && <span className="w-2.5 h-2.5 rounded-full bg-[var(--r)]" role="img" aria-label={t('notes.unread')} />}
+                        {goes && <span className="text-[var(--ink-muted)] [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"><Icon name="arrowne" /></span>}
+                      </span>
                     </button>
+                    <IconButton label={t('ui.notes.clear_one', 'Clear this notification')} small onClick={() => clearOne(n)}
+                      className="flex-none mt-2.5 mr-2" data-testid={`note-clear-${n.id}`}>
+                      <Icon name="close" />
+                    </IconButton>
                   </li>
                 );
               })}

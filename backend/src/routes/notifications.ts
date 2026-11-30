@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { db, schema } from '../db';
 import { VAPID_PUBLIC_KEY, WEB_PUSH_CONFIGURED } from '../config';
@@ -36,14 +36,65 @@ const shape = (n: typeof schema.notifications.$inferSelect) => ({
  */
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
   const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '50'), 10) || 50, 1), 100);
+  // So the list does not flood (2026-11-30): what the reader cleared is hidden, and so is anything
+  // read more than READ_KEPT_DAYS ago. Unread ones always stay until read or cleared.
+  const readCutoff = new Date(Date.now() - READ_KEPT_DAYS * 86_400_000).toISOString();
   const rows = await db.select().from(schema.notifications)
-    .where(eq(schema.notifications.userId, req.user.id))
+    .where(and(
+      eq(schema.notifications.userId, req.user.id),
+      isNull(schema.notifications.clearedAt),
+      or(isNull(schema.notifications.readAt), gt(schema.notifications.createdAt, readCutoff)),
+    ))
     .orderBy(desc(schema.notifications.createdAt))
     .limit(limit);
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` })
     .from(schema.notifications)
-    .where(and(eq(schema.notifications.userId, req.user.id), isNull(schema.notifications.readAt)));
+    .where(and(eq(schema.notifications.userId, req.user.id), isNull(schema.notifications.readAt), isNull(schema.notifications.clearedAt)));
   res.json({ items: rows.map(shape), unread_count: count });
+});
+
+/** Read notifications older than this drop off the list by themselves. */
+export const READ_KEPT_DAYS = 30;
+
+/**
+ * @openapi
+ * /notifications/clear-all:
+ *   post:
+ *     summary: Clear every notification from the caller's list (also marks them read)
+ *     tags: [Notifications]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: How many were cleared }
+ */
+router.post('/clear-all', authenticateToken, async (req: Request, res: Response) => {
+  const now = new Date().toISOString();
+  const cleared = await db.update(schema.notifications)
+    .set({ clearedAt: now, readAt: sql`coalesce(${schema.notifications.readAt}, ${now})` })
+    .where(and(eq(schema.notifications.userId, req.user.id), isNull(schema.notifications.clearedAt)))
+    .returning({ id: schema.notifications.id });
+  res.json({ ok: true, cleared: cleared.length });
+});
+
+/**
+ * @openapi
+ * /notifications/{id}/clear:
+ *   post:
+ *     summary: Clear one notification from the caller's list (also marks it read)
+ *     tags: [Notifications]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Cleared }
+ *       404: { description: Not found, or not the caller's }
+ */
+router.post('/:id/clear', authenticateToken, async (req: Request, res: Response) => {
+  const id = routeParam(req, 'id');
+  const now = new Date().toISOString();
+  const [row] = await db.update(schema.notifications)
+    .set({ clearedAt: now, readAt: sql`coalesce(${schema.notifications.readAt}, ${now})` })
+    .where(and(eq(schema.notifications.id, id), eq(schema.notifications.userId, req.user.id)))
+    .returning({ id: schema.notifications.id });
+  if (!row) return res.status(404).json({ detail: 'Notification not found' });
+  res.json({ ok: true });
 });
 
 /**

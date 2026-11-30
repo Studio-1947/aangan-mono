@@ -8,7 +8,7 @@ import request from 'supertest';
  * Now the request reaches the host, and the host's yes reaches the guest, by WhatsApp.
  */
 
-const sent: Array<{ phone: string; template: string; vars: Record<string, string>; text: string }> = [];
+const sent: Array<{ phone: string; template: string; vars: Record<string, string>; text: string; callbackData?: string }> = [];
 vi.mock('../src/messaging', async (orig) => ({
   ...(await orig<typeof import('../src/messaging')>()),
   sendNotification: vi.fn(async (msg: any) => { sent.push(msg); return { ref: 'test', channel: 'whatsapp' }; }),
@@ -28,7 +28,7 @@ beforeAll(async () => {
 const settle = () => new Promise((r) => setTimeout(r, 300)); // the sends are not awaited by the route
 
 describe('request and acceptance reach people outside the app', () => {
-  it('messages the host about a new request, and the guest when the host accepts', async () => {
+  it('messages the host about a new request, and both sides once the host accepts (which confirms)', async () => {
     const { token: hostToken, providerId } = await helpers.onboardActiveProvider({ name: 'Notify Host' });
     const admin = await helpers.loginAdmin();
     const listing = (await request(app).post('/api/listings').set(auth(admin)).send({
@@ -48,15 +48,19 @@ describe('request and acceptance reach people outside the app', () => {
     // Positional contract with the approved template: listing, guest, stay.
     expect(Object.keys(toHost[0].vars)).toEqual(['listing', 'guest', 'stay']);
     expect(toHost[0].vars).toMatchObject({ listing: 'Notify Homestay', guest: 'Notify Guest', stay: `${from} to ${to}` });
+    // The WhatsApp Accept / Decline buttons come back with this reference (routes/interaktWebhook.ts).
+    expect(toHost[0].callbackData).toBe(`aangan:req:${made.body.booking.id}`);
 
     sent.length = 0;
     const ok = await request(app).patch(`/api/bookings/${made.body.booking.id}/confirm`).set(auth(hostToken));
-    expect(ok.body.booking.status).toBe('accepted');
+    expect(ok.body.booking.status).toBe('confirmed');
     await settle();
-    const toGuest = sent.filter((m) => m.template === 'booking_accepted_guest');
+    // No "come back and confirm" message any more: the guest is told it is confirmed.
+    expect(sent.filter((m) => m.template === 'booking_accepted_guest')).toHaveLength(0);
+    const toGuest = sent.filter((m) => m.template === 'booking_confirmed_guest');
     expect(toGuest).toHaveLength(1);
-    expect(Object.keys(toGuest[0].vars)).toEqual(['name', 'listing', 'stay']);
     expect(toGuest[0].vars.name).toBe('Notify Guest');
+    expect(sent.filter((m) => m.template === 'booking_confirmed_host').length).toBeGreaterThan(0);
   });
 
   it('sends nothing to a host for a team-run listing, which confirms at once', async () => {

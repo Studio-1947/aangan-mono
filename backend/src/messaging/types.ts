@@ -36,6 +36,12 @@ export interface NotificationMessage {
    * template ID.
    */
   text: string;
+  /**
+   * An opaque reference the provider hands back in its webhooks (Interakt's callbackData), so a
+   * tap on one of the message's buttons can be traced to what it was about. Never personal data.
+   * Providers without webhooks ignore it.
+   */
+  callbackData?: string;
 }
 
 export interface MessagingProvider {

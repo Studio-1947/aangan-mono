@@ -4,8 +4,8 @@ import { db, schema } from '../db';
 /**
  * Board: "Book > Waiting for approval > Call/WhatsApp" for drivers and homestays, and for guides
  * "based on availability, confirm". A booking for one of these types, on a listing run by a real
- * host, starts as a request: the host accepts it (PATCH /bookings/:id/confirm) and only then can
- * the guest confirm it with the pass or the ₹1 fee.
+ * host, starts as a request. The host accepting it (PATCH /bookings/:id/confirm, or the Accept
+ * button on the WhatsApp request) confirms it: since 2026-11-30 there is no separate guest step.
  *
  * Listings with no host account behind them (curated or sample listings the team created) have
  * nobody to accept, so they keep confirming straight away.
@@ -13,7 +13,7 @@ import { db, schema } from '../db';
 export const HOST_APPROVAL_TYPES = new Set(['homestay', 'driver', 'guide']);
 
 export const AWAITING_HOST_DETAIL =
-  "The host hasn't accepted this request yet. You can confirm it as soon as they do.";
+  "The host hasn't accepted this request yet. It is confirmed as soon as they do.";
 
 /** Of these provider ids, the ones that are real hosts (a providers row exists). */
 export async function realHostIds(providerIds: string[]): Promise<Set<string>> {

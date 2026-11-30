@@ -100,7 +100,7 @@ describe('admin: bookings list', () => {
     // The team accepts on the host's behalf; the flag clears.
     await request(app).patch(`/api/bookings/${first.id}/confirm`).set(auth(admin)).expect(200);
     const after = (await request(app).get('/api/admin/bookings').set(auth(admin))).body.items.find((b: any) => b.id === first.id);
-    expect(after.status).toBe('accepted');
+    expect(after.status).toBe('confirmed');
     expect(after.awaitingHost).toBe(false);
   });
 });

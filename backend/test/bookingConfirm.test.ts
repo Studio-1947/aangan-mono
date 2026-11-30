@@ -49,7 +49,7 @@ describe('host acceptance of a booking request', () => {
     expect(res.status).toBe(404);
   });
 
-  it('lets the host accept a request, without confirming it', async () => {
+  it('lets the host accept a request, which confirms it with no guest step', async () => {
     const { hostToken, listing } = await homestayWithHost('Accepting Host');
     const { token: guest } = await registerUser({ name: 'Hopeful Guest' });
     const bookingId = await requestBooking(guest, listing.id, inDays(10), inDays(12));
@@ -59,10 +59,9 @@ describe('host acceptance of a booking request', () => {
       .set('Authorization', `Bearer ${hostToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.booking.status).toBe('accepted');
+    expect(res.body.booking.status).toBe('confirmed');
     expect(res.body.booking.accepted_at).toBeTruthy();
-    // The distinction the whole feature rests on: accepted is not confirmed.
-    expect(res.body.booking.confirmed_at).toBeNull();
+    expect(res.body.booking.confirmed_at).toBeTruthy();
   });
 
   it('refuses a guest trying to accept their own request', async () => {
@@ -98,7 +97,7 @@ describe('host acceptance of a booking request', () => {
       .patch(`/api/bookings/${bookingId}/confirm`)
       .set('Authorization', `Bearer ${admin}`);
     expect(res.status).toBe(200);
-    expect(res.body.booking.status).toBe('accepted');
+    expect(res.body.booking.status).toBe('confirmed');
   });
 
   it('is idempotent  accepting twice is not an error', async () => {
@@ -200,7 +199,7 @@ describe('host acceptance of a booking request', () => {
     expect(res.body.booking.status).toBe('cancelled');
   });
 
-  it('counts accepted separately from pending in the provider inbox', async () => {
+  it('counts an accepted (now confirmed) request apart from pending ones in the provider inbox', async () => {
     const { hostToken, listing } = await homestayWithHost('Counting Host');
     const { token: guest } = await registerUser({ name: 'Counted Guest' });
 
@@ -210,7 +209,8 @@ describe('host acceptance of a booking request', () => {
 
     const inbox = await request(app).get('/api/bookings/provider').set('Authorization', `Bearer ${hostToken}`);
     expect(inbox.status).toBe(200);
-    expect(inbox.body.stats.accepted).toBe(1);
+    expect(inbox.body.stats.accepted).toBe(0);
+    expect(inbox.body.stats.confirmed).toBe(1);
     expect(inbox.body.stats.pending).toBe(1);
     expect(inbox.body.items.find((b: any) => b.id === accepted).accepted_at).toBeTruthy();
   });

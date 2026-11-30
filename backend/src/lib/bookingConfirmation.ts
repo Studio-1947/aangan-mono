@@ -142,7 +142,7 @@ export async function settleBookingConfirmation(
     await addHostNotification(listing?.providerId, {
       kind: 'booking_confirmed',
       title: 'Booking confirmed',
-      body: `${bookingUser?.name || 'A guest'} confirmed a booking for ${booking.listingTitle}.`,
+      body: `${booking.listingTitle} is booked for ${bookingUser?.name || 'a guest'}.`,
       msg: { key: 'booking_confirmed_host', params: { guest: bookingUser?.name || '', place: booking.listingTitle } },
       refId: booking.id,
     });

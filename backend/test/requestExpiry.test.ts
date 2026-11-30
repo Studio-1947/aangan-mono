@@ -50,7 +50,7 @@ describe('unanswered requests close by themselves', () => {
     expect(hostFeed.some((n: any) => n.kind === 'booking_expired')).toBe(true);
   });
 
-  it('leaves accepted requests alone, and the host cannot accept one that has closed', async () => {
+  it('leaves accepted (confirmed) requests alone, and the host cannot accept one that has closed', async () => {
     const { hostToken, listing } = await hostHomestay('Slow Host');
     const { token: guest } = await registerUser({ name: 'Patient Guest' });
     const accepted = await ask(guest, listing, inDays(54), inDays(56));
@@ -61,7 +61,7 @@ describe('unanswered requests close by themselves', () => {
 
     await expireStaleRequests();
 
-    expect(await status(accepted.id)).toBe('accepted');
+    expect(await status(accepted.id)).toBe('confirmed');
     const late = await request(app).patch(`/api/bookings/${lapsed.id}/confirm`).set(auth(hostToken));
     expect(late.status).toBe(409);
   });

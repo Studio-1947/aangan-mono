@@ -14,7 +14,7 @@ interface UsersTabProps {
 /**
  * UsersTab displays registered system users and businesses split into dedicated sections.
  */
-export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus }: UsersTabProps) {
+export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, onCleaned }: UsersTabProps) {
   const [subTab, setSubTab] = useState<'individuals' | 'businesses'>('individuals');
   // The traveller whose full profile and dashboard is open in the side drawer.
   const [open, setOpen] = useState<any | null>(null);
@@ -25,7 +25,7 @@ export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus }
 
   return (
     <div className="space-y-6">
-      {open && <TravellerDrawer user={open} onClose={() => setOpen(null)} />}
+      {open && <TravellerDrawer key={open.id} user={open} onClose={() => setOpen(null)} onChanged={onCleaned} />}
       {/* Delete-all lives only in the Clean-up tab, away from the everyday user list. */}
 
       {/* Segmented Control / Sub-tabs Switcher */}

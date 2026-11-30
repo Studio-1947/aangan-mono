@@ -3727,6 +3727,18 @@
         "title": "Request declined",
         "body": "You declined the request for {{place}}."
       },
+      "pass_granted": {
+        "title": "aangan pass added",
+        "body": "The aangan team added an aangan pass to your account, valid until {{until}}. Sending requests is free."
+      },
+      "pass_granted_lifetime": {
+        "title": "aangan pass added",
+        "body": "The aangan team added a lifetime aangan pass to your account. Sending requests is free."
+      },
+      "pass_ended": {
+        "title": "aangan pass ended",
+        "body": "The aangan team ended the aangan pass on your account. Write to us from Help if this looks wrong."
+      },
       "cancel_request_host": {
         "title": "Guest asked to cancel",
         "body": "{{guest}} asked to cancel their booking for {{place}}. Accept the cancellation or keep the booking on your dashboard."

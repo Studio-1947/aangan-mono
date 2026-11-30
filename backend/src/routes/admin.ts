@@ -21,6 +21,7 @@ import { listUnreturnedPayments, refundPayment } from '../lib/refunds';
 import { routeParam } from '../lib/routeParam';
 import { listingPlanShape, listingPlanVisibility } from '../lib/listingPlan';
 import { publicSpotVisibility } from '../lib/spots';
+import { endPass, grantPass, passHistory, readGrantInput, REASON_MAX, REASON_MIN } from '../lib/passGrants';
 
 const router = Router();
 
@@ -364,6 +365,70 @@ router.get('/admin/users/:id/dashboard', authenticateToken, requireAdmin, async 
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, routeParam(req, 'id'))).limit(1);
   if (!user) return res.status(404).json({ detail: 'User not found' });
   res.json(await travellerDashboard(user));
+});
+
+/**
+ * @openapi
+ * /admin/users/{id}/pass:
+ *   post:
+ *     summary: Give someone an aangan pass, free (admin only)
+ *     description: >
+ *       Sets the same pass a payment sets (users.support_expires_at), with no payment row, and
+ *       records who gave it and why in pass_grants. Days are added on top of a running pass; an end
+ *       date earlier than the pass already runs is refused. The person is told in the app.
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [kind, reason]
+ *             properties:
+ *               kind: { type: string, enum: [days, until, lifetime] }
+ *               days: { type: integer, minimum: 1, maximum: 3650 }
+ *               until: { type: string, format: date, description: "Last day of the pass (India time)" }
+ *               reason: { type: string, minLength: 3, maxLength: 300 }
+ *     responses:
+ *       200: { description: "{ support_expires_at, grant }" }
+ *       400: { description: "Bad input, or the user is an admin (code)" }
+ *       404: { description: User not found }
+ *       409: { description: "Already lifetime, or the end date is earlier than the pass runs (code)" }
+ * /admin/users/{id}/pass/end:
+ *   post:
+ *     summary: End someone's running aangan pass now (admin only)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ support_expires_at, grant }" }
+ *       409: { description: "No running pass (code no_active_pass)" }
+ * /admin/users/{id}/pass-grants:
+ *   get:
+ *     summary: Every pass the team gave or ended for this person, newest first (admin only)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ */
+router.post('/admin/users/:id/pass', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  const read = readGrantInput(req.body);
+  if (!read.ok) return res.status(read.status).json({ detail: read.detail, code: read.code });
+  const out = await grantPass(routeParam(req, 'id'), read.input, read.reason, req.user.id);
+  if (!out.ok) return res.status(out.status).json({ detail: out.detail, code: out.code });
+  res.json({ support_expires_at: out.supportExpiresAt, grant: out.grant });
+});
+
+router.post('/admin/users/:id/pass/end', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
+    return res.status(400).json({ detail: `Write a reason of ${REASON_MIN} to ${REASON_MAX} characters`, code: 'bad_reason' });
+  }
+  const out = await endPass(routeParam(req, 'id'), reason, req.user.id);
+  if (!out.ok) return res.status(out.status).json({ detail: out.detail, code: out.code });
+  res.json({ support_expires_at: out.supportExpiresAt, grant: out.grant });
+});
+
+router.get('/admin/users/:id/pass-grants', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  res.json({ items: await passHistory(routeParam(req, 'id')) });
 });
 
 // Admin Users Delete

@@ -17,7 +17,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // Same override the traveller app's vite config reads, for a backend on another port.
+        target: process.env.VITE_BACKEND_PROXY_URL || 'http://localhost:8000',
         changeOrigin: true,
       },
     },

@@ -119,6 +119,8 @@ function ProviderDashboardPage() {
       setProvider(p.data.provider);
       setStats(b.data.stats || {});
       setBookings(b.data.items || []);
+      // The Bookings tab badge (BottomNav) re-counts: an Accept or Decline reloads this.
+      window.dispatchEvent(new Event('aangan:bookings'));
       setListings(b.data.listings || []);
       setKycProfile(kyc);
       setHostStats(summary.data);

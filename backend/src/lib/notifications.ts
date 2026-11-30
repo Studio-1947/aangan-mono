@@ -4,6 +4,7 @@ import { NOTIFY_BOOKINGS, log } from '../config';
 import { sendNotification } from '../messaging';
 import type { NotificationTemplate } from '../messaging';
 import { emailEnabled, renderEmail, sendEmail } from './email';
+import { phoneKey } from './phone';
 
 /**
  * Telling people what happened to their booking.
@@ -316,11 +317,16 @@ export async function notifyBookingRequest(
     const text = `${guestName} asked to book ${booking.listingTitle} for ${stay}. Tap Accept or Decline below, or answer from your aangan dashboard. Accepting confirms the booking.`;
 
     // One WhatsApp per phone number: the listing's contact line, plus each owner's own number.
-    const phones = new Set<string>();
-    if (provider?.contactPhone) phones.add(provider.contactPhone);
-    for (const u of people) if (u?.phone) phones.add(u.phone);
+    // Keyed on the number itself, not its spelling: a host whose contact line is "9876543210" and
+    // whose account is "+919876543210" is one person and got the request twice (2026-11-30).
+    const phones = new Map<string, string>();
+    for (const raw of [provider?.contactPhone, ...people.map((u) => u?.phone)]) {
+      if (!raw) continue;
+      const key = phoneKey(raw) ?? raw.replace(/\D/g, '');
+      if (!phones.has(key)) phones.set(key, raw);
+    }
     if (NOTIFY_BOOKINGS) {
-      for (const phone of phones) {
+      for (const phone of phones.values()) {
         // Positional, in the order docs/WHATSAPP_TEMPLATES.md declares them.
         // The template's Accept / Decline quick replies come back with this reference, which is
         // how routes/interaktWebhook.ts knows which request the host answered.

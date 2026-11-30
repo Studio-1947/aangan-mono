@@ -17,7 +17,6 @@ import { photoGoalFor } from '@/lib/photoGoal';
 import { costForTwo } from '@/lib/cafePrice';
 import PaymentDoneCard from '@/components/PaymentDoneCard';
 import ConsentCheck from '@/components/ConsentCheck';
-import AddListingInfo from './AddListingInfo';
 
 /** "Add your own" on the What do you give? step; the server takes up to 30 amenities of 60 characters. */
 const MAX_OWN_OFFERS = 8;
@@ -67,7 +66,19 @@ function TypeStep({ w }: { w: HostWizard }) {
   const { t, d, set, setErr, pickType } = w;
   const { grace_bookings } = useHostSignupInfo();
   return (
-    <Frame w={w} title={t('ob.wz.what')} sub={t('ob.wz.onelist')}
+    // Nothing is paid while listing: the yearly pass is offered on the dashboard after the free start.
+    <Frame w={w} title={t('ob.wz.what')}
+      sub={(
+        <>
+          {t('ob.wz.onelist')}
+          <br />
+          <span data-testid="wz-free-band">
+            {d.type === 'shop'
+              ? t('ob.wz.free_shop', 'List for free. Local shops never pay a yearly charge.')
+              : t('ob.wz.free_band', { count: grace_bookings, defaultValue: 'List for free. Pay after your first {{count}} bookings.' })}
+          </span>
+        </>
+      )}
       cta={(
         <div className="ag-onboard-ctarow">
           <NextButton onClick={w.next} data-testid="wz-next">{t('ob.wz.next')}</NextButton>
@@ -85,14 +96,6 @@ function TypeStep({ w }: { w: HostWizard }) {
           </button>
         ))}
       </div>
-      {/* Nothing is paid while listing: the yearly pass is offered on the dashboard after the free start. */}
-      <Box tone="blush" flat data-testid="wz-free-band">
-        <b className="text-[var(--ink-strong)]">
-          {d.type === 'shop'
-            ? t('ob.wz.free_shop', 'List for free. Local shops never pay a yearly charge.')
-            : t('ob.wz.free_band', { count: grace_bookings, defaultValue: 'List for free. Pay after your first {{count}} bookings.' })}
-        </b>
-      </Box>
       {/* The same I Agree as the sign-in screen, asked of every host before their details are taken.
           A signed-out host finds it already ticked on the sign-in screen. */}
       <ConsentCheck checked={d.agreed} onChange={(on) => { set({ agreed: on }); if (on) setErr(''); }}
@@ -793,11 +796,8 @@ export default function HostWizardScreens({ w }: { w: HostWizard }) {
   const screen = useMemo(() => w.step, [w.step]);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.querySelector<HTMLElement>('h1')?.focus?.({ preventScroll: true }); }, [screen]);
-  // A host adding another listing hears first that each listing pays its own yearly pass.
-  const [info, setInfo] = useState(() => w.adding && w.step !== 'done');
   return (
     <div className="ag-wrap" ref={top}>
-      {info && <AddListingInfo onContinue={() => setInfo(false)} onLeave={() => w.nav('/provider/dashboard')} />}
       {screen === 'type' && <TypeStep w={w} />}
       {screen === 'place' && <PlaceStep w={w} />}
       {screen === 'name' && <NameStep w={w} />}

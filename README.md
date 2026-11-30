@@ -526,3 +526,7 @@ The long-standing ยง6.A (booking confirmations notified nobody) is **closed** โ€
 above.
 
 ![![alt text](image-1.png)](image.png)
+
+cd /var/www/1darjeeling-in
+git log --oneline -1
+docker logs -f 1darjeeling_in_backend 2>&1 | grep -i "interakt webhook"

@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Link, matchPath, useLocation } from 'react-router-dom';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretLeft } from '@phosphor-icons/react';
 import { CATEGORY_PATH, CATEGORY_TITLE } from '@/lib/categoryNames';
 
 /** Roots of the tab bar: no breadcrumb on these. A ?s= sub-screen of one is not a root. */
@@ -50,7 +50,10 @@ export function useCrumbTitle(title?: string | null, type?: string | null) {
   }, [pathname, title, type, setName]);
 }
 
-/** The trail for a page: every step from its tab root to the page itself (last, not a link). */
+/**
+ * Where a page sits: every step from its tab root to the page itself (last, not a link). No longer
+ * drawn; the back button uses its last link as the way out when there is no history to go back to.
+ */
 function trail(t: TFunction, pathname: string, sub: string | null, name: PageName | null): Crumb[] {
   const home: Crumb = { label: t('nav.home', 'Home'), to: '/' };
   const account: Crumb = { label: t('nav.account', 'Account'), to: '/dashboard' };
@@ -121,40 +124,40 @@ function trail(t: TFunction, pathname: string, sub: string | null, name: PageNam
 }
 
 /**
- * The page's breadcrumb, at the top of every screen under the bar (it replaced the round back
- * button that sat in the bar): a back arrow to the step above, then the trail from the tab root,
- * e.g. "‹  Home › Homestay › Soumic Palace". The business pages sit under Account › Business
- * Dashboard, where they are opened from. Tab roots have none.
+ * The back button at the top of every screen under the bar (tab roots have none). The breadcrumb
+ * trail that sat beside it was removed 2026-11-30: each page names itself in its own heading.
+ *
+ * Back goes ONE step back, like the phone's own back: the previous screen in this tab's history.
+ * Only when there is none (a shared link opened cold) does it go to the page's parent from trail(),
+ * replacing this entry so the phone's back does not bounce between the two. A step-by-step page
+ * (the host sign-up wizard) points it at its previous question with useCrumbBack.
  */
 export default function PageBack() {
   const { t } = useTranslation();
+  const nav = useNavigate();
   const { pathname, search } = useLocation();
   const { name, back } = useContext(CrumbCtx);
   const sub = new URLSearchParams(search).get('s');
 
   if (TAB_ROOTS.includes(pathname) && !sub) return null;
 
-  const crumbs = trail(t, pathname, sub, name);
   const step = back && back.path === pathname ? back : null;
-  const parent = step ? { to: step.to, label: step.label } : [...crumbs].reverse().find((c) => c.to);
+  const goBack = () => {
+    if (step) { nav(step.to); return; }
+    // BrowserRouter numbers this tab's in-app entries; 0 means the app was opened on this page.
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) { nav(-1); return; }
+    const parent = [...trail(t, pathname, sub, name)].reverse().find((c) => c.to);
+    nav(parent?.to || '/', { replace: true });
+  };
 
   return (
     <div className="ag-wrap">
-      <nav className="ag-crumbs" aria-label={t('crumb.nav', 'Breadcrumb')} data-testid="breadcrumb">
-        {parent?.to && (
-          <Link to={parent.to} className="ag-crumbs-back" aria-label={`${t('common.back', 'Back')}: ${parent.label}`} data-testid="page-back">
-            <CaretLeft weight="bold" aria-hidden="true" />
-          </Link>
-        )}
-        <ol>
-          {crumbs.map((c, i) => (
-            <li key={i}>
-              {i > 0 && <CaretRight className="sep" aria-hidden="true" />}
-              {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <div className="ag-crumbs">
+        <button type="button" onClick={goBack} className="ag-crumbs-back" aria-label={t('common.back', 'Back')} data-testid="page-back">
+          <CaretLeft weight="bold" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

@@ -237,8 +237,8 @@ export function useHostWizard() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  // The breadcrumb's back arrow goes one question back, as the header Back does; only the first
-  // question (and the done screen) leaves it on Account.
+  // The page's back button (components/PageBack) goes one question back, as the header Back does;
+  // on the first question (and the done screen) it goes one step back in history.
   const prevStep = useMemo(() => {
     if (done || i <= 0) return null;
     const prev = new URLSearchParams(params);

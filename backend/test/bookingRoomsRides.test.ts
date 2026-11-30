@@ -121,6 +121,22 @@ describe('booking amount with a room or a quoted fare', () => {
       .toMatchObject({ ok: true, room: { nightly: 300 } });
   });
 
+  it('prices a per-person room by the guests, and keeps the flag only when it is true', () => {
+    expect((profilePatchFrom('homestay', { rooms: [{ name: 'Dorm', price: 600, occ: 4, per_person: true }] }) as any).rooms[0])
+      .toEqual({ name: 'Dorm', price: 600, unit: 'night', occ: 4, per_person: true });
+    expect((profilePatchFrom('homestay', { rooms: [{ name: 'Room', price: 1500, occ: 2, per_person: false }] }) as any).rooms[0])
+      .toEqual({ name: 'Room', price: 1500, unit: 'night', occ: 2 });
+    expect(profilePatchFrom('homestay', { rooms: [{ name: 'X', price: 10, per_person: 'yes' }] })).toHaveProperty('error');
+    const rooms = [
+      { name: 'Dorm', price: 600, unit: 'night', occ: 4, per_person: true },
+      { name: 'Shared', price: 700, unit: 'night', occ: 2, extra_beds: 1, extra_bed_price: 200, per_person: true },
+    ];
+    expect(pickRoom(rooms, 'Dorm', 3)).toMatchObject({ ok: true, room: { unit: 'head', price: 600, nightly: 1800 } });
+    // The extra mattress guest pays the per-person price and the mattress.
+    expect(pickRoom(rooms, 'Shared', 3)).toMatchObject({ ok: true, room: { nightly: 2300, extraGuests: 1 } });
+    expect(pickRoom(rooms, 'Dorm', 5)).toMatchObject({ ok: false, code: 'room_too_small' });
+  });
+
   it('works out a driver fare: per trip, day rate x days, else the listing price', () => {
     const listing = { price: 2000, extras: { routes: ROUTES } };
     const trip = checkDriverTrip(listing, 'NJP to Darjeeling', { days: 4 });

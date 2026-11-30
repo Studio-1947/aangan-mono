@@ -55,6 +55,8 @@ function pricedRows(rows: any[] | undefined, unit: string): Priced[] {
     ...(Number(r?.occ) > 0 ? { occ: Number(r.occ), extra_beds: Number(r?.extra_beds) || 0, extra_bed_price: Number(r?.extra_bed_price) || '' } : {}),
     // A room the host switched off (let outside the app) stays off.
     ...(r?.available === false ? { available: false } : {}),
+    // A room priced per person a night (user decision 2026-11-30) stays per person.
+    ...(r?.per_person === true ? { per_person: true } : {}),
     // What the room has (bed, bathroom, food included), kept the same way.
     // Only a value from its list (lib/roomFit.ts), so a stray one is not sent back for the server to refuse.
     // A room's photos (the first is its cover). An older room keeps its single `photo` until edited.
@@ -72,6 +74,7 @@ function pricedPayload(rows: Priced[]) {
       ...(fit.occ ? { occ: fit.occ } : {}),
       ...(fit.extraBeds ? { extra_beds: fit.extraBeds, ...(fit.extraBedPrice ? { extra_bed_price: fit.extraBedPrice } : {}) } : {}),
       ...(r.available === false ? { available: false } : {}),
+      ...(r.per_person ? { per_person: true } : {}),
       ...(r.bed ? { bed: r.bed } : {}), ...(r.bath ? { bath: r.bath } : {}), ...(r.food ? { food: r.food } : {}),
       // A room sends its whole photo list (an empty one clears it); the server keeps the first as `photo`.
       ...(r.photos ? { photos: r.photos } : {}),

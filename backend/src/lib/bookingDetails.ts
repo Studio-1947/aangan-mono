@@ -1,8 +1,8 @@
 /**
  * The extra details a booking request can carry, checked against the stored listing:
  *
- * - a homestay request may name one of the host's rooms (prototype staybook.js). Its price a night
- *   (plus any extra mattress guests) decides the amount, and its `occ` plus its extra mattresses
+ * - a homestay request may name one of the host's rooms (prototype staybook.js). Its price a night,
+ *   for the whole room or per person (plus any extra mattress guests), decides the amount, and its `occ` plus its extra mattresses
  *   cap how many people the booking can be for;
  * - a driver request may say where to pick up and drop, at what time, and for how many days on a
  *   day-rate route (prototype drivebook.js). The fare is worked out here, never taken from the client;
@@ -19,15 +19,15 @@ const given = (v: unknown) => v !== undefined && v !== null && v !== '';
 
 export type ChosenRoom = {
   name: string;
-  /** The room's own price and unit as the host set them. */
+  /** The room's own price and unit as the host set them: 'night' for the whole room, 'head' per person. */
   price: number;
-  unit: string;
+  unit: 'night' | 'head';
   occ: number | null;
   /** People on an extra mattress in this booking (beyond `occ`), 0 when none. */
   extraGuests: number;
   /**
-   * What one night costs this booking: the room's price, plus the extra mattress charge for each
-   * guest beyond what the room sleeps. Stored as `bookings.room_price`.
+   * What one night costs this booking: the room's price (times the guests for a per-person room),
+   * plus the extra mattress charge for each guest beyond what the room sleeps. Stored as `bookings.room_price`.
    */
   nightly: number;
 };
@@ -41,6 +41,15 @@ export function roomFit(r: any): { occ: number | null; extraBeds: number; extraB
   const extraBeds = occ ? Math.min(2, Math.max(0, Math.floor(Number(r?.extra_beds)) || 0)) : 0;
   const extraBedPrice = extraBeds ? Math.max(0, Math.floor(Number(r?.extra_bed_price)) || 0) : 0;
   return { occ, extraBeds, extraBedPrice, max: occ ? occ + extraBeds : null };
+}
+
+/** What one night of a room costs a party of `guests` (the same rule as frontend lib/roomFit.ts roomNightly). */
+export function roomNightly(r: any, guests: number): number {
+  const price = Math.max(0, Math.floor(Number(r?.price)) || 0);
+  const { occ, extraBedPrice } = roomFit(r);
+  const people = Math.max(1, Math.floor(Number(guests)) || 1);
+  const extra = occ ? Math.max(0, people - occ) : 0;
+  return (r?.per_person === true ? price * people : price) + extra * extraBedPrice;
 }
 
 /** The host's rooms: the listing's own copy of the profile, else the provider's profile. */
@@ -73,9 +82,10 @@ export function pickRoom(rooms: any[], input: unknown, guests: number):
   if (!found) return fail('bad_room', 'This homestay has no room by that name. Pick one of its rooms.');
   if (!roomOpen(found)) return fail('room_full', `${String(found.name).trim()} is full right now. Pick another room.`);
   const price = Math.max(0, Math.floor(Number(found.price)) || 0);
-  // A room is always one price a night for the whole room (user decision 2026-11-21); a room saved
-  // per head before that is priced the same way now.
-  const unit = 'night';
+  // A room is one price a night for the whole room, or per person when the host set `per_person`
+  // (user decision 2026-11-30). A room saved with the old "head" unit stays a whole-room price.
+  const perPerson = found.per_person === true;
+  const unit = perPerson ? 'head' as const : 'night' as const;
   const { occ, extraBeds, extraBedPrice, max } = roomFit(found);
   if (max && guests > max) {
     const name = String(found.name).trim();
@@ -84,7 +94,7 @@ export function pickRoom(rooms: any[], input: unknown, guests: number):
       : `${name} sleeps up to ${occ} ${occ === 1 ? 'person' : 'people'}. Pick a bigger room or fewer people.`);
   }
   const extraGuests = occ ? Math.max(0, guests - occ) : 0;
-  const nightly = price + extraGuests * extraBedPrice;
+  const nightly = roomNightly(found, guests);
   return { ok: true, room: { name: String(found.name).trim(), price, unit, occ, extraGuests, nightly } };
 }
 

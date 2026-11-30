@@ -206,8 +206,9 @@ const BY_TYPE: Record<string, Record<string, (v: unknown) => unknown | ProfileEr
   },
   homestay: {
     host_name: (v) => text(v, 80, 'Host name'),
-    // A room has one price a night for the whole room (user decision 2026-11-21: never per person;
-    // an older client's "head" is accepted and stored as "night"). Each room may say how many people
+    // A room is priced a night for the whole room, or per person a night when `per_person` is true
+    // (user decision 2026-11-30: each room picks one). The old "head" unit is still accepted and
+    // stored as "night": only `per_person` makes a room per person. Each room may say how many people
     // it sleeps (`occ`): a booking for that room cannot be for more than that (prototype staybook.js
     // rooms[{name,price,occ}]), unless the host allows up to two more on an extra mattress
     // (`extra_beds`, 0-2), each adding `extra_bed_price` to the night (optional, 0 or absent = free).
@@ -218,6 +219,10 @@ const BY_TYPE: Record<string, Record<string, (v: unknown) => unknown | ProfileEr
       const e = x as Record<string, unknown>;
       const blank = (k: string) => e[k] === undefined || e[k] === null || e[k] === '';
       let out: Record<string, unknown> = { ...r, unit: 'night' };
+      if (!blank('per_person')) {
+        if (typeof e.per_person !== 'boolean') return { error: 'Per person must be true or false' };
+        if (e.per_person) out = { ...out, per_person: true };
+      }
       if (!blank('occ')) {
         const occ = int(e.occ, 1, MAX_ROOM_OCC, 'People per room');
         if (typeof occ !== 'number') return occ;

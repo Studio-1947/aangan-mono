@@ -7,17 +7,16 @@ import AreasPicker from '@/components/provider/AreasPicker';
 import { nearestAreaLabel } from '@/lib/hostQuickFill';
 import { CaretDown, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { capPrice, isValidPhone, MAX_PRICE } from '@/lib/hostFormChecks';
-import { MAX_ROOM_PHOTOS, ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomFit, roomPhotos, roomsCapacity, roomSpecKeys } from '@/lib/roomFit';
+import { MAX_ROOM_PHOTOS, ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomFit, roomPerPerson, roomPhotos, roomsCapacity, roomSpecKeys } from '@/lib/roomFit';
 import RoomPhotos from '@/components/provider/RoomPhotos';
 import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextField } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
 import { HelpWhatsApp, useHostSignupInfo } from '@/components/provider/onboard/QuickFill';
-import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Room } from './useHostWizard';
+import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Room, type StepKey } from './useHostWizard';
 import { photoGoalFor } from '@/lib/photoGoal';
 import { costForTwo } from '@/lib/cafePrice';
 import PaymentDoneCard from '@/components/PaymentDoneCard';
 import ConsentCheck from '@/components/ConsentCheck';
-import AddListingInfo from './AddListingInfo';
 
 /** "Add your own" on the What do you give? step; the server takes up to 30 amenities of 60 characters. */
 const MAX_OWN_OFFERS = 8;
@@ -39,6 +38,21 @@ function NextButton({ onClick, children, ...rest }: { onClick: () => void; child
   return <Button variant="primary" go className="ag-onboard-next" onClick={onClick} {...rest}>{children}</Button>;
 }
 
+/** "Next", or "Back to review" on a step opened from the review card's Edit. */
+const nextLabel = (w: HostWizard) => (w.toReview ? w.t('ob.wz.back_review', 'Back to review') : w.t('ob.wz.next'));
+
+/** A review card part's heading with its Edit, which opens that step and comes back here. */
+function PartHead({ w, title, to, testid }: { w: HostWizard; title: React.ReactNode; to: StepKey; testid: string }) {
+  return (
+    <div className="head">
+      <h2 className="ag-eyebrow">{title}</h2>
+      <Button variant="text" size="sm" icon={<Icon name="back" className="rotate-180" />} onClick={() => w.edit(to)} data-testid={`wz-edit-${testid}`}>
+        {w.t('ob.wz.edit', 'Edit')}
+      </Button>
+    </div>
+  );
+}
+
 /** Step bar, "Step n / total" and the question over every step except done. */
 function Frame({ w, title, sub, children, cta }: { w: HostWizard; title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; cta?: React.ReactNode }) {
   const { t, i, steps, err, next, fixAt, goTo } = w;
@@ -57,7 +71,7 @@ function Frame({ w, title, sub, children, cta }: { w: HostWizard; title: React.R
           {fixAt === 'place' ? t('ob.wz.fix_place', 'Change the place') : t('ob.wz.fix_name', 'Change the name')}
         </Button>
       )}
-      {cta ?? <NextButton onClick={next} data-testid="wz-next">{t('ob.wz.next')}</NextButton>}
+      {cta ?? <NextButton onClick={next} data-testid="wz-next">{nextLabel(w)}</NextButton>}
     </section>
   );
 }
@@ -67,10 +81,22 @@ function TypeStep({ w }: { w: HostWizard }) {
   const { t, d, set, setErr, pickType } = w;
   const { grace_bookings } = useHostSignupInfo();
   return (
-    <Frame w={w} title={t('ob.wz.what')} sub={t('ob.wz.onelist')}
+    // Nothing is paid while listing: the yearly pass is offered on the dashboard after the free start.
+    <Frame w={w} title={t('ob.wz.what')}
+      sub={(
+        <>
+          {t('ob.wz.onelist')}
+          <br />
+          <span data-testid="wz-free-band">
+            {d.type === 'shop'
+              ? t('ob.wz.free_shop', 'List for free. Local shops never pay a yearly charge.')
+              : t('ob.wz.free_band', { count: grace_bookings, defaultValue: 'List for free. Pay after your first {{count}} bookings.' })}
+          </span>
+        </>
+      )}
       cta={(
         <div className="ag-onboard-ctarow">
-          <NextButton onClick={w.next} data-testid="wz-next">{t('ob.wz.next')}</NextButton>
+          <NextButton onClick={w.next} data-testid="wz-next">{nextLabel(w)}</NextButton>
           <HelpWhatsApp type={d.type || undefined} />
         </div>
       )}>
@@ -85,14 +111,6 @@ function TypeStep({ w }: { w: HostWizard }) {
           </button>
         ))}
       </div>
-      {/* Nothing is paid while listing: the yearly pass is offered on the dashboard after the free start. */}
-      <Box tone="blush" flat data-testid="wz-free-band">
-        <b className="text-[var(--ink-strong)]">
-          {d.type === 'shop'
-            ? t('ob.wz.free_shop', 'List for free. Local shops never pay a yearly charge.')
-            : t('ob.wz.free_band', { count: grace_bookings, defaultValue: 'List for free. Pay after your first {{count}} bookings.' })}
-        </b>
-      </Box>
       {/* The same I Agree as the sign-in screen, asked of every host before their details are taken.
           A signed-out host finds it already ticked on the sign-in screen. */}
       <ConsentCheck checked={d.agreed} onChange={(on) => { set({ agreed: on }); if (on) setErr(''); }}
@@ -213,17 +231,48 @@ function PlaceStep({ w }: { w: HostWizard }) {
   const pl = d.place;
   const weak = (pl?.accuracy ?? 0) > 100;
   return (
-    <Frame w={w} title={t('ob.wz.where')}>
+    <Frame w={w} title={t('ob.wz.where')}
+      sub={hasPlace
+        ? t('ob.wz.where_sub_link', 'Your Google Maps link is the surest way. Or search for your place and drag the pin.')
+        : t('ob.wz.where_sub', 'Search for your place or use your location, then drag the pin to your door.')}>
+      {/* 1. The Google Maps link first, kept to one field: it sets the exact pin and confirms the place (backend lib/locationCheck.ts). */}
+      {hasPlace && (
+        <TextField className="ag-onboard-gmap" value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
+          label={<>{t('lv.wz_link_label', 'Google Maps link')} <em className="ag-onboard-rec">{t('lv.wz_link_tag', 'Recommended')}</em></>}
+          placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
+          hint={linkState === 'bad' || linkState === 'share' ? undefined
+            : linkState === 'reading' ? t('common.loading')
+              : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.')
+                : t('lv.wz_link_how', 'In Google Maps, open your place, tap Share, then Copy link. It puts your pin exactly on your door and confirms your place.')}
+          error={linkState === 'share' ? t('lv.wz_link_share', 'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.')
+            : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />
+      )}
+      {hasPlace && <p className="ag-onboard-or" aria-hidden="true"><span>{t('ob.wz.or_find', 'or find it yourself')}</span></p>}
+      {/* 2. Find it: search and My location side by side, matches right under the search. */}
       <div className="ag-onboard-loc">
-        <label className="ag-onboard-search">
-          <Icon name="search" />
-          <input type="search" placeholder={t('ob.wz.wz_find')} value={q} onChange={(e) => setQ(e.target.value)}
-            autoComplete="off" aria-label={t('ob.wz.wz_find')} data-testid="wz-place-search" />
-        </label>
-        <Button onClick={myLocation} disabled={locating} className="ag-onboard-myloc" data-testid="wz-myloc"
-          icon={locating ? <Loader2 className="animate-spin" /> : <Icon name="locate" />}>
-          {locating ? t('ob.wz.locating') : t('ob.wz.myloc')}
-        </Button>
+        <div className="ag-onboard-locrow">
+          <label className="ag-onboard-search">
+            <Icon name="search" />
+            <input type="search" placeholder={t('ob.wz.wz_find')} value={q} onChange={(e) => setQ(e.target.value)}
+              autoComplete="off" aria-label={t('ob.wz.wz_find')} data-testid="wz-place-search" />
+          </label>
+          <Button onClick={myLocation} disabled={locating} className="ag-onboard-myloc" data-testid="wz-myloc"
+            icon={locating ? <Loader2 className="animate-spin" /> : <Icon name="locate" />}>
+            {locating ? t('ob.wz.locating') : t('ob.wz.myloc')}
+          </Button>
+        </div>
+        {chips.length > 0 && (
+          <div className="ag-onboard-pchips" role="list">
+            {chips.map((p) => (
+              <button key={`${p.name}${p.lat}`} type="button" className="ag-onboard-pchip" aria-pressed={pl?.name === p.name && pl.lat === p.lat}
+                onClick={() => pick(p)} data-testid={`wz-place-${p.name}`}>
+                <Icon name="pin" />{p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {looking && <p className="ag-small">{t('common.loading')}</p>}
+        {!looking && q.trim().length >= 3 && chips.length === 0 && <p className="ag-small">{t('ob.wz.tp_none')}</p>}
         {!pl && perm !== 'granted' && (
           <p className="ag-small ag-onboard-lochint" data-testid="wz-loc-hint">
             <Icon name="locate" />
@@ -231,21 +280,7 @@ function PlaceStep({ w }: { w: HostWizard }) {
           </p>
         )}
       </div>
-      {hasPlace && <TextField label={t('lv.wz_link', 'Google Maps link (optional)')} value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
-        placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
-        hint={linkState === 'bad' || linkState === 'share' ? undefined : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.') : t('lv.wz_link_hint', 'Paste it to put the pin exactly on your place. With My location too, the link sets the spot.')}
-        error={linkState === 'share' ? t('lv.wz_link_share', 'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.')
-          : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />}
-      <div className="ag-onboard-pchips" role="list">
-        {chips.map((p) => (
-          <button key={`${p.name}${p.lat}`} type="button" className="ag-onboard-pchip" aria-pressed={pl?.name === p.name && pl.lat === p.lat}
-            onClick={() => pick(p)} data-testid={`wz-place-${p.name}`}>
-            <Icon name="pin" />{p.name}
-          </button>
-        ))}
-      </div>
-      {looking && <p className="ag-small">{t('common.loading')}</p>}
-      {!looking && q.trim().length >= 3 && chips.length === 0 && <p className="ag-small">{t('ob.wz.tp_none')}</p>}
+      {/* 3. Check it: the picked place and its pin, in one card. */}
       {pl && (
         <div className="ag-onboard-pin" data-testid="wz-place-picked">
           <p className="where" aria-live="polite">
@@ -389,7 +424,8 @@ function Pick<V extends string | number>({ label, value, opts, onPick, clearable
 
 /**
  * A homestay is priced by its rooms only (user decision 2026-11-27; lib/roomFit.ts): each room one
- * price a night for the whole room, what it sleeps, an optional extra mattress, and what it has.
+ * price a night for the whole room or per person (user decision 2026-11-30), what it sleeps, an
+ * optional extra mattress, and what it has.
  */
 function RoomsStep({ w }: { w: HostWizard }) {
   const { t, d, set } = w;
@@ -398,7 +434,7 @@ function RoomsStep({ w }: { w: HostWizard }) {
   const setRoom = (k: number, patch: Partial<Room>) => set({ rooms: d.rooms.map((r, j) => (j === k ? { ...r, ...patch } : r)) });
   return (
     <Frame w={w} title={t('ob.wz.prHow', 'Your rooms and prices')}
-      sub={t('ob.wz.roomsSub', 'One price for the whole room, per night.')}>
+      sub={t('ob.wz.roomsSub2', 'Price each room for the whole room or per person, by the night.')}>
       {d.rooms.map((r, k) => {
         const occ = Math.max(1, Math.floor(Number(r.occ)) || 0);
         const extra = r.extra || 0;
@@ -414,9 +450,18 @@ function RoomsStep({ w }: { w: HostWizard }) {
             </div>
             <TextField label={t('ob.wz.rnShort')} value={r.name} placeholder={t('ob.wz.rStd')} maxLength={60}
               onChange={(e) => setRoom(k, { name: e.target.value })} data-testid={`wz-room-name-${k}`} />
+            {/* How the room is priced: the whole room a night, or each guest a night. */}
+            <div className="ag-seg" role="radiogroup" aria-label={t('ob.wz.roomPriced', 'How is this room priced?')}>
+              {([false, true] as const).map((pp) => (
+                <button key={String(pp)} type="button" role="radio" aria-checked={!!r.perPerson === pp}
+                  onClick={() => setRoom(k, { perPerson: pp })} data-testid={`wz-room-${pp ? 'person' : 'whole'}-${k}`}>
+                  {pp ? t('ob.wz.roomPerPerson', 'Per person') : t('ob.wz.roomWhole', 'Whole room')}
+                </button>
+              ))}
+            </div>
             {/* The two answers every room needs, side by side. */}
             <div className="grid grid-cols-2 items-end gap-3">
-              <TextField label={t('ob.wz.roomPrice', 'Price a night (₹)')} type="number" inputMode="numeric" min={0} max={MAX_PRICE}
+              <TextField label={r.perPerson ? t('ob.wz.roomPricePP', 'Per person a night (₹)') : t('ob.wz.roomPrice', 'Price a night (₹)')} type="number" inputMode="numeric" min={0} max={MAX_PRICE}
                 value={r.price} onChange={(e) => setRoom(k, { price: capPrice(e.target.value) })} data-testid={`wz-room-price-${k}`} />
               <div className="ag-field" role="group" aria-label={t('ob.wz.sleeps', 'Guests it sleeps')}>
                 <span>{t('ob.wz.sleeps', 'Guests it sleeps')}</span>
@@ -670,9 +715,20 @@ function ReviewStep({ w }: { w: HostWizard }) {
             {from > 0 && <span><b className="price">₹{from.toLocaleString('en-IN')}</b> {unit && <span className="ag-small">{unit}</span>}</span>}
           </span>
         </div>
+        {/* Last-minute changes to what the card shows: each opens its step and comes straight back here. */}
+        <div className="ag-onboard-rvedit" data-testid="wz-review-edits">
+          {([
+            ['name', t('ob.wz.edit_name', 'Edit name')],
+            ['place', t('ob.wz.edit_place', 'Edit place')],
+            ['extras', t('ob.wz.edit_photos', 'Edit photos')],
+            ...(d.type === 'driver' || d.type === 'guide' ? [['price', t('ob.wz.edit_price', 'Edit price')]] : []),
+          ] as [StepKey, string][]).map(([to, label]) => (
+            <button key={to} type="button" className="ag-onboard-chip" onClick={() => w.edit(to)} data-testid={`wz-edit-${to}`}>{label}</button>
+          ))}
+        </div>
         {offerLabels().length > 0 && (
           <section className="part">
-            <h2 className="ag-eyebrow">{t('ob.wz.rv_offers', 'What you give')}</h2>
+            <PartHead w={w} title={t('ob.wz.rv_offers', 'What you give')} to="extras" testid="offers" />
             <ul className="ag-onboard-facts">
               {offerLabels().map((l) => <li key={l}><Icon name="check" />{l}</li>)}
             </ul>
@@ -682,14 +738,14 @@ function ReviewStep({ w }: { w: HostWizard }) {
         {(d.type === 'cafe' || d.type === 'shop') && <ReviewItems w={w} />}
         {d.type === 'driver' && d.areas.length > 0 && (
           <section className="part">
-            <h2 className="ag-eyebrow">{t('ob.wz.rv_areas', 'Picks up from')}</h2>
+            <PartHead w={w} title={t('ob.wz.rv_areas', 'Picks up from')} to="areas" testid="areas" />
             <ul className="ag-onboard-facts" data-testid="wz-review-areas">
               {d.areas.map((a) => <li key={a.name}><Icon name="pin" />{a.name}</li>)}
             </ul>
           </section>
         )}
         <section className="part">
-          <h2 className="ag-eyebrow">{t('ob.wz.rv_phone', 'WhatsApp number')}</h2>
+          <PartHead w={w} title={t('ob.wz.rv_phone', 'WhatsApp number')} to="name" testid="phone" />
           <p className="ag-onboard-muted">+91 {d.phone}</p>
         </section>
       </article>
@@ -708,14 +764,15 @@ function ReviewRooms({ w }: { w: HostWizard }) {
   const { t, listedRooms } = w;
   const rooms = listedRooms();
   if (!rooms.length) return null;
-  const prices = rooms.map((r) => r.price);
-  const low = Math.min(...prices);
-  const high = Math.max(...prices);
-  const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+  // The average and range are of whole-room prices only: a per-person price is not comparable.
+  const prices = rooms.filter((r) => !roomPerPerson(r)).map((r) => r.price);
+  const low = prices.length ? Math.min(...prices) : 0;
+  const high = prices.length ? Math.max(...prices) : 0;
+  const avg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
   const guests = roomsCapacity(rooms);
   return (
     <section className="part" data-testid="wz-review-rooms">
-      <h2 className="ag-eyebrow">{t('ob.wz.rv_rooms', 'Rooms')}</h2>
+      <PartHead w={w} title={t('ob.wz.rv_rooms', 'Rooms')} to="price" testid="rooms" />
       <ul className="ag-onboard-facts">
         <li><Icon name="home" />{t('ob.wz.rv_rooms_n', { count: rooms.length, defaultValue: '{{count}} rooms' })}</li>
         {guests > 0 && <li><Icon name="person" />{t('ob.wz.rv_guests', { count: guests, defaultValue: 'Sleeps up to {{count}} guests' })}</li>}
@@ -737,7 +794,7 @@ function ReviewRooms({ w }: { w: HostWizard }) {
           ].filter(Boolean);
           return (
             <li key={i}>
-              <span className="row"><b>{r.name}</b><span><b>{rupees(r.price)}</b> <span className="ag-small">{t('ob.wz.room_night', 'room / night')}</span></span></span>
+              <span className="row"><b>{r.name}</b><span><b>{rupees(r.price)}</b> <span className="ag-small">{roomPerPerson(r) ? t('ob.wz.person_night', 'person / night') : t('ob.wz.room_night', 'room / night')}</span></span></span>
               {parts.length > 0 && <span className="ag-small">{parts.join(' · ')}</span>}
             </li>
           );
@@ -756,7 +813,7 @@ function ReviewItems({ w }: { w: HostWizard }) {
   if (!items.length) return null;
   return (
     <section className="part" data-testid="wz-review-items">
-      <h2 className="ag-eyebrow">{shop ? t('ob.wz.sh_h') : t('ob.wz.mn_h')}</h2>
+      <PartHead w={w} title={shop ? t('ob.wz.sh_h') : t('ob.wz.mn_h')} to="menu" testid="menu" />
       <ul className="ag-onboard-rvrooms">
         {items.map((m, k) => (
           <li key={k}>
@@ -793,11 +850,8 @@ export default function HostWizardScreens({ w }: { w: HostWizard }) {
   const screen = useMemo(() => w.step, [w.step]);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.querySelector<HTMLElement>('h1')?.focus?.({ preventScroll: true }); }, [screen]);
-  // A host adding another listing hears first that each listing pays its own yearly pass.
-  const [info, setInfo] = useState(() => w.adding && w.step !== 'done');
   return (
     <div className="ag-wrap" ref={top}>
-      {info && <AddListingInfo onContinue={() => setInfo(false)} onLeave={() => w.nav('/provider/dashboard')} />}
       {screen === 'type' && <TypeStep w={w} />}
       {screen === 'place' && <PlaceStep w={w} />}
       {screen === 'name' && <NameStep w={w} />}

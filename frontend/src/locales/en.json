@@ -521,7 +521,9 @@
     "extra_free": "Free",
     "send_pass": "Your aangan pass covers this. Sending is free, and your request goes with a Member badge.",
     "send_fee": "Sending this request costs {{fee}}, an app convenience fee. It is not refundable.",
-    "send_fee_pass": "Free with the aangan pass"
+    "send_fee_pass": "Free with the aangan pass",
+    "per_person_line_one": "{{price}} × {{guests}} guests × {{count}} night",
+    "per_person_line_other": "{{price}} × {{guests}} guests × {{count}} nights"
   },
   "responsible": {
     "title": "Responsible Tourism",
@@ -1846,6 +1848,9 @@
       "fp_5": "No commission on your bookings: what guests pay is all yours. You pay only the yearly charge listed above.",
       "pickone": "Choose one to continue.",
       "where": "Where is it?",
+      "where_sub": "Search for your place or use your location, then drag the pin to your door.",
+      "where_sub_link": "Your Google Maps link is the surest way. Or search for your place and drag the pin.",
+      "or_find": "or find it yourself",
       "wz_find": "Search your town or village…",
       "myloc": "My location",
       "tp_none": "No match. Try another name or place.",
@@ -1977,7 +1982,19 @@
       "offer_add": "Add your own",
       "offer_ph": "For example: Mountain view",
       "offer_save": "Add",
-      "offer_remove": "Remove {{name}}"
+      "offer_remove": "Remove {{name}}",
+      "roomsSub2": "Price each room for the whole room or per person, by the night.",
+      "roomPriced": "How is this room priced?",
+      "roomWhole": "Whole room",
+      "roomPerPerson": "Per person",
+      "roomPricePP": "Per person a night (₹)",
+      "person_night": "person / night",
+      "back_review": "Back to review",
+      "edit": "Edit",
+      "edit_name": "Edit name",
+      "edit_place": "Edit place",
+      "edit_photos": "Edit photos",
+      "edit_price": "Edit price"
     }
   },
   "pay": {
@@ -2530,7 +2547,8 @@
     "unit_dozen": "per dozen",
     "home_delivery_shop": "Home delivery available",
     "capacity_cafe": "Seats {{count}} guests",
-    "capacity_shop": "Room for {{count}} customers at a time"
+    "capacity_shop": "Room for {{count}} customers at a time",
+    "unit_person_night": "per person a night"
   },
   "hostProfile": {
     "more": "More settings",
@@ -3313,7 +3331,9 @@
       "extra_price": "₹ per extra person a night",
       "extra_price_note": "Each extra guest pays this a night. Leave it empty if the mattress is free.",
       "room_open_note": "Travellers can ask to book this room.",
-      "room_full_note": "Shown as full. Turn it back on when the room is free."
+      "room_full_note": "Shown as full. Turn it back on when the room is free.",
+      "per_room": "Whole room a night",
+      "per_person": "Per person a night"
     },
     "providerProfile": {
       "could_not_save": "Could not save",
@@ -4049,7 +4069,8 @@
     "extra_mattress_one": "+{{count}} on extra mattress",
     "extra_mattress_other": "+{{count}} on extra mattresses",
     "askfee": "Sending a request costs ₹1, or nothing with the aangan pass.",
-    "send_fee": "Send · {{fee}}"
+    "send_fee": "Send · {{fee}}",
+    "per_person_short": "/person"
   },
   "theme": {
     "title": "Theme colour",
@@ -4392,7 +4413,10 @@
     "wz_link_hint": "Paste it to put the pin exactly on your place. With My location too, the link sets the spot.",
     "wz_link_bad": "Could not read that link. Copy it again from Google Maps.",
     "wz_link_share": "This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.",
-    "wz_link_ok": "Pin moved to your Google Maps link."
+    "wz_link_ok": "Pin moved to your Google Maps link.",
+    "wz_link_tag": "Recommended",
+    "wz_link_label": "Google Maps link",
+    "wz_link_how": "In Google Maps, open your place, tap Share, then Copy link. It puts your pin exactly on your door and confirms your place."
   },
   "room": {
     "bed_label": "Beds",

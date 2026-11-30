@@ -17,6 +17,8 @@ export type Priced = {
   photos?: string[];
   /** Homestay rooms only: false when the host has let the room outside the app (shown as full). */
   available?: boolean;
+  /** Homestay rooms only: true when the room is priced per person a night, not for the whole room. */
+  per_person?: boolean;
 };
 
 /** Most people the "Sleeps" picker offers, and extra mattresses a room can take (backend lib/hostProfile.ts). */
@@ -86,8 +88,15 @@ export default function PricedEditor({ rows, onChange, units, unitLabel, namePla
           <div className="grid grid-cols-2 gap-2">
             <input type="number" min={0} max={MAX_PRICE} value={r.price} onChange={(e) => set(i, { price: e.target.value === '' ? '' : Math.min(MAX_PRICE, Math.max(0, Number(e.target.value))) })}
               placeholder="₹" aria-label={t('ui.pricedEditor.price')} className="ag-in" />
-            {units.length === 1 ? (
-              // One unit (a room: always a night for the whole room) is said, not offered as a choice.
+            {sleeps ? (
+              // A room is priced a night for the whole room, or per person a night (user decision 2026-11-30).
+              <select value={r.per_person ? 'person' : 'room'} onChange={(e) => set(i, { per_person: e.target.value === 'person' })}
+                aria-label={t('ui.pricedEditor.unit')} className="ag-in" data-testid={`${testid}-per-${i}`}>
+                <option value="room">{t('ui.pricedEditor.per_room', 'Whole room a night')}</option>
+                <option value="person">{t('ui.pricedEditor.per_person', 'Per person a night')}</option>
+              </select>
+            ) : units.length === 1 ? (
+              // One unit is said, not offered as a choice.
               <span className="ag-in flex items-center text-[var(--ink-muted)]">{unitLabel(units[0])}</span>
             ) : (
               <select value={r.unit} onChange={(e) => set(i, { unit: e.target.value })} aria-label={t('ui.pricedEditor.unit')} className="ag-in">

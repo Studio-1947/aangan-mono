@@ -93,10 +93,13 @@ export default function MyTrips() {
         ) : (
           <>
             <TripStats bookings={bookings} filter={filter} onFilter={setFilter} />
-            <div className="ag-account-tdsum" data-testid="trip-summary">
-              <span><Icon name="bag" /> {t('ui.trips.total', 'Trips')} <b>{String(bookings.length).padStart(2, '0')}</b></span>
-              <span><Icon name="pin" /> {t('ui.trips.places', 'Places visited')} <b>{String(places).padStart(2, '0')}</b></span>
-            </div>
+            {/* No "Trips" total (2026-11-30): it counted cancelled bookings too, and the tiles above
+                already count each kind. Places visited counts completed trips only. */}
+            {places > 0 && (
+              <div className="ag-account-tdsum" data-testid="trip-summary">
+                <span><Icon name="pin" /> {t('ui.trips.places', 'Places visited')} <b>{String(places).padStart(2, '0')}</b></span>
+              </div>
+            )}
             {filter !== 'all' && (
               <p className="ag-small">
                 {t(tileLabel(filter)[0], tileLabel(filter)[1])} ·{' '}

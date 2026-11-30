@@ -63,6 +63,25 @@ describe('request and acceptance reach people outside the app', () => {
     expect(sent.filter((m) => m.template === 'booking_confirmed_host').length).toBeGreaterThan(0);
   });
 
+  it('messages a host once when their contact line and account are the same number, spelled differently', async () => {
+    const { phone, providerId } = await helpers.onboardActiveProvider({ name: 'One Number Host' });
+    const { db, schema } = await import('../src/db');
+    const { eq } = await import('drizzle-orm');
+    // The account says +91XXXXXXXXXX; the listing's contact line was typed without the +91.
+    await db.update(schema.providers).set({ contactPhone: phone.replace(/^\+91/, '') }).where(eq(schema.providers.id, providerId));
+    const admin = await helpers.loginAdmin();
+    const listing = (await request(app).post('/api/listings').set(auth(admin)).send({
+      title: 'One Number Homestay', type: 'homestay', description: 'x', location: 'Darjeeling', price: 1500, provider_id: providerId,
+    })).body.item;
+    const { token: guest } = await helpers.registerUser({ name: 'One Number Guest' });
+    sent.length = 0;
+    await request(app).post('/api/bookings').set(auth(guest)).send({
+      listing_id: listing.id, listing_type: 'homestay', check_in: helpers.inDays(20), check_out: helpers.inDays(22),
+    });
+    await settle();
+    expect(sent.filter((m) => m.template === 'booking_request_host')).toHaveLength(1);
+  });
+
   it('sends nothing to a host for a team-run listing, which confirms at once', async () => {
     const listing = await helpers.createListing({ title: 'Team Spot Notify' });
     const { token: guest } = await helpers.registerUser({ name: 'Spot Notify Guest' });

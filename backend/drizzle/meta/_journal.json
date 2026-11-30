@@ -330,6 +330,13 @@
       "when": 1795600124197,
       "tag": "0046_listing_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796019906049,
+      "tag": "0047_pass_grants",
+      "breakpoints": true
     }
   ]
 }

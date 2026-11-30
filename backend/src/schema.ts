@@ -750,3 +750,26 @@ export const appSettings = pgTable('app_settings', {
   // The admin's user id (or 'admin-system'). Plain text: the built-in admin has no users row.
   updatedBy: text('updated_by'),
 });
+
+/**
+ * Every aangan pass the team gave or ended by hand (admin → Users → a traveller → aangan pass).
+ * The pass itself is still only users.support_expires_at, exactly as a paid one; this is the record
+ * of who changed it, when, from what to what and why, so a free pass can always be told apart from
+ * a paid one. No payment row is written for these, so revenue and GST reports never count them.
+ */
+export const passGrants = pgTable('pass_grants', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  /** 'grant' (time added, or lifetime) or 'end' (the pass stopped now). */
+  action: text('action').notNull(),
+  /** Days added, for a grant by days. Null for an end date, lifetime or an end. */
+  days: integer('days'),
+  previousExpiresAt: text('previous_expires_at'),
+  newExpiresAt: text('new_expires_at').notNull(),
+  reason: text('reason').notNull(),
+  /** The admin's user id (or 'admin-system'). Plain text: the built-in admin has no users row. */
+  grantedBy: text('granted_by').notNull(),
+  createdAt: text('created_at').notNull(),
+}, (t) => ({
+  userIdx: index('pass_grants_user_id_idx').on(t.userId),
+}));

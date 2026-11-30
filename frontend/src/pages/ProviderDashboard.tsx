@@ -435,15 +435,6 @@ function ProviderDashboardPage() {
           <h1 className="ag-host-tabh">{docsLabel}</h1>
           <p className="ag-small" data-testid="docs-intro">{t('host.docs_s', 'A photo of your ID and a photo of your place. That is all we need to check you.')}</p>
           <KycSection onProfileChange={setKycProfile} />
-          <Box as="section" className="ag-host-kv">
-            <span className="ag-eyebrow">{t('pd.business')}</span>
-            <h2>{provider.business_name}</h2>
-            <p className="ag-small">{typeLabel(type)} · {provider.location}</p>
-            <span className="ag-eyebrow">{t('pd.contact')}</span>
-            <p>{provider.contact_phone}</p>
-            <span className="ag-eyebrow">{t('pd.description')}</span>
-            <p>{provider.description || '—'}</p>
-          </Box>
           {feedbackBlock}
         </div>
       </div>

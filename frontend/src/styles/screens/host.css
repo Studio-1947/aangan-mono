@@ -210,10 +210,6 @@
 .ag-host-dots .d { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--r-tint); color: var(--r); font: 700 12px/1 var(--font); }
 .ag-host-dots li.done .d { background: var(--ok-bg); color: var(--ok); }
 .ag-host-dots .d svg.i { width: 13px; height: 13px; stroke-width: 3; }
-.ag-host-kv { display: flex; flex-direction: column; gap: 4px; }
-.ag-host-kv .ag-eyebrow { margin-top: 6px; }
-.ag-host-kv .ag-eyebrow:first-child { margin-top: 0; }
-.ag-host-kv p { margin: 0; color: var(--ink7); }
 
 /* ---------- my listings (provider.js Listings screen) ---------- */
 .ag-host-track { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -285,7 +281,7 @@
 .ag-host-dots li { align-items: flex-start; }
 .ag-host-dots .d { margin-top: 0; }
 .ag-host-dots li > div > span:first-child { display: block; }
-.ag-host-fix { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--r); font: 600 14px/20px var(--font); text-decoration: none; }
+.ag-host-fix { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--r); font: 600 14px/20px var(--font); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .ag-host-fix svg.i { width: 14px; height: 14px; }
 .ag-host-fix:hover { text-decoration: underline; }
 

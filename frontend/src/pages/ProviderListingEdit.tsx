@@ -24,6 +24,7 @@ import LocationVerify from '@/components/provider/LocationVerify';
 import OwnersSection from '@/components/provider/OwnersSection';
 import MultiChips, { GUIDE_TYPES, SEASONS } from '@/components/provider/MultiChips';
 import ListingMembershipCard from '@/components/provider/dashboard/ListingMembershipCard';
+import { VerifyProgress } from '@/components/provider/dashboard/KycSection';
 import { Button, ButtonLink, SelectField, TextArea, TextField } from '@/components/ag';
 import { useCrumbTitle } from '@/components/PageBack';
 
@@ -141,6 +142,8 @@ export default function ProviderListingEdit() {
   const trackUploads = (list: string) => (on: boolean) => setRowUploads((p) => (!!p[list] === on ? p : { ...p, [list]: on }));
   const photosUploading = !!uploading || Object.values(rowUploads).some(Boolean);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Bumped after a save or a location check, so the Verified-tick checklist reads the new state.
+  const [checkVersion, setCheckVersion] = useState(0);
   useSeo({ title: listing?.title || t('lf.edit_title') });
 
   useEffect(() => {
@@ -333,6 +336,7 @@ export default function ProviderListingEdit() {
       if (fresh) setForm(formFrom(fresh, provider));
       // The first listing is mirrored on the profile, whose checklist reads it.
       await refreshProvider();
+      setCheckVersion((v) => v + 1);
       setMsg({ ok: true, text: t('hostProfile.listing_saved', 'Saved. Travellers see the changes on this listing.') });
     } catch (e: any) {
       setMsg({ ok: false, text: e?.response?.data?.detail || e?.message || t('ui.providerProfile.could_not_save') });
@@ -369,6 +373,12 @@ export default function ProviderListingEdit() {
           <ListingMembershipCard listing={listing} typeLabel={t(`ob.wz.t_${type}`, { defaultValue: type })} provider={provider} user={user}
             onPaid={async () => { await refreshProvider(); await load(); }} />
         )}
+
+        {/* What is left for the Verified tick; each "fix" link opens that part of this page. */}
+        <VerifyProgress listingId={listing.id} version={checkVersion} openPart={(part) => {
+          const el = document.getElementById(part) as HTMLDetailsElement | null;
+          if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        }} />
 
         <Fold title={t('hostProfile.details', 'Details')} summary={[form.title, form.location].filter(Boolean).join(' · ')} id="details" testid="listing-details">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -486,6 +496,7 @@ export default function ProviderListingEdit() {
                 setListing((l: any) => ({ ...l, latitude: loc.latitude, longitude: loc.longitude,
                   extras: { ...(l.extras || {}), location_verified: { verified_at: loc.verified_at, source: loc.source, gps_gap_m: loc.gps_gap_m } } }));
                 await refreshProvider();
+                setCheckVersion((v) => v + 1);
               }} />
           </Fold>
         )}

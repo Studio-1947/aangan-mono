@@ -3623,7 +3623,10 @@
       "push_denied_h": "Notifications are blocked",
       "push_denied_s": "Allow notifications for this site in your browser settings, then come back.",
       "push_failed": "Could not turn them on. Try again.",
-      "push_off_failed": "Could not turn them off. Try again."
+      "push_off_failed": "Could not turn them off. Try again.",
+      "clear_all": "Clear all",
+      "clear_one": "Clear this notification",
+      "clear_failed": "Could not clear them. Try again."
     }
   },
   "planner": {

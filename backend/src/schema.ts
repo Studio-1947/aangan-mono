@@ -59,6 +59,9 @@ export const notifications = pgTable('notifications', {
   // or an https address. Booking notices leave it empty and are routed by kind + refId.
   link: text('link'),
   readAt: text('read_at'),
+  // Cleared from the list by its reader (2026-11-30). Hidden, never deleted: the reminder jobs
+  // (lib/requestExpiry.ts, lib/hostGrace.ts) read these rows to avoid sending the same one twice.
+  clearedAt: text('cleared_at'),
   createdAt: text('created_at').notNull(),
 }, (t) => ({
   userCreatedIdx: index('notifications_user_id_created_at_idx').on(t.userId, t.createdAt),

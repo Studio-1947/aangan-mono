@@ -83,6 +83,8 @@ router.post('/', async (req: Request, res: Response) => {
   const expected = `sha256=${crypto.createHmac('sha256', INTERAKT_WEBHOOK_SECRET).update(req.body).digest('hex')}`;
   const signature = req.header('Interakt-Signature');
   if (!safeEquals(expected, signature)) {
+    // Every call is logged, so a secret mismatch is never silent. Nothing from the body is logged.
+    log.warn(`[interakt webhook] call rejected: ${signature ? 'signature does not match INTERAKT_WEBHOOK_SECRET' : 'no Interakt-Signature header'} (${req.body.length} bytes)`);
     return res.status(401).json({ detail: 'Invalid webhook signature' });
   }
 
@@ -90,6 +92,7 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     payload = JSON.parse(req.body.toString('utf8')) as Record<string, unknown>;
   } catch {
+    log.warn('[interakt webhook] call rejected: signed but not valid JSON');
     return res.status(400).json({ detail: 'Malformed webhook payload' });
   }
 
@@ -122,6 +125,14 @@ router.post('/', async (req: Request, res: Response) => {
 
   // A host tapping Accept or Decline on a booking request.
   const requestId = typeof callbackData === 'string' ? parseRequestCallback(callbackData) : null;
+
+  // One line per signed call: the event, which kind of reference it carries (never the value or
+  // anything about the person), and where a click put its fields.
+  const refKind = typeof callbackData !== 'string' ? 'none'
+    : callbackData.startsWith('aangan:req:') ? 'aangan booking request'
+    : callbackData.startsWith('aangan:otp:') ? 'aangan login code'
+    : 'not aangan';
+  log.info(`[interakt webhook] received ${typeof eventType === 'string' ? eventType : 'unnamed event'}; reference: ${refKind}${isClick ? `; click keys: ${Object.keys(message ?? clickEvent ?? {}).join(',')}` : ''}`);
   if (isClick && requestId) {
     // The tapped label sits in button_text; read it first, because the message itself also lists
     // both buttons, which would make a whole-payload search see Accept and Decline at once.

@@ -216,17 +216,48 @@ function PlaceStep({ w }: { w: HostWizard }) {
   const pl = d.place;
   const weak = (pl?.accuracy ?? 0) > 100;
   return (
-    <Frame w={w} title={t('ob.wz.where')}>
+    <Frame w={w} title={t('ob.wz.where')}
+      sub={hasPlace
+        ? t('ob.wz.where_sub_link', 'Your Google Maps link is the surest way. Or search for your place and drag the pin.')
+        : t('ob.wz.where_sub', 'Search for your place or use your location, then drag the pin to your door.')}>
+      {/* 1. The Google Maps link first, kept to one field: it sets the exact pin and confirms the place (backend lib/locationCheck.ts). */}
+      {hasPlace && (
+        <TextField className="ag-onboard-gmap" value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
+          label={<>{t('lv.wz_link_label', 'Google Maps link')} <em className="ag-onboard-rec">{t('lv.wz_link_tag', 'Recommended')}</em></>}
+          placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
+          hint={linkState === 'bad' || linkState === 'share' ? undefined
+            : linkState === 'reading' ? t('common.loading')
+              : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.')
+                : t('lv.wz_link_how', 'In Google Maps, open your place, tap Share, then Copy link. It puts your pin exactly on your door and confirms your place.')}
+          error={linkState === 'share' ? t('lv.wz_link_share', 'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.')
+            : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />
+      )}
+      {hasPlace && <p className="ag-onboard-or" aria-hidden="true"><span>{t('ob.wz.or_find', 'or find it yourself')}</span></p>}
+      {/* 2. Find it: search and My location side by side, matches right under the search. */}
       <div className="ag-onboard-loc">
-        <label className="ag-onboard-search">
-          <Icon name="search" />
-          <input type="search" placeholder={t('ob.wz.wz_find')} value={q} onChange={(e) => setQ(e.target.value)}
-            autoComplete="off" aria-label={t('ob.wz.wz_find')} data-testid="wz-place-search" />
-        </label>
-        <Button onClick={myLocation} disabled={locating} className="ag-onboard-myloc" data-testid="wz-myloc"
-          icon={locating ? <Loader2 className="animate-spin" /> : <Icon name="locate" />}>
-          {locating ? t('ob.wz.locating') : t('ob.wz.myloc')}
-        </Button>
+        <div className="ag-onboard-locrow">
+          <label className="ag-onboard-search">
+            <Icon name="search" />
+            <input type="search" placeholder={t('ob.wz.wz_find')} value={q} onChange={(e) => setQ(e.target.value)}
+              autoComplete="off" aria-label={t('ob.wz.wz_find')} data-testid="wz-place-search" />
+          </label>
+          <Button onClick={myLocation} disabled={locating} className="ag-onboard-myloc" data-testid="wz-myloc"
+            icon={locating ? <Loader2 className="animate-spin" /> : <Icon name="locate" />}>
+            {locating ? t('ob.wz.locating') : t('ob.wz.myloc')}
+          </Button>
+        </div>
+        {chips.length > 0 && (
+          <div className="ag-onboard-pchips" role="list">
+            {chips.map((p) => (
+              <button key={`${p.name}${p.lat}`} type="button" className="ag-onboard-pchip" aria-pressed={pl?.name === p.name && pl.lat === p.lat}
+                onClick={() => pick(p)} data-testid={`wz-place-${p.name}`}>
+                <Icon name="pin" />{p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {looking && <p className="ag-small">{t('common.loading')}</p>}
+        {!looking && q.trim().length >= 3 && chips.length === 0 && <p className="ag-small">{t('ob.wz.tp_none')}</p>}
         {!pl && perm !== 'granted' && (
           <p className="ag-small ag-onboard-lochint" data-testid="wz-loc-hint">
             <Icon name="locate" />
@@ -234,21 +265,7 @@ function PlaceStep({ w }: { w: HostWizard }) {
           </p>
         )}
       </div>
-      {hasPlace && <TextField label={t('lv.wz_link', 'Google Maps link (optional)')} value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
-        placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
-        hint={linkState === 'bad' || linkState === 'share' ? undefined : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.') : t('lv.wz_link_hint', 'Paste it to put the pin exactly on your place. With My location too, the link sets the spot.')}
-        error={linkState === 'share' ? t('lv.wz_link_share', 'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.')
-          : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />}
-      <div className="ag-onboard-pchips" role="list">
-        {chips.map((p) => (
-          <button key={`${p.name}${p.lat}`} type="button" className="ag-onboard-pchip" aria-pressed={pl?.name === p.name && pl.lat === p.lat}
-            onClick={() => pick(p)} data-testid={`wz-place-${p.name}`}>
-            <Icon name="pin" />{p.name}
-          </button>
-        ))}
-      </div>
-      {looking && <p className="ag-small">{t('common.loading')}</p>}
-      {!looking && q.trim().length >= 3 && chips.length === 0 && <p className="ag-small">{t('ob.wz.tp_none')}</p>}
+      {/* 3. Check it: the picked place and its pin, in one card. */}
       {pl && (
         <div className="ag-onboard-pin" data-testid="wz-place-picked">
           <p className="where" aria-live="polite">

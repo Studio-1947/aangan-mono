@@ -51,18 +51,25 @@
 .ag-onboard-chopt[aria-checked="true"] .rdot { border-color: var(--r); background: radial-gradient(circle, var(--r) 0 45%, transparent 50%); }
 
 /* 2. place */
+/* the Google Maps link, first on the place step: one field, a small Recommended tag on its label */
+.ag-onboard-rec { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: var(--pill); background: var(--r-tint); color: var(--r); font: 600 11px/16px var(--font); font-style: normal; vertical-align: 2px; }
+.ag-onboard-gmap .ag-in { border-color: var(--blush2); }
+.ag-onboard-or { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink-muted); font: 500 13px/18px var(--font); }
+.ag-onboard-or::before, .ag-onboard-or::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
 .ag-onboard-loc { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
 .ag-onboard-search { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px; border: 1px solid var(--hairline); border-radius: 26px; background: var(--surface); }
 .ag-onboard-search:focus-within { border-color: var(--r); }
 .ag-onboard-search svg.i { width: 18px; height: 18px; color: var(--r); }
 .ag-onboard-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink-strong); font: 400 15px/20px var(--font); outline: none; }
 .ag-onboard-search input::placeholder { color: var(--ink-muted); }
-.ag-onboard-myloc.ag-btn { align-self: flex-start; padding-left: 16px; border-color: var(--blush2); }
+.ag-onboard-locrow { display: flex; gap: 8px; }
+.ag-onboard-locrow .ag-onboard-search { flex: 1; min-width: 0; }
+.ag-onboard-myloc.ag-btn { flex: none; height: 52px; min-height: 52px; padding-left: 16px; border-color: var(--blush2); }
 .ag-onboard-lochint { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
 .ag-onboard-lochint svg.i { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--r); }
 .ag-onboard-picked { display: flex; align-items: center; gap: 6px; margin: 0; }
 .ag-onboard-picked svg.i { width: 14px; height: 14px; }
-.ag-onboard-pin { display: flex; flex-direction: column; gap: 10px; }
+.ag-onboard-pin { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
 .ag-onboard-pin .where { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--ink-strong); font: 500 15px/20px var(--font); }
 .ag-onboard-pin .where svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--r); }
 .ag-onboard-pin .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; }
@@ -72,6 +79,7 @@
 
 /* place / offer / quick-dish pills (pchip) */
 .ag-onboard-pchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.ag-onboard-loc .ag-onboard-pchips { margin: 0; }
 .ag-onboard-pchip { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border: 1px solid var(--blush2); border-radius: var(--pill); background: var(--blush); color: var(--ink-strong); font: 500 14px/20px var(--font); white-space: nowrap; cursor: pointer; }
 .ag-onboard-pchip svg.i { width: 16px; height: 16px; color: var(--r); }
 .ag-onboard-pchip[aria-pressed="true"] { background: var(--r); border-color: var(--r); color: var(--on-r); }

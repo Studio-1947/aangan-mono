@@ -239,6 +239,18 @@ jobs:
           script: |
             set -euo pipefail
             cd /var/www/1darjeeling-in
+
+            # deploy/osrm/data is bind-mounted into the osrm container. When that container started
+            # before git had made the folder, Docker created it as root, and `git reset` below then
+            # fails writing its .gitkeep ("Permission denied", 2026-12-01). The deploy user has no
+            # sudo but can run Docker, so hand the folder back through the OSRM image already on
+            # the box (no new pull). Harmless when the folder is fine or missing.
+            if [ -d deploy/osrm/data ] && [ ! -w deploy/osrm/data ]; then
+              echo "deploy/osrm/data is not writable by $(id -un); taking it back"
+              docker run --rm --entrypoint chown -v "$PWD/deploy/osrm/data:/d" \
+                ghcr.io/project-osrm/osrm-backend:v5.27.1 -R "$(id -u):$(id -g)" /d
+            fi
+
             git fetch origin prod
             git reset --hard origin/prod
 

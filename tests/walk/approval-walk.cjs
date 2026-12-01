@@ -63,10 +63,10 @@ async function signedInPage(browser, token, mode, width) {
       const g = await signedInPage(browser, guestToken, 'tourist', 390);
       const snapG = (name) => g.page.screenshot({ path: path.join(OUT, `${type}-${String(++n).padStart(2, '0')}-guest-${name}.png`), fullPage: false });
       await g.page.goto(`${WEB}/listing/${listing.id}`, { waitUntil: 'networkidle' });
-      // Book now opens the booking screen (prototype: separate steps, ending in Send).
+      // Book now opens the booking screen (a stay or ride is one screen ending in Book now; a guide picks the day first).
       await g.page.locator('[data-testid="mobile-sticky-cta"]').waitFor({ timeout: 15000 });
       await g.page.click('[data-testid="mobile-sticky-cta"]');
-      await g.page.locator('[data-testid="booking-next"]').first().waitFor({ timeout: 15000 });
+      await g.page.locator('[data-testid="booking-next"], [data-testid="booking-submit"]').first().waitFor({ timeout: 15000 });
       await g.page.waitForTimeout(500);
       // Fill the dates, and again if the page re-rendered and cleared them (it loads in stages).
       const offset = 20 + Math.floor(Math.random() * 300);

@@ -121,13 +121,14 @@ async function bookViaUI(g, listing, step, fill, { note = '', url = `/listing/${
   if (!(await seen(g, '[data-testid="mobile-sticky-cta"]', 20000))) { line(step, false, 'listing page shows "Book now"', 'no mobile-sticky-cta'); await g.snap('no-book-now'); return null; }
   await checkOverflow(g, step, 'listing page');
   await g.page.click('[data-testid="mobile-sticky-cta"]');
-  if (!(await seen(g, '[data-testid="booking-next"]'))) { line(step, false, 'Book now opens the booking screen'); await g.snap('no-booking-screen'); return null; }
+  if (!(await seen(g, '[data-testid="booking-next"], [data-testid="booking-submit"]'))) { line(step, false, 'Book now opens the booking screen'); await g.snap('no-booking-screen'); return null; }
   await g.page.waitForTimeout(300); // its first render fills tomorrow in; let that land before typing over it
   const filled = await fill(g.page);
   const shownTotal = digitsOf(await g.page.locator('[data-testid="booking-breakdown"] .t.price').first().innerText().catch(() => ''));
   await checkOverflow(g, step, 'booking screen step 1');
   await g.snap('booking-step1');
-  await g.page.click('[data-testid="booking-next"]');
+  // A guide picks the day first; a stay or a ride books from this one screen.
+  if (await g.page.locator('[data-testid="booking-next"]').count()) await g.page.click('[data-testid="booking-next"]');
   if (!(await seen(g, '[data-testid="booking-submit"]'))) {
     const errsShown = (await g.page.locator('.ag-err, [role="alert"]').allInnerTexts()).join(' ');
     line(step, false, 'Next goes to the Send step', errsShown);

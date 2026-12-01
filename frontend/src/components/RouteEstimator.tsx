@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Car, Clock, ArrowsLeftRight, Mountains as Mountain, Info } from '@phosphor-icons/react';
+import { Car, Clock, ArrowsDownUp, Mountains as Mountain, Info, MapPin, Circle, NavigationArrow, CircleNotch as Loader2, MagnifyingGlass } from '@phosphor-icons/react';
 import api from '@/lib/api';
-import { Box, Button, IconButton, Option, SelectField, Status } from '@/components/ag';
+import { nearestAreaLabel } from '@/lib/hostQuickFill';
+import { Box, Button, IconButton, Option, Status } from '@/components/ag';
 
 export interface RouteDetail {
   distanceKm: number;
@@ -13,7 +14,11 @@ export interface RouteDetail {
   hatchbackFare: number;
   suvFare: number;
   routeNote: string;
-  terrainDifficulty: 'Easy Plain' | 'Moderate Hill' | 'Winding Mountain' | 'Steep Ascent';
+  /** Null for a trip the server worked out from the map rather than the checked table. */
+  terrainDifficulty: 'Easy Plain' | 'Moderate Hill' | 'Winding Mountain' | 'Steep Ascent' | null;
+  /** table: a checked route; road: OSRM road distance + fare curve; approx: straight line × hill factor. */
+  source?: 'table' | 'road' | 'approx';
+  /** Drivers who run this trip or work near its pickup. */
   driverCount?: number;
   /** Drivers' own per-trip prices for this route (server-matched), or null when none list it. */
   driverFares?: { min: number; max: number; count: number } | null;
@@ -30,7 +35,19 @@ const HUBS = [
   'Mirik Lake & Simana Border',
 ];
 
-/** What the pickers show for each hub: short enough for two pickers side by side. */
+/** Where each hub is (backend lib/places.ts; Darjeeling town = Chowk Bazaar). Keep the two in step. */
+const HUB_POINT: Record<string, { lat: number; lng: number }> = {
+  'Bagdogra Airport (IXB)': { lat: 26.6812, lng: 88.3286 },
+  'NJP Railway Station': { lat: 26.6833, lng: 88.4429 },
+  'Siliguri Junction (Tenzing Norgay Stand)': { lat: 26.7271, lng: 88.3953 },
+  'Darjeeling Town (Chowk Bazaar / Clubside)': { lat: 27.0445, lng: 88.2635 },
+  'Ghum Junction & Monastery': { lat: 27.0087, lng: 88.253 },
+  'Kalimpong Motor Stand': { lat: 27.0594, lng: 88.4695 },
+  'Kurseong Motor Stand': { lat: 26.88, lng: 88.279 },
+  'Mirik Lake & Simana Border': { lat: 26.887, lng: 88.187 },
+};
+
+/** What the fields show for each hub. */
 const HUB_SHORT: Record<string, string> = {
   'Bagdogra Airport (IXB)': 'ui.routeEstimator.hub.bagdogra',
   'NJP Railway Station': 'ui.routeEstimator.hub.njp',
@@ -42,7 +59,7 @@ const HUB_SHORT: Record<string, string> = {
   'Mirik Lake & Simana Border': 'ui.routeEstimator.hub.mirik',
 };
 
-const ROUTE_DATA: Record<string, Omit<RouteDetail, 'driverCount' | 'driverFares'>> = {
+const ROUTE_DATA: Record<string, Omit<RouteDetail, 'driverCount' | 'driverFares' | 'source'>> = {
   // Bagdogra Airport (IXB)
   'Bagdogra Airport (IXB)->Darjeeling Town (Chowk Bazaar / Clubside)': { distanceKm: 68, durationHours: 3.0, minFare: 2800, maxFare: 4500, hatchbackFare: 2800, suvFare: 4200, routeNote: 'Scenic climb via Rohini Road & Ghum Hill Pass', terrainDifficulty: 'Winding Mountain' },
   'Bagdogra Airport (IXB)->Ghum Junction & Monastery': { distanceKm: 62, durationHours: 2.7, minFare: 2600, maxFare: 4200, hatchbackFare: 2600, suvFare: 4000, routeNote: 'Direct climb to highest railway elevation (2,258m)', terrainDifficulty: 'Winding Mountain' },
@@ -178,44 +195,194 @@ function getRouteInfo(fromLoc: string, toLoc: string): RouteDetail {
   };
 }
 
+
+/** One end of the trip: a hub of the checked table, a searched place, or the phone's position. */
+type Place = { label: string; lat: number; lng: number; hub?: string; here?: boolean };
+
+const hubPlace = (hub: string): Place => ({ label: hub, hub, ...HUB_POINT[hub] });
+const START_FROM = hubPlace('Bagdogra Airport (IXB)');
+const START_TO = hubPlace('Darjeeling Town (Chowk Bazaar / Clubside)');
+
+interface SearchResult { display_name: string; lat: number; lon: number }
+
+/**
+ * A place field: the checked hubs at once, geocoder results as you type (the backend's
+ * /geocode/search, as LocationPicker), and "Use my location" where `here` is set.
+ */
+function PlaceField({ label, icon, value, onPick, here, testId }: {
+  label: string; icon: React.ReactNode; value: Place; onPick: (p: Place) => void; here?: boolean; testId: string;
+}) {
+  const { t } = useTranslation();
+  const shown = value.hub ? t(HUB_SHORT[value.hub]) : value.label;
+  const [query, setQuery] = useState(shown);
+  const [editing, setEditing] = useState(false);
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [locating, setLocating] = useState(false);
+
+  // A pick, or a swap, puts the place's name back in the box.
+  useEffect(() => { if (!editing) setQuery(shown); }, [shown, editing]);
+
+  const typed = editing ? query.trim() : '';
+  // While the box still shows the picked place, every hub is offered, not just that one.
+  const filter = typed && typed !== shown ? typed.toLowerCase() : '';
+  const hubMatches = useMemo(
+    () => HUBS.filter((h) => !filter || t(HUB_SHORT[h]).toLowerCase().includes(filter) || h.toLowerCase().includes(filter)),
+    [filter, t],
+  );
+
+  // The map search runs on Enter (or the "Search for …" row), never per keystroke: this card is on
+  // the home page, and the geocoder behind /geocode/search (OpenStreetMap Nominatim) allows about one
+  // request a second for the whole app and asks for no search-as-you-type. The hubs filter as you type.
+  const reqId = useRef(0);
+  useEffect(() => {
+    // Results and messages belong to the text they were searched for; new text drops them.
+    reqId.current += 1;
+    setResults([]);
+    setMsg('');
+    setSearching(false);
+  }, [filter]);
+
+  const canSearch = filter.length >= 3;
+  const search = async () => {
+    if (!canSearch || searching) return;
+    const id = ++reqId.current;
+    setSearching(true);
+    setMsg('');
+    try {
+      const { data } = await api.get('/geocode/search', { params: { q: filter } });
+      if (id !== reqId.current) return;
+      setResults(data.results || []);
+      if (!data.results?.length) setMsg(t('locationPicker.no_results'));
+    } catch {
+      if (id !== reqId.current) return;
+      setResults([]);
+      setMsg(t('locationPicker.search_failed'));
+    } finally {
+      if (id === reqId.current) setSearching(false);
+    }
+  };
+
+  const pick = (p: Place) => { reqId.current += 1; onPick(p); setEditing(false); setResults([]); setSearching(false); };
+
+  const useHere = () => {
+    setMsg('');
+    if (!navigator.geolocation) { setMsg(t('ob.quick.no_gps')); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const { latitude, longitude } = pos.coords;
+        const near = nearestAreaLabel(latitude, longitude);
+        // `here` marks a place with no name to search drivers by (none of ours within 15 km).
+        pick({ label: near ?? t('ui.routeEstimator.my_location'), lat: latitude, lng: longitude, here: !near });
+      },
+      () => { setLocating(false); setMsg(t('ob.quick.no_gps')); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  };
+
+  // Buttons in the list keep focus in the box (mousedown) so the list does not close under the tap.
+  const row = 'w-full flex items-start gap-2 px-4 py-2.5 text-left text-sm text-[var(--ink-strong)] hover:bg-[var(--soft)]';
+  const keep = { onMouseDown: (e: React.SyntheticEvent) => e.preventDefault(), onTouchStart: (e: React.SyntheticEvent) => e.preventDefault() };
+
+  return (
+    <div className="relative min-w-0">
+      <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[var(--r)]" aria-hidden="true">
+        {locating || searching ? <Loader2 size={18} className="animate-spin text-[var(--ink-muted)]" /> : icon}
+      </span>
+      <input
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setEditing(true); }}
+        onFocus={(e) => { setEditing(true); e.target.select(); }}
+        onBlur={() => setTimeout(() => setEditing(false), 150)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }}
+        enterKeyHint="search"
+        placeholder={label}
+        aria-label={label}
+        data-testid={testId}
+        className="ag-in !pl-12"
+      />
+      {editing && (here || canSearch || hubMatches.length > 0 || results.length > 0 || !!msg) && (
+        <ul className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto rounded-[18px] border border-[var(--hairline)] bg-[var(--surface)] shadow-lg">
+          {here && (
+            <li>
+              <button type="button" {...keep} onClick={useHere} className={row} data-testid={`${testId}-here`}>
+                <NavigationArrow size={16} weight="fill" className="text-[var(--r)] flex-shrink-0 mt-0.5" />
+                <span>{locating ? t('ob.quick.locating') : t('ui.routeEstimator.use_my_location')}</span>
+              </button>
+            </li>
+          )}
+          {hubMatches.length > 0 && <li className="ag-eyebrow px-4 pt-3 pb-1">{t('locationPicker.popular')}</li>}
+          {hubMatches.map((h) => (
+            <li key={h}>
+              <button type="button" {...keep} onClick={() => pick(hubPlace(h))} className={row}>
+                <Mountain size={16} className="text-[var(--r)] flex-shrink-0 mt-0.5" />
+                <span className="line-clamp-2">{t(HUB_SHORT[h])}</span>
+              </button>
+            </li>
+          ))}
+          {canSearch && results.length === 0 && !msg && (
+            <li className={hubMatches.length > 0 || here ? 'border-t border-[var(--hairline)]' : undefined}>
+              <button type="button" {...keep} onClick={search} disabled={searching} className={row} data-testid={`${testId}-search`}>
+                <MagnifyingGlass size={16} className="text-[var(--r)] flex-shrink-0 mt-0.5" />
+                <span className="line-clamp-2">
+                  {searching ? t('ui.routeEstimator.searching') : t('ui.routeEstimator.search_for', { q: query.trim() })}
+                </span>
+              </button>
+            </li>
+          )}
+          {results.length > 0 && <li className="ag-eyebrow px-4 pt-3 pb-1 border-t border-[var(--hairline)]">{t('locationPicker.results')}</li>}
+          {results.map((r, i) => (
+            <li key={`${r.lat},${r.lon},${i}`}>
+              <button type="button" {...keep} onClick={() => pick({ label: r.display_name.split(',').slice(0, 2).join(','), lat: r.lat, lng: r.lon })}
+                className={row} data-testid={`${testId}-result-${i}`}>
+                <MapPin size={16} className="text-[var(--r)] flex-shrink-0 mt-0.5" />
+                <span className="line-clamp-2">{r.display_name}</span>
+              </button>
+            </li>
+          ))}
+          {msg && <li className="ag-small px-4 py-2.5">{msg}</li>}
+        </ul>
+      )}
+      {!editing && msg && <p className="ag-err mt-1" role="alert">{msg}</p>}
+    </div>
+  );
+}
+
 export default function RouteEstimator() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const [fromHub, setFromHub] = useState('Bagdogra Airport (IXB)');
-  const [toHub, setToHub] = useState('Darjeeling Town (Chowk Bazaar / Clubside)');
+  const [from, setFrom] = useState<Place>(START_FROM);
+  const [to, setTo] = useState<Place>(START_TO);
   const [vehicleType, setVehicleType] = useState<'hatchback' | 'suv'>('hatchback');
-  const [routeInfo, setRouteInfo] = useState<RouteDetail>(() => getRouteInfo('Bagdogra Airport (IXB)', 'Darjeeling Town (Chowk Bazaar / Clubside)'));
+  const [routeInfo, setRouteInfo] = useState<RouteDetail | null>(() => getRouteInfo(START_FROM.label, START_TO.label));
+  const [failed, setFailed] = useState(false);
 
-  // The effect below shows the local figures at once and then the server's (with drivers' own
-  // prices). Setting them here as well overwrote the server's answer when the same place was picked
-  // again, since the effect does not re-run for an unchanged route.
-  const handleFromChange = (newFrom: string) => setFromHub(newFrom);
-  const handleToChange = (newTo: string) => setToHub(newTo);
-
+  // Two hubs: the checked figures at once, then the server's (with drivers' own prices). Any other
+  // place: nothing until the server has the road distance, so no made-up number flashes up.
   useEffect(() => {
     let cancelled = false;
-    // Always instantly set synchronous route detail for immediate responsiveness
-    const localInfo = getRouteInfo(fromHub, toHub);
-    setRouteInfo(localInfo);
-
+    const local = from.hub && to.hub ? getRouteInfo(from.hub, to.hub) : null;
+    setRouteInfo(local);
+    setFailed(false);
     api
-      .get('/routes/estimate', { params: { from: fromHub, to: toHub } })
+      .get('/routes/estimate', {
+        params: { from: from.hub ?? from.label, to: to.hub ?? to.label, fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng },
+      })
       .then((r) => {
-        if (!cancelled && r.data && typeof r.data.distanceKm === 'number') {
-          setRouteInfo(r.data);
-        }
+        if (!cancelled && r.data && typeof r.data.distanceKm === 'number') setRouteInfo(r.data);
       })
       .catch(() => {
-        if (!cancelled) setRouteInfo(localInfo);
+        if (!cancelled && !local) setFailed(true);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [fromHub, toHub]);
+    return () => { cancelled = true; };
+  }, [from, to]);
 
   const info = routeInfo;
-  const selectedFare = vehicleType === 'suv' ? info.suvFare : info.hatchbackFare;
-  const drivers = info.driverFares && info.driverFares.count > 0 ? info.driverFares : null;
+  const selectedFare = info ? (vehicleType === 'suv' ? info.suvFare : info.hatchbackFare) : 0;
+  const drivers = info?.driverFares && info.driverFares.count > 0 ? info.driverFares : null;
   const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
   // 2.7 → "2 h 40 min", 0.5 → "30 min": rounded to 5 minutes, as a driver would quote it.
   const duration = (hours: number) => {
@@ -226,39 +393,40 @@ export default function RouteEstimator() {
     return m ? t('ui.routeEstimator.dur_hm', { h, m }) : t('ui.routeEstimator.dur_h', { h });
   };
 
+  // The ride search matches place words: a hub's first word ("Bagdogra"), a place's own name.
+  const searchWord = (p: Place) => (p.here ? '' : p.hub ? p.hub.split(' ')[0] : p.label.split(',')[0].replace(/^Near /, '').trim());
   const handleSearchDrivers = () => {
-    const fromName = fromHub.split(' ')[0];
-    const toName = toHub.split(' ')[0];
-    nav(`/search?from=${encodeURIComponent(fromName)}&to=${encodeURIComponent(toName)}&type=driver&cab=${vehicleType}`);
+    const q = new URLSearchParams({ type: 'driver', cab: vehicleType });
+    if (searchWord(from)) q.set('from', searchWord(from));
+    if (searchWord(to)) q.set('to', searchWord(to));
+    nav(`/search?${q}`);
   };
 
-  const sameSpot = info.distanceKm === 0;
-  const terrain = TERRAIN_KEYS[info.terrainDifficulty] ? t(TERRAIN_KEYS[info.terrainDifficulty]) : info.terrainDifficulty;
-  const note = NOTE_KEYS[info.routeNote] ? t(NOTE_KEYS[info.routeNote]) : info.routeNote;
-  const swap = () => { setFromHub(toHub); setToHub(fromHub); };
+  const sameSpot = info?.distanceKm === 0;
+  const terrain = info?.terrainDifficulty ? (TERRAIN_KEYS[info.terrainDifficulty] ? t(TERRAIN_KEYS[info.terrainDifficulty]) : info.terrainDifficulty) : null;
+  const note = !info ? '' : info.source === 'road' ? t('ui.routeEstimator.source_road')
+    : info.source === 'approx' && !info.routeNote ? t('ui.routeEstimator.source_approx')
+    : NOTE_KEYS[info.routeNote] ? t(NOTE_KEYS[info.routeNote]) : info.routeNote;
+  const swap = () => { setFrom(to); setTo(from); };
 
   return (
     <Box data-testid="route-estimator">
       <div className="flex items-center gap-3">
         <span className="ag-micon" aria-hidden="true"><Car /></span>
         <h3 className="min-w-0 flex-1">{t('estimator.title')}</h3>
-        {!!info.driverCount && (
+        {!!info?.driverCount && (
           <Status tone="info" className="flex-none">{t('ui.routeEstimator.drivers_n', { count: info.driverCount })}</Status>
         )}
       </div>
 
-      {/* Short names in the list so two pickers fit side by side; the value stays the full hub name
-          the server's /routes/estimate expects. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-        <SelectField label={t('estimator.from')} value={fromHub} onChange={(e) => handleFromChange(e.target.value)}>
-          {HUBS.map((h) => <option key={h} value={h}>{t(HUB_SHORT[h])}</option>)}
-        </SelectField>
-        <IconButton small label={t('ui.routeEstimator.swap')} onClick={swap} className="mb-2" data-testid="estimator-swap">
-          <ArrowsLeftRight aria-hidden="true" />
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="grid gap-2">
+          <PlaceField label={t('estimator.from')} icon={<Circle size={16} weight="bold" />} value={from} onPick={setFrom} here testId="estimator-from" />
+          <PlaceField label={t('estimator.to')} icon={<MapPin size={18} weight="fill" />} value={to} onPick={setTo} testId="estimator-to" />
+        </div>
+        <IconButton small label={t('ui.routeEstimator.swap')} onClick={swap} data-testid="estimator-swap">
+          <ArrowsDownUp aria-hidden="true" />
         </IconButton>
-        <SelectField label={t('estimator.to')} value={toHub} onChange={(e) => handleToChange(e.target.value)}>
-          {HUBS.map((h) => <option key={h} value={h}>{t(HUB_SHORT[h])}</option>)}
-        </SelectField>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -268,7 +436,11 @@ export default function RouteEstimator() {
           title={t('ui.routeEstimator.suv_short')} sub={t('ui.routeEstimator.suv_sub')} />
       </div>
 
-      {sameSpot ? (
+      {!info ? (
+        <p className="ag-small m-0 flex items-center gap-2" role="status" aria-live="polite">
+          {failed ? t('ui.routeEstimator.failed') : <><Loader2 size={16} className="animate-spin" aria-hidden="true" /> {t('ui.routeEstimator.working_out')}</>}
+        </p>
+      ) : sameSpot ? (
         <p className="ag-small m-0">{note}</p>
       ) : (
         <div className="rounded-2xl border border-[var(--warmline)] bg-[var(--surface)] p-3">
@@ -279,9 +451,9 @@ export default function RouteEstimator() {
           <p className="ag-small m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{info.distanceKm} {t('ui.routeEstimator.unit_km')}</span>
             <span className="flex items-center gap-1"><Clock size={14} aria-hidden="true" /> {duration(info.durationHours)}</span>
-            <span className="flex items-center gap-1"><Mountain size={14} aria-hidden="true" /> {terrain}</span>
+            {terrain && <span className="flex items-center gap-1"><Mountain size={14} aria-hidden="true" /> {terrain}</span>}
           </p>
-          <p className="ag-small m-0 mt-1">{note}</p>
+          {note && <p className="ag-small m-0 mt-1" data-testid="estimator-note">{note}</p>}
           {/* Drivers' own listed prices when any list this route. */}
           {drivers && (
             <p className="ag-small m-0 mt-1 text-[var(--ink-strong)]">

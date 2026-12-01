@@ -33,6 +33,7 @@ services:
       - MINIO_BUCKET=one-darjeeling
       - MINIO_PUBLIC_URL=http://localhost:9000
       - MINIO_KYC_BUCKET=one-darjeeling-kyc
+      - OSRM_URL=http://osrm:5000
     depends_on:
       - postgres
       - minio
@@ -67,6 +68,21 @@ services:
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
+
+  osrm:
+    # Road routing for the fare guide (backend lib/osrm.ts). Build its data first:
+    #   sh deploy/osrm/prepare.sh
+    # Its own profile, so a plain `docker compose up` does not crash-loop it before the data exists;
+    # `docker compose up -d osrm` starts it by name.
+    profiles: ["osrm"]
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: 1darjeeling_osrm
+    restart: on-failure
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./deploy/osrm/data:/data:ro
+    command: osrm-routed --algorithm mld --max-table-size 100 /data/region.osrm
 
 volumes:
   pg_data:

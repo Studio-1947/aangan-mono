@@ -105,3 +105,6 @@ backend/e2e-server.*.log
 
 # Database dumps taken in the repo root (the prod deploy runs git reset --hard here)
 /*.sql
+
+# OSRM road data (deploy/osrm/prepare.sh builds it; hundreds of MB)
+deploy/osrm/data/

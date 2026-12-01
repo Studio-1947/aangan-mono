@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, ShareNetwork, SealCheck, Star, Globe, CrownSimple, Info } from '@phosphor-icons/react';
+import { Check, Copy, ShareNetwork, SealCheck, Star, Globe, CrownSimple, Info, Megaphone } from '@phosphor-icons/react';
 import { Box, SecHead, Status, cx } from '@/components/ag';
 import { toast } from 'sonner';
 import { themeVars, useMode } from '@/lib/theme';
@@ -32,6 +32,22 @@ function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string
 
 export type MiniSiteItem = { name: string; price: number; unit?: string; photo?: string };
 
+/** The page's parts the host can order and hide (backend lib/hostProfile.ts SITE_SECTIONS). */
+export const SITE_SECTIONS = ['offers', 'services', 'about', 'photos', 'reviews'] as const;
+export type SiteSection = (typeof SITE_SECTIONS)[number];
+/** Reviews can be moved but never hidden. */
+export const HIDEABLE_SECTIONS: readonly SiteSection[] = ['offers', 'services', 'about', 'photos'];
+
+/** How the host set up their page (Customise your page): headline, notice, order, hidden parts. */
+export type MiniSiteLayout = { tagline?: string; notice?: string; order?: SiteSection[]; hidden?: SiteSection[]; featured?: string };
+
+/** Every section once, in the host's order, without the hidden ones. */
+export function shownSections(site?: MiniSiteLayout | null): SiteSection[] {
+  const order = (site?.order || []).filter((k, i, all) => SITE_SECTIONS.includes(k) && all.indexOf(k) === i);
+  for (const k of SITE_SECTIONS) if (!order.includes(k)) order.push(k);
+  return order.filter((k) => !(site?.hidden || []).includes(k) || !HIDEABLE_SECTIONS.includes(k));
+}
+
 export type MiniSiteData = {
   type: string;
   name: string;
@@ -57,6 +73,8 @@ export type MiniSiteData = {
   homeDelivery?: boolean;
   /** The business theme colour (palette key or "#RRGGBB", profile.theme); none keeps the viewer's own. */
   theme?: string | null;
+  /** The host's own layout; none keeps the default order with everything shown. */
+  site?: MiniSiteLayout | null;
 };
 
 /** The address a host's page will have: aanganerp.in/<type>/<business-name>. */
@@ -70,9 +88,11 @@ export function miniSiteSlug(name: string): string {
  * - underAddress: under the address, e.g. the owner's "Your view / Guest view" switch.
  * - actions: the action row, right under the name (Ask to book, Save, Share; Edit page for the owner).
  * - ownerView: the host is looking at their own page ("Your view"); the badge info speaks to them.
+ * - services, reviews: the page's listings and reviews, placed where the host's order puts them.
  */
-export default function HostMiniSite({ data, copyUrl, underAddress, actions, ownerView = false }: {
+export default function HostMiniSite({ data, copyUrl, underAddress, actions, ownerView = false, services, reviews }: {
   data: MiniSiteData; copyUrl?: string; underAddress?: React.ReactNode; actions?: React.ReactNode; ownerView?: boolean;
+  services?: React.ReactNode; reviews?: React.ReactNode;
 }) {
   // Re-render when dark mode is switched, so the business colour follows it.
   const [colourMode] = useMode();
@@ -111,6 +131,60 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
   const stars = Math.round(data.rating || 0);
   const typeLabel = t(`categories.${data.type}`, { defaultValue: data.type });
 
+  // The parts of the page the host can order and hide (Customise your page).
+  const sections: Record<SiteSection, React.ReactNode> = {
+    // What they offer: photo tiles with the rate.
+    offers: data.items.length > 0 && (
+        <section>
+          <SecHead title={t(`miniSite.items_${data.type}`, { defaultValue: t('miniSite.items') })} className="!mt-0" />
+          <div className="grid grid-cols-2 gap-2.5">
+            {data.items.map((it, i) => (
+              <div key={i} className="ag-card">
+                {(it.photo || data.gallery[i]) ? <SmartImg src={it.photo || data.gallery[i]} alt="" className="img" /> : <div className="img" />}
+                <div className="body">
+                  <span className="name truncate">{it.name}</span>
+                  {it.price > 0 && (
+                    <span className="ag-price">₹{it.price.toLocaleString('en-IN')} <span className="unit">{it.unit ? t(`profile.unit_${it.unit}`, { defaultValue: '' }) : ''}</span></span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ),
+    services: services ?? null,
+    about: (data.about || data.hostName || data.languages?.length) && (
+        <Box as="section">
+          <h2>{t('miniSite.about')}</h2>
+          {data.hostName && <b className="font-medium text-[var(--ink-strong)]">{data.hostName}</b>}
+          {data.about && <p className="whitespace-pre-line text-[15px] leading-[22px] text-[var(--ink7)]">{data.about}</p>}
+          {data.languages && data.languages.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="mini-site-languages">
+              <span className="ag-small mr-1">{t('detail.speaks')}</span>
+              {data.languages.map((l) => (
+                <span key={l} className="rounded-full border border-[var(--hairline)] bg-[var(--surface)] px-3 py-1 text-[13px] leading-[18px] text-[var(--ink-strong)]">{l}</span>
+              ))}
+            </div>
+          )}
+          {data.homeDelivery && <Status tone="ok" className="self-start">{t('miniSite.home_delivery')}</Status>}
+        </Box>
+      ),
+    photos: data.gallery.length > 0 && (
+        <section>
+          <SecHead title={t('miniSite.photos')} className="!mt-0" />
+          <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            {data.gallery.slice(0, 12).map((src, i) => (
+              <button key={i} type="button" onClick={() => openPicture(src)} data-testid={`mini-site-photo-${i}`}
+                aria-label={t('miniSite.view_photo')} className="flex-none snap-start cursor-zoom-in p-0">
+                <SmartImg src={src} alt="" className="aspect-[4/3] w-44 rounded-[18px] border border-[var(--warmline)] bg-[var(--creme2)] object-cover" />
+              </button>
+            ))}
+          </div>
+        </section>
+      ),
+    reviews: reviews ?? null,
+  };
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4" style={themeVars(data.theme, colourMode)} data-testid="host-mini-site">
       {/* The page's address, highlighted, with Copy on the live page. */}
@@ -135,6 +209,14 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
         </div>
         {underAddress}
       </div>
+
+      {/* The host's notice ("Closed 1-5 Jan", "Snow chains needed"): first thing a traveller reads. */}
+      {data.site?.notice && (
+        <div className="flex items-start gap-3 rounded-[var(--r-card)] border border-[rgb(var(--r-rgb)/.35)] bg-[var(--r-tint)] p-3 text-[var(--ink-strong)]" role="note" data-testid="mini-site-notice">
+          <Megaphone size={20} className="mt-0.5 flex-none text-[var(--r)]" aria-hidden="true" />
+          <p className="m-0 whitespace-pre-line text-sm">{data.site.notice}</p>
+        </div>
+      )}
 
       {/* Cover */}
       <div className="relative aspect-[16/9] overflow-hidden rounded-[var(--r-card)] border border-[var(--warmline)] bg-[var(--creme2)]">
@@ -179,6 +261,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
               </button>
             )}
           </div>
+          {data.site?.tagline && <p className="m-0 text-[15px] leading-[22px] text-[var(--ink7)]" data-testid="mini-site-tagline">{data.site.tagline}</p>}
           <p className="ag-small">
             {typeLabel}
             {data.experienceYears ? ` · ${t('profile.experience_years', { count: data.experienceYears })}` : ''}
@@ -225,58 +308,8 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
 
       {zoom && <PhotoViewer photos={zoom.photos} index={zoom.index} caption={data.hostName || data.name} onClose={() => setZoom(null)} testid="host-avatar-viewer" />}
 
-      {/* What they offer: photo tiles with the rate */}
-      {data.items.length > 0 && (
-        <section>
-          <SecHead title={t(`miniSite.items_${data.type}`, { defaultValue: t('miniSite.items') })} className="!mt-0" />
-          <div className="grid grid-cols-2 gap-2.5">
-            {data.items.map((it, i) => (
-              <div key={i} className="ag-card">
-                {(it.photo || data.gallery[i]) ? <SmartImg src={it.photo || data.gallery[i]} alt="" className="img" /> : <div className="img" />}
-                <div className="body">
-                  <span className="name truncate">{it.name}</span>
-                  {it.price > 0 && (
-                    <span className="ag-price">₹{it.price.toLocaleString('en-IN')} <span className="unit">{it.unit ? t(`profile.unit_${it.unit}`, { defaultValue: '' }) : ''}</span></span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* About */}
-      {(data.about || data.hostName || data.languages?.length) && (
-        <Box as="section">
-          <h2>{t('miniSite.about')}</h2>
-          {data.hostName && <b className="font-medium text-[var(--ink-strong)]">{data.hostName}</b>}
-          {data.about && <p className="whitespace-pre-line text-[15px] leading-[22px] text-[var(--ink7)]">{data.about}</p>}
-          {data.languages && data.languages.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5" data-testid="mini-site-languages">
-              <span className="ag-small mr-1">{t('detail.speaks')}</span>
-              {data.languages.map((l) => (
-                <span key={l} className="rounded-full border border-[var(--hairline)] bg-[var(--surface)] px-3 py-1 text-[13px] leading-[18px] text-[var(--ink-strong)]">{l}</span>
-              ))}
-            </div>
-          )}
-          {data.homeDelivery && <Status tone="ok" className="self-start">{t('miniSite.home_delivery')}</Status>}
-        </Box>
-      )}
-
-      {/* Photos strip */}
-      {data.gallery.length > 0 && (
-        <section>
-          <SecHead title={t('miniSite.photos')} className="!mt-0" />
-          <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-            {data.gallery.slice(0, 12).map((src, i) => (
-              <button key={i} type="button" onClick={() => openPicture(src)} data-testid={`mini-site-photo-${i}`}
-                aria-label={t('miniSite.view_photo')} className="flex-none snap-start cursor-zoom-in p-0">
-                <SmartImg src={src} alt="" className="aspect-[4/3] w-44 rounded-[18px] border border-[var(--warmline)] bg-[var(--creme2)] object-cover" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* What they offer, the story, the photos, the listings and the reviews, in the host's order. */}
+      {shownSections(data.site).map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>)}
     </div>
   );
 }

@@ -85,6 +85,68 @@ export function themeOf(v: unknown): string | undefined {
   return (THEME_KEYS as readonly string[]).includes(v) ? v : undefined;
 }
 
+/**
+ * The parts of a host's public page (HostMiniSite), in the order the host puts them.
+ * Reviews can be moved but never hidden: travellers must always be able to read them.
+ */
+export const SITE_SECTIONS = ['offers', 'services', 'about', 'photos', 'reviews'] as const;
+export type SiteSection = (typeof SITE_SECTIONS)[number];
+const HIDEABLE_SECTIONS: readonly SiteSection[] = ['offers', 'services', 'about', 'photos'];
+export const MAX_TAGLINE = 100;
+export const MAX_NOTICE = 200;
+
+/** How the host has set up their page (profile.site): headline, notice, section order, Ask to book. */
+export type SiteSettings = {
+  tagline?: string;
+  notice?: string;
+  order: SiteSection[];
+  hidden: SiteSection[];
+  featured?: string;
+};
+
+/**
+ * A stored `site` as the page reads it: every section exactly once (any missing are added in the
+ * default order, so a section added later still shows), and only hideable ones hidden.
+ */
+export function siteOf(v: unknown): SiteSettings {
+  const s = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const known = (x: unknown): x is SiteSection => (SITE_SECTIONS as readonly unknown[]).includes(x);
+  const order = [...new Set((Array.isArray(s.order) ? s.order : []).filter(known))];
+  for (const k of SITE_SECTIONS) if (!order.includes(k)) order.push(k);
+  const hidden = [...new Set((Array.isArray(s.hidden) ? s.hidden : []).filter(known))].filter((k) => HIDEABLE_SECTIONS.includes(k));
+  const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
+  return { tagline: str(s.tagline), notice: str(s.notice), order, hidden, featured: str(s.featured) };
+}
+
+function siteRule(v: unknown): SiteSettings | ProfileError {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: 'Page settings must be a set of choices' };
+  const s = v as Record<string, unknown>;
+  for (const k of Object.keys(s)) {
+    if (!['tagline', 'notice', 'order', 'hidden', 'featured'].includes(k)) return { error: `Unknown page setting: ${k}` };
+  }
+  for (const [k, max, label] of [['tagline', MAX_TAGLINE, 'Headline'], ['notice', MAX_NOTICE, 'Notice']] as const) {
+    if (s[k] === undefined) continue;
+    const t = text(s[k], max, label);
+    if (typeof t !== 'string') return t;
+  }
+  for (const k of ['order', 'hidden'] as const) {
+    if (s[k] === undefined) continue;
+    const l = list(s[k], SITE_SECTIONS.length, k === 'order' ? 'Section order' : 'Hidden sections', (x) => oneOf(x, SITE_SECTIONS, 'Section'));
+    if (!Array.isArray(l)) return l;
+  }
+  if (Array.isArray(s.hidden) && s.hidden.includes('reviews')) return { error: 'Reviews always show on your page' };
+  if (s.featured !== undefined && s.featured !== '' && (typeof s.featured !== 'string' || s.featured.length > 64)) {
+    return { error: 'The listing for Ask to book must be one of your listings' };
+  }
+  const out = siteOf(s);
+  // Stored lean: no empty text, no featured listing when none is picked.
+  const stored: SiteSettings = { order: out.order, hidden: out.hidden };
+  if (out.tagline) stored.tagline = out.tagline;
+  if (out.notice) stored.notice = out.notice;
+  if (out.featured) stored.featured = out.featured;
+  return stored;
+}
+
 /** Photos a host must have before approval, by type. */
 export const MIN_CAR_PHOTOS = 6;
 export const MIN_PROPERTY_PHOTOS = 8;
@@ -171,6 +233,8 @@ const COMMON: Record<string, (v: unknown) => unknown | ProfileError> = {
   images: (v) => list(v, 30, 'Photos', (x) => (isUrl(x) ? (x as string).trim() : { error: 'Each photo must be an uploaded image' })),
   // '' clears it, so the business follows aangan's own colours again.
   theme: (v) => (v === '' ? '' : themeOf(v) ?? { error: 'Theme must be one of the palettes or a colour like #947C47' }),
+  // How the public page is laid out (Customise your page, /provider/website).
+  site: siteRule,
 };
 
 /** The green-list fields a homestay, a cafe and a local business share. */

@@ -4622,5 +4622,39 @@
         ]
       }
     ]
+  },
+  "site": {
+    "title": "Customise your page",
+    "customise": "Customise page",
+    "subtitle": "Choose what travellers see first on your page, and in what order.",
+    "words": "Headline and notice",
+    "tagline": "Headline",
+    "tagline_hint": "One line under your name, e.g. \"Family homestay with a Kanchenjunga view\".",
+    "notice": "Notice",
+    "notice_hint": "Shown at the top of your page, e.g. \"Closed 1-5 January\". Leave empty for none.",
+    "sections": "Sections",
+    "sections_shown_one": "{{count}} shown",
+    "sections_shown_other": "{{count}} shown",
+    "sections_note": "Move a section up or down. Reviews always show.",
+    "sec_offers": "What you offer",
+    "sec_services": "Your listings",
+    "sec_about": "About",
+    "sec_photos": "Photos",
+    "sec_reviews": "Reviews",
+    "move_up": "Move {{name}} up",
+    "move_down": "Move {{name}} down",
+    "show": "Show",
+    "shown": "Shown",
+    "hidden": "Hidden",
+    "always": "Always shown",
+    "featured": "Ask to book opens",
+    "featured_label": "Listing for Ask to book",
+    "featured_first": "Your first listing",
+    "look": "Colour, cover and story",
+    "look_note": "Your colour, cover photo, your photo and your story are set on their own pages.",
+    "saved": "Saved. Your page now shows these changes.",
+    "save_hint": "Changes show on your page once saved.",
+    "save": "Save page",
+    "listings_failed": "Could not load your listings, so the Ask to book choice is not shown. Reload to try again."
   }
 }

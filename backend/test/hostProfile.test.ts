@@ -161,3 +161,43 @@ describe('availability', () => {
     expect(res.body.code).toBe('unavailable');
   });
 });
+
+describe('customise your page (profile.site)', () => {
+  it('stores the headline, notice, order and hidden sections, filling in any section left out', () => {
+    const out = profilePatchFrom('homestay', {
+      site: { tagline: '  Tea garden views ', notice: 'Closed 1-5 Jan', order: ['photos', 'about', 'photos'], hidden: ['offers'] },
+    }) as Record<string, any>;
+    expect(out.site).toEqual({
+      tagline: 'Tea garden views', notice: 'Closed 1-5 Jan',
+      order: ['photos', 'about', 'offers', 'services', 'reviews'], hidden: ['offers'],
+    });
+  });
+
+  it('never hides reviews, and refuses unknown sections and over-long words', () => {
+    expect(profilePatchFrom('guide', { site: { hidden: ['reviews'] } })).toHaveProperty('error');
+    expect(profilePatchFrom('guide', { site: { order: ['banner'] } })).toHaveProperty('error');
+    expect(profilePatchFrom('guide', { site: { tagline: 'x'.repeat(101) } })).toHaveProperty('error');
+    expect(profilePatchFrom('guide', { site: { colour: 'red' } })).toHaveProperty('error');
+  });
+
+  it('shows the settings on the public page and only lets Ask to book open one of the host\'s own listings', async () => {
+    const { token, providerId } = await onboardActiveProvider({ name: 'Custom Page Cafe', businessType: 'cafe' });
+    const authz = { Authorization: `Bearer ${token}` };
+    const other = await onboardActiveProvider({ name: 'Someone Else Cafe', businessType: 'cafe' });
+    const theirs = (await request(app).get('/api/listings?type=cafe')).body.items.find((l: { provider_id: string }) => l.provider_id === other.providerId);
+    expect((await request(app).patch('/api/providers/me').set(authz).send({ profile: { site: { featured: theirs.id } } })).status).toBe(400);
+
+    const mine = (await request(app).get('/api/listings?type=cafe')).body.items.find((l: { provider_id: string }) => l.provider_id === providerId);
+    const saved = await request(app).patch('/api/providers/me').set(authz).send({
+      profile: { site: { tagline: 'Momos since 1998', order: ['reviews', 'offers'], hidden: ['photos'], featured: mine.id } },
+    });
+    expect(saved.status).toBe(200);
+
+    const [, type, slug] = String(saved.body.provider.page_path).split('/');
+    const page = await request(app).get(`/api/providers/page/${type}/${slug}`);
+    expect(page.status).toBe(200);
+    expect(page.body.page.site).toMatchObject({
+      tagline: 'Momos since 1998', order: ['reviews', 'offers', 'services', 'about', 'photos'], hidden: ['photos'], featured: mine.id,
+    });
+  });
+});

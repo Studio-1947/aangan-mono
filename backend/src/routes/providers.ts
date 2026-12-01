@@ -463,7 +463,10 @@ router.get('/page/:type/:slug', async (req: Request, res: Response) => {
   const page = await buildHostPage(provider, viewer);
   // A listing whose own yearly plan has lapsed is not shown to travellers; its host still sees it.
   const listings = own ? page.listings : page.listings.filter((l) => l.live);
-  res.json({ ...page, listings, not_live: !hostIsPublic(provider), own });
+  // A featured listing that was removed, or that travellers cannot see, falls back to the first.
+  const site = { ...page.page.site };
+  if (site.featured && !listings.some((l) => l.id === site.featured)) delete site.featured;
+  res.json({ ...page, page: { ...page.page, site }, listings, not_live: !hostIsPublic(provider), own });
 });
 
 /**
@@ -784,6 +787,11 @@ router.patch('/me', authenticateToken, async (req: Request, res: Response) => {
   if (body.profile !== undefined) {
     const checked = profilePatchForKinds(kinds, body.profile);
     if ('error' in checked) return res.status(400).json({ detail: checked.error });
+    // The listing Ask to book opens must be this business's own.
+    const featured = (checked.site as { featured?: string } | undefined)?.featured;
+    if (featured && !own.some((l) => l.id === featured)) {
+      return res.status(400).json({ detail: 'The listing for Ask to book must be one of your listings' });
+    }
     profilePatch = checked;
     businessPatch = Object.fromEntries(Object.entries(checked).filter(([k]) => !propKeys.includes(k)));
     propertyPatch = Object.fromEntries(Object.entries(checked).filter(([k]) => propKeys.includes(k)));

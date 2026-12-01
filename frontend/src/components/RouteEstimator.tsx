@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Car, Clock, ShieldCheck, Mountains as Mountain, Info } from '@phosphor-icons/react';
+import { Car, Clock, ArrowsLeftRight, Mountains as Mountain, Info } from '@phosphor-icons/react';
 import api from '@/lib/api';
-import { Box, Button, Option, SelectField, Status } from '@/components/ag';
+import { Box, Button, IconButton, Option, SelectField, Status } from '@/components/ag';
 
 export interface RouteDetail {
   distanceKm: number;
@@ -29,6 +29,18 @@ const HUBS = [
   'Kurseong Motor Stand',
   'Mirik Lake & Simana Border',
 ];
+
+/** What the pickers show for each hub: short enough for two pickers side by side. */
+const HUB_SHORT: Record<string, string> = {
+  'Bagdogra Airport (IXB)': 'ui.routeEstimator.hub.bagdogra',
+  'NJP Railway Station': 'ui.routeEstimator.hub.njp',
+  'Siliguri Junction (Tenzing Norgay Stand)': 'ui.routeEstimator.hub.siliguri',
+  'Darjeeling Town (Chowk Bazaar / Clubside)': 'ui.routeEstimator.hub.darjeeling',
+  'Ghum Junction & Monastery': 'ui.routeEstimator.hub.ghum',
+  'Kalimpong Motor Stand': 'ui.routeEstimator.hub.kalimpong',
+  'Kurseong Motor Stand': 'ui.routeEstimator.hub.kurseong',
+  'Mirik Lake & Simana Border': 'ui.routeEstimator.hub.mirik',
+};
 
 const ROUTE_DATA: Record<string, Omit<RouteDetail, 'driverCount' | 'driverFares'>> = {
   // Bagdogra Airport (IXB)
@@ -205,6 +217,14 @@ export default function RouteEstimator() {
   const selectedFare = vehicleType === 'suv' ? info.suvFare : info.hatchbackFare;
   const drivers = info.driverFares && info.driverFares.count > 0 ? info.driverFares : null;
   const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+  // 2.7 → "2 h 40 min", 0.5 → "30 min": rounded to 5 minutes, as a driver would quote it.
+  const duration = (hours: number) => {
+    const total = Math.max(5, Math.round((hours * 60) / 5) * 5);
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    if (!h) return t('ui.routeEstimator.dur_m', { m });
+    return m ? t('ui.routeEstimator.dur_hm', { h, m }) : t('ui.routeEstimator.dur_h', { h });
+  };
 
   const handleSearchDrivers = () => {
     const fromName = fromHub.split(' ')[0];
@@ -212,65 +232,75 @@ export default function RouteEstimator() {
     nav(`/search?from=${encodeURIComponent(fromName)}&to=${encodeURIComponent(toName)}&type=driver&cab=${vehicleType}`);
   };
 
+  const sameSpot = info.distanceKm === 0;
+  const terrain = TERRAIN_KEYS[info.terrainDifficulty] ? t(TERRAIN_KEYS[info.terrainDifficulty]) : info.terrainDifficulty;
+  const note = NOTE_KEYS[info.routeNote] ? t(NOTE_KEYS[info.routeNote]) : info.routeNote;
+  const swap = () => { setFromHub(toHub); setToHub(fromHub); };
+
   return (
     <Box data-testid="route-estimator">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span className="ag-micon" aria-hidden="true"><Car /></span>
-        <div className="min-w-0 flex-1">
-          <span className="ag-eyebrow block">{t('estimator.tag', 'TRANSIT & REFERENCE FARES')}</span>
-          <h3>{t('estimator.title', 'Darjeeling Route & Driver Fare Guide')}</h3>
-        </div>
+        <h3 className="min-w-0 flex-1">{t('estimator.title')}</h3>
+        {!!info.driverCount && (
+          <Status tone="info" className="flex-none">{t('ui.routeEstimator.drivers_n', { count: info.driverCount })}</Status>
+        )}
       </div>
-      <Status tone="info" className="self-start">
-        {info.driverCount ? t('ui.routeEstimator.drivers_available_n', { n: info.driverCount }) : t('ui.routeEstimator.drivers_available')}
-      </Status>
 
-      <SelectField label={t('estimator.from', 'Pickup Location')} value={fromHub} onChange={(e) => handleFromChange(e.target.value)}>
-        {HUBS.map((h) => <option key={h} value={h}>{h}</option>)}
-      </SelectField>
-      <SelectField label={t('estimator.to', 'Drop Destination')} value={toHub} onChange={(e) => handleToChange(e.target.value)}>
-        {HUBS.map((h) => <option key={h} value={h}>{h}</option>)}
-      </SelectField>
+      {/* Short names in the list so two pickers fit side by side; the value stays the full hub name
+          the server's /routes/estimate expects. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+        <SelectField label={t('estimator.from')} value={fromHub} onChange={(e) => handleFromChange(e.target.value)}>
+          {HUBS.map((h) => <option key={h} value={h}>{t(HUB_SHORT[h])}</option>)}
+        </SelectField>
+        <IconButton small label={t('ui.routeEstimator.swap')} onClick={swap} className="mb-2" data-testid="estimator-swap">
+          <ArrowsLeftRight aria-hidden="true" />
+        </IconButton>
+        <SelectField label={t('estimator.to')} value={toHub} onChange={(e) => handleToChange(e.target.value)}>
+          {HUBS.map((h) => <option key={h} value={h}>{t(HUB_SHORT[h])}</option>)}
+        </SelectField>
+      </div>
 
-      <dl className="m-0 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-[var(--warmline)] bg-[var(--surface)] p-3">
-          <dt className="ag-small">{t('ui.routeEstimator.distance')}</dt>
-          <dd className="ag-price m-0">{info.distanceKm} <span className="unit">{t('ui.routeEstimator.unit_km')}</span></dd>
-        </div>
-        <div className="rounded-2xl border border-[var(--warmline)] bg-[var(--surface)] p-3">
-          <dt className="ag-small flex items-center gap-1"><Clock size={14} className="text-[var(--r)]" aria-hidden="true" /> {t('ui.routeEstimator.travel_time')}</dt>
-          <dd className="ag-price m-0">{info.durationHours} <span className="unit">{t('ui.routeEstimator.unit_hrs')}</span></dd>
-        </div>
-        <div className="col-span-2 rounded-2xl border border-[var(--warmline)] bg-[var(--surface)] p-3">
-          <dt className="ag-small flex flex-wrap items-center justify-between gap-x-3">
-            <span className="flex items-center gap-1"><ShieldCheck size={14} className="text-[var(--r)]" aria-hidden="true" /> {drivers ? t('ui.routeEstimator.driver_fares') : t('ui.routeEstimator.fare_range')}</span>
-            <span className="flex items-center gap-1"><Mountain size={14} aria-hidden="true" /> {TERRAIN_KEYS[info.terrainDifficulty] ? t(TERRAIN_KEYS[info.terrainDifficulty]) : info.terrainDifficulty}</span>
-          </dt>
-          {/* Drivers' own listed prices when any list this route; our typical range otherwise. */}
-          <dd className="ag-price m-0" data-testid="estimator-fare">{drivers
-            ? (drivers.min === drivers.max ? inr(drivers.min) : `${inr(drivers.min)} - ${inr(drivers.max)}`)
-            : `${inr(info.minFare)} - ${inr(info.maxFare)}`}</dd>
-          {drivers && <dd className="ag-small m-0">{t('ui.routeEstimator.driver_fares_from', { count: drivers.count })}</dd>}
-        </div>
-      </dl>
-
-      <div className="ag-pick">
+      <div className="grid grid-cols-2 gap-2">
         <Option on={vehicleType === 'hatchback'} onClick={() => setVehicleType('hatchback')}
-          title={t('ui.routeEstimator.hatchback')} sub={t('ui.routeEstimator.ref_fare', { amount: info.hatchbackFare.toLocaleString('en-IN') })} />
+          title={t('ui.routeEstimator.sedan')} sub={t('ui.routeEstimator.sedan_sub')} />
         <Option on={vehicleType === 'suv'} onClick={() => setVehicleType('suv')}
-          title={t('ui.routeEstimator.suv')} sub={t('ui.routeEstimator.ref_fare', { amount: info.suvFare.toLocaleString('en-IN') })} />
+          title={t('ui.routeEstimator.suv_short')} sub={t('ui.routeEstimator.suv_sub')} />
       </div>
 
-      <p className="ag-small m-0">{NOTE_KEYS[info.routeNote] ? t(NOTE_KEYS[info.routeNote]) : info.routeNote}</p>
+      {sameSpot ? (
+        <p className="ag-small m-0">{note}</p>
+      ) : (
+        <div className="rounded-2xl border border-[var(--warmline)] bg-[var(--surface)] p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="ag-small">{t('ui.routeEstimator.one_way')}</span>
+            <span className="ag-price" data-testid="estimator-fare">{inr(selectedFare)}</span>
+          </div>
+          <p className="ag-small m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{info.distanceKm} {t('ui.routeEstimator.unit_km')}</span>
+            <span className="flex items-center gap-1"><Clock size={14} aria-hidden="true" /> {duration(info.durationHours)}</span>
+            <span className="flex items-center gap-1"><Mountain size={14} aria-hidden="true" /> {terrain}</span>
+          </p>
+          <p className="ag-small m-0 mt-1">{note}</p>
+          {/* Drivers' own listed prices when any list this route. */}
+          {drivers && (
+            <p className="ag-small m-0 mt-1 text-[var(--ink-strong)]">
+              {t('ui.routeEstimator.drivers_charge', {
+                count: drivers.count,
+                range: drivers.min === drivers.max ? inr(drivers.min) : `${inr(drivers.min)}–${inr(drivers.max)}`,
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
       <p className="ag-small m-0 flex items-start gap-2">
-        <Info size={18} className="mt-0.5 flex-none text-[var(--r)]" aria-hidden="true" />
-        <span><b className="font-medium text-[var(--ink-strong)]">{t('ui.routeEstimator.notice_title')}</b> {t('ui.routeEstimator.notice_body')}</span>
+        <Info size={16} className="mt-0.5 flex-none text-[var(--r)]" aria-hidden="true" />
+        <span>{t('ui.routeEstimator.notice_short')}</span>
       </p>
 
       <Button go block onClick={handleSearchDrivers} data-testid="estimator-search-drivers">
-        {selectedFare > 0
-          ? t('ui.routeEstimator.find_drivers_fare', { amount: selectedFare.toLocaleString('en-IN') })
-          : t('ui.routeEstimator.find_drivers')}
+        {t('ui.routeEstimator.find_drivers')}
       </Button>
     </Box>
   );

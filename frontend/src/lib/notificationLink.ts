@@ -44,6 +44,37 @@ export function webLinkTarget(
 /** A booking notice (request, acceptance, cancellation): opens where that booking is handled. */
 export const isBookingNote = (kind?: string) => !!kind && (kind.startsWith('booking_') || kind.startsWith('cancel_request'));
 
+export type NoteTone = 'ok' | 'pending' | 'fail';
+
+/**
+ * The colour of a notice's dot, by what happened: green when a booking is on (confirmed, or a
+ * cancel request ended with the booking kept), orange while someone still has to answer, red
+ * when it ended (cancelled, declined, withdrawn, expired, no-show). Anything else: no tone.
+ */
+export function noteTone(kind?: string): NoteTone | null {
+  switch (kind) {
+    case 'booking_confirmed':
+    case 'booking_accepted':
+    case 'cancel_request_kept':
+    case 'cancel_request_withdrawn':
+      return 'ok';
+    case 'booking_request':
+    case 'booking_requested':
+    case 'booking_reminder':
+    case 'cancel_request':
+    case 'delivery_request':
+      return 'pending';
+    case 'booking_cancelled':
+    case 'booking_declined':
+    case 'booking_withdrawn':
+    case 'booking_expired':
+    case 'booking_no_show':
+      return 'fail';
+    default:
+      return null;
+  }
+}
+
 /**
  * Where tapping a notification goes, on the Notifications page and in the search sheet alike:
  * the team's chosen screen first, then by what the notice is about.
@@ -56,6 +87,8 @@ export function noteTarget(
   if (target) return target;
   const to = (path: string): LinkTarget => ({ kind: 'route', to: path });
   if (isBookingNote(n.kind)) return to(isHostMode ? `/provider/dashboard?s=bookings${n.ref_id ? `&b=${encodeURIComponent(n.ref_id)}` : ''}` : '/my-trips');
+  // "Add photos to your listing": straight to that listing's editor (host side only).
+  if (n.kind === 'listing_photos') return to(n.ref_id ? `/provider/listings/${encodeURIComponent(n.ref_id)}` : '/provider/dashboard');
   if (n.kind?.startsWith('delivery')) return to(isHostMode ? '/provider/dashboard' : '/my-trips');
   if (n.kind === 'place_suggestion_live' && n.ref_id) return to(`/listing/${n.ref_id}`);
   if (n.kind?.startsWith('place_suggestion')) return to('/#my-suggestions');

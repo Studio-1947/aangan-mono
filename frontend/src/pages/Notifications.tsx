@@ -6,7 +6,10 @@ import { Checks, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { Icon } from '@/components/ag/Icon';
 import { toast } from 'sonner';
 import { Box, Button, ButtonLink, IconButton, MenuIcon, PageHead } from '@/components/ag';
-import { isBookingNote, noteTarget } from '@/lib/notificationLink';
+import { isBookingNote, noteTarget, noteTone } from '@/lib/notificationLink';
+
+/** The dot takes the booking's outcome colour: green on, orange waiting, red ended. */
+const DOT = { ok: 'bg-[var(--ok)]', pending: 'bg-[var(--pending)]', fail: 'bg-[var(--fail)]', none: 'bg-[var(--r)]' } as const;
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useSeo } from '@/components/Seo';
@@ -143,7 +146,12 @@ export default function Notifications() {
                       </span>
                       {/* The unread dot, and under it an arrow when tapping opens something. */}
                       <span className="flex-none flex flex-col items-center gap-2 pt-2 w-5">
-                        {n.unread && <span className="w-2.5 h-2.5 rounded-full bg-[var(--r)]" role="img" aria-label={t('notes.unread')} />}
+                        {/* Unread notices always get a dot; booking notices keep their colour once read
+                            (the title already says what happened, so a read dot is not announced). */}
+                        {(n.unread || noteTone(n.kind)) && (
+                          <span className={`w-2.5 h-2.5 rounded-full ${DOT[noteTone(n.kind) || 'none']}`} data-tone={noteTone(n.kind) || undefined}
+                            {...(n.unread ? { role: 'img', 'aria-label': t('notes.unread') } : { 'aria-hidden': true })} />
+                        )}
                         {goes && <span className="text-[var(--ink-muted)] [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"><Icon name="arrowne" /></span>}
                       </span>
                     </button>

@@ -1,27 +1,28 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { SignOut } from '@phosphor-icons/react';
+import { SignOut, Trash } from '@phosphor-icons/react';
 import { useAuth } from '@/context/AuthContext';
-import { Button } from '@/components/ag';
+import { Button, ButtonLink } from '@/components/ag';
 
 /**
  * Log out and Delete account, at the foot of the profile pages (traveller Profile and the
  * business profile). The header has no profile menu, so this is the way out at every width.
+ * Two small, quiet buttons side by side, so they don't compete with the page's Save.
  */
 export default function SignOutButton({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const nav = useNavigate();
   return (
-    <div className={`flex flex-col items-center gap-3 ${className || ''}`}>
-      <Button variant="stop" block center icon={<SignOut />} onClick={() => { logout(); nav('/'); }} data-testid="account-sign-out">
+    <div className={`grid grid-cols-2 gap-2 ${className || ''}`}>
+      <Button size="sm" center icon={<SignOut />} onClick={() => { logout(); nav('/'); }} data-testid="account-sign-out">
         {t('nav.logout')}
       </Button>
       {/* The Terms (§11) and Contact (§7) say an account can be deleted from the dashboard: this is where. */}
-      <Link to="/delete-account" data-testid="account-delete" className="ag-small underline hover:text-[var(--fail)]">
+      <ButtonLink to="/delete-account" size="sm" center icon={<Trash />} data-testid="account-delete">
         {t('nav.delete_account')}
-      </Link>
+      </ButtonLink>
     </div>
   );
 }

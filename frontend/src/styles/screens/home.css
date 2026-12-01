@@ -252,3 +252,5 @@
 .ag-home-spot .info, .ag-home-spot .ag-home-stick { z-index: 2; }
 .ag-home-spot .loc { opacity: 1; text-shadow: 0 1px 3px rgb(0 0 0 / .9); }
 .ag-home-spot b { text-shadow: 0 1px 3px rgb(0 0 0 / .9), 0 0 12px rgb(0 0 0 / .5); }
+/* The title's shadow is for text on the photo; the sticker's text sits on its own paper, so none. */
+.ag-home-spot .ag-home-stick b { text-shadow: none; }

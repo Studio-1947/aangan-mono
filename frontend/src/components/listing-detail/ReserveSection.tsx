@@ -8,16 +8,18 @@ import { todayStr, addDays, isBadRange, parseDate } from '@/lib/dates';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { needsSupport } from '@/lib/support';
-import { niceTime } from '@/lib/tripTime';
 import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
 import { rupees, usePrice } from '@/lib/prices';
 
 /** Listing types whose bookings are requests the host accepts first (server: HOST_APPROVAL_TYPES). */
 const HOST_ASKED = new Set(['homestay', 'driver', 'guide']);
 
-/** How many steps the booking screen has (prototype: stay and ride 2, guide 3). */
+/**
+ * How many steps the booking screen has. A stay or a ride is one screen that ends in Book now
+ * (message for the host and the fee on the same screen); a guide picks the day first.
+ */
 export function bookingSteps(type: string) {
-  return type === 'guide' ? 3 : 2;
+  return type === 'guide' ? 2 : 1;
 }
 
 /** "Thu, 19 Nov", as the prototype's booking steps write a day. */
@@ -77,9 +79,9 @@ function PeopleRow({ value, max, error, onChange }: { value: number; max: number
 
 /**
  * The booking screen behind "Book now" (prototype V.book with staybook.js and drivebook.js): a step
- * bar, the listing's name, then one step per screen. Stay: your stay (dates, people, total), then
- * send. Ride: your ride (trip, date, people, total), then send. Guide: which day, then services and
- * people, then send. A stay picks one of the host's rooms (its price makes the total); a ride says
+ * bar (guide only), the listing's name, then the screen. Stay: dates, room, people, total, a message
+ * and Book now, all on one screen. Ride: the same with trip, date and time. Guide: which day, then
+ * services, people and Book now. Without the pass, Book now carries the ₹1 fee and pays it there. A stay picks one of the host's rooms (its price makes the total); a ride says
  * where from, where to, the pickup time and, on a day-rate trip, how many days.
  */
 export function BookingScreen({ item, unit, step, booking, onNext }: {
@@ -219,10 +221,81 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
     <Button variant="primary" go className="ag-listing-next" onClick={next} data-testid="booking-next">{t('listing.next', 'Next')}</Button>
   );
 
+  // The last screen ends here instead of with Next: a message for the host, vouchers, Book now
+  // (with the ₹1 fee when there is no pass), and what sending costs.
+  const bookPart = (
+    <>
+      <TextField label={t('listing.note', 'Message for the host (you can skip)')} value={form.notes} maxLength={200}
+        onChange={(e) => updateForm({ notes: e.target.value })} data-testid="booking-notes" />
+
+      {vouchers.length > 0 && (
+        <fieldset data-testid="booking-vouchers" className="flex flex-col gap-2">
+          <legend className="ag-eyebrow mb-2">{t('booking.voucher_apply')}</legend>
+          <Chips>
+            {vouchers.map((v) => {
+              const on = form.voucher_id === v.id;
+              return (
+                <Chip key={v.id} on={on} data-testid={`booking-voucher-${v.id}`}
+                  onClick={() => updateForm({ voucher_id: on ? undefined : v.id, voucher_pct: on ? undefined : v.discountPercentage })}>
+                  {on && <Icon name="check" />}{t('booking.voucher_off', { pct: v.discountPercentage })} · {t('booking.voucher_reward')}
+                </Chip>
+              );
+            })}
+          </Chips>
+        </fieldset>
+      )}
+
+      {/* What sending costs and how to take it back, as the app writes a note (icon + small text). */}
+      <Box tone="blush" flat className="!gap-2.5" data-testid="booking-fee-line">
+        <p className="m-0 flex items-start gap-2.5 ag-small !text-[var(--ink-strong)]">
+          <Icon name="badge" size={20} className="flex-none text-[var(--r)]" />
+          <span>
+            {hasPass
+              ? t('booking.send_pass', 'Your aangan pass covers this. Sending is free, and your request goes with a verified badge.')
+              : <>{t('booking.send_fee', 'Sending this request costs {{fee}}, an app convenience fee. It is not refundable.', { fee: feeText })}{' '}
+                <Link to="/support" className="text-[var(--r)] no-underline font-medium">{t('booking.send_fee_pass', 'Free with the aangan pass')}</Link></>}
+          </span>
+        </p>
+        <p className="m-0 flex items-start gap-2.5 ag-small !text-[var(--ink-strong)]" data-testid="booking-cancel-note">
+          <Icon name="back" size={20} className="flex-none text-[var(--r)]" />
+          <span>{t('booking.cancel_note')} <Link to="/refunds" className="text-[var(--r)] no-underline font-medium">{t('booking.fees_and_refunds')}</Link></span>
+        </p>
+      </Box>
+
+      <Button variant="primary" go className="ag-listing-send" onClick={doBook} disabled={busy} data-testid="booking-submit">
+        {busy ? t('common.loading') : !hasPass ? `${t('listing.v7book', 'Book now')} · ${feeText}` : t('listing.v7book', 'Book now')}
+      </Button>
+      {msg && <p data-testid="booking-msg" role="alert" className="ag-err !text-[14px] !leading-5">{msg}</p>}
+      {(errors.route || errors.check_in || errors.check_out || errors.guests || errors.room) && (
+        <p className="ag-err !text-[14px] !leading-5" role="alert">{errors.route || errors.check_in || errors.check_out || errors.guests || errors.room}</p>
+      )}
+
+      {HOST_ASKED.has(item.type) && (
+        <Box tone="blush" flat data-testid="reserve-how-it-works">
+          <span className="ag-eyebrow">{t('approval.next_steps')}</span>
+          <ol className="grid gap-2.5 m-0 p-0 list-none">
+            {[
+              hasPass ? t('approval.step_send_pass', 'Send your request. Free with your pass.') : t('approval.step_send_fee', 'Send your request for {{fee}}, or free with the aangan pass.', { fee: feeText }),
+              t('approval.step_host_refund', 'The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes.'),
+              t('approval.step_confirm_free', 'When the host accepts, your booking is confirmed. Nothing more to do or pay.'),
+              t('approval.step_contact'),
+            ].map((s, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <span className="ag-micon !w-7 !h-7 !bg-[var(--surface)] text-[13px] font-medium">{i + 1}</span>
+                <span className="pt-0.5 text-[14px] leading-5 text-[var(--ink-strong)]">{s}</span>
+              </li>
+            ))}
+          </ol>
+        </Box>
+      )}
+    </>
+  );
+  const endBtn = last ? bookPart : nextBtn;
+
 
   return (
     <div className="ag-main ag-listing-book" data-testid="detail-reserve" id="book">
-      <StepBar total={total} at={step - 1} label={t('ob.wz.step', { n: step, total })} />
+      {total > 1 && <StepBar total={total} at={step - 1} label={t('ob.wz.step', { n: step, total })} />}
       <p className="ag-small m-0">{item.title}</p>
 
       {/* ---------- stay: dates, people, total ---------- */}
@@ -262,7 +335,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
           {/* A stay with every room full never opens here: the listing page shows UnavailableNotice instead. */}
           {people}
           {totalBox}
-          {nextBtn}
+          {endBtn}
         </>
       )}
 
@@ -315,7 +388,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
           )}
           {people}
           {totalBox}
-          {nextBtn}
+          {endBtn}
         </>
       )}
 
@@ -363,107 +436,10 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
           )}
           {people}
           {totalBox}
-          {nextBtn}
+          {endBtn}
         </>
       )}
 
-      {/* ---------- last step: what you asked for, a message, send ---------- */}
-      {last && (
-        <>
-          <Box>
-            <div className="ag-listing-sum">
-              <span>
-                {isStay && form.check_in && form.check_out
-                  ? `${niceDay(form.check_in, lang)} → ${niceDay(form.check_out, lang)}`
-                  : form.check_in ? niceDay(form.check_in, lang) : ''}
-                {isDriver && form.pickup_time ? ` · ${niceTime(form.pickup_time, lang)}` : ''}
-                {isDriver && form.route ? `, ${form.route}` : ''}
-                {isDriver && (form.pickup_place?.trim() || form.drop_place?.trim())
-                  ? <span className="sub">{[form.pickup_place?.trim(), form.drop_place?.trim()].map((x) => x || '…').join(' → ')}</span>
-                  : null}
-                {isStay && room ? <span className="sub">{room.name}</span> : null}
-                {isGuide && form.services?.length ? `, ${form.services.join(', ')}` : ''}
-              </span>
-              <span>
-                {isStay && nights > 0 ? `${t('booking.nights', { count: nights })}, ` : ''}
-                {perDay ? `${days === 1 ? t('listing.db_day1', '1 day') : t('listing.db_ndays_n', '{{n}} days', { n: days })}, ` : ''}
-                {guests === 1 ? t('listing.ppl_one', '1 person') : t('listing.ppl_many', '{{count}} people', { count: guests })}
-              </span>
-              {pct > 0 && gross > 0 && (
-                <>
-                  <span data-testid="booking-voucher-line">{t('booking.voucher_discount', { pct })}</span>
-                  <span className="price">−{rs(off)}</span>
-                </>
-              )}
-              <span className="t">{t('listing.total', 'Total to pay the host')}</span>
-              <span className="t price">{gross > 0 ? rs(gross - off) : '—'}</span>
-            </div>
-          </Box>
-
-          <TextField label={t('listing.note', 'Message for the host (you can skip)')} value={form.notes} maxLength={200}
-            onChange={(e) => updateForm({ notes: e.target.value })} data-testid="booking-notes" />
-
-          {vouchers.length > 0 && (
-            <fieldset data-testid="booking-vouchers" className="flex flex-col gap-2">
-              <legend className="ag-eyebrow mb-2">{t('booking.voucher_apply')}</legend>
-              <Chips>
-                {vouchers.map((v) => {
-                  const on = form.voucher_id === v.id;
-                  return (
-                    <Chip key={v.id} on={on} data-testid={`booking-voucher-${v.id}`}
-                      onClick={() => updateForm({ voucher_id: on ? undefined : v.id, voucher_pct: on ? undefined : v.discountPercentage })}>
-                      {on && <Icon name="check" />}{t('booking.voucher_off', { pct: v.discountPercentage })} · {t('booking.voucher_reward')}
-                    </Chip>
-                  );
-                })}
-              </Chips>
-            </fieldset>
-          )}
-
-          <Button variant="primary" className="ag-listing-send" onClick={doBook} disabled={busy} data-testid="booking-submit">
-            {busy ? t('common.loading') : !hasPass ? t('listing.send_fee', 'Send · {{fee}}', { fee: feeText }) : t('listing.send', 'Send')}
-          </Button>
-          {msg && <p data-testid="booking-msg" role="alert" className="ag-err !text-[14px] !leading-5">{msg}</p>}
-          {(errors.route || errors.check_in || errors.check_out || errors.guests || errors.room) && (
-            <p className="ag-err !text-[14px] !leading-5" role="alert">{errors.route || errors.check_in || errors.check_out || errors.guests || errors.room}</p>
-          )}
-          {/* What sending costs and how to take it back, as the app writes a note (icon + small text). */}
-          <Box tone="blush" flat className="!gap-2.5" data-testid="booking-fee-line">
-            <p className="m-0 flex items-start gap-2.5 ag-small !text-[var(--ink-strong)]">
-              <Icon name="badge" size={20} className="flex-none text-[var(--r)]" />
-              <span>
-                {hasPass
-                  ? t('booking.send_pass', 'Your aangan pass covers this. Sending is free, and your request goes with a verified badge.')
-                  : <>{t('booking.send_fee', 'Sending this request costs {{fee}}, an app convenience fee. It is not refundable.', { fee: feeText })}{' '}
-                    <Link to="/support" className="text-[var(--r)] no-underline font-medium">{t('booking.send_fee_pass', 'Free with the aangan pass')}</Link></>}
-              </span>
-            </p>
-            <p className="m-0 flex items-start gap-2.5 ag-small !text-[var(--ink-strong)]" data-testid="booking-cancel-note">
-              <Icon name="back" size={20} className="flex-none text-[var(--r)]" />
-              <span>{t('booking.cancel_note')} <Link to="/refunds" className="text-[var(--r)] no-underline font-medium">{t('booking.fees_and_refunds')}</Link></span>
-            </p>
-          </Box>
-
-          {HOST_ASKED.has(item.type) && (
-            <Box tone="blush" flat data-testid="reserve-how-it-works">
-              <span className="ag-eyebrow">{t('approval.next_steps')}</span>
-              <ol className="grid gap-2.5 m-0 p-0 list-none">
-                {[
-                  hasPass ? t('approval.step_send_pass', 'Send your request. Free with your pass.') : t('approval.step_send_fee', 'Send your request for {{fee}}, or free with the aangan pass.', { fee: feeText }),
-                  t('approval.step_host_refund', 'The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes.'),
-                  t('approval.step_confirm_free', 'When the host accepts, your booking is confirmed. Nothing more to do or pay.'),
-                  t('approval.step_contact'),
-                ].map((s, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <span className="ag-micon !w-7 !h-7 !bg-[var(--surface)] text-[13px] font-medium">{i + 1}</span>
-                    <span className="pt-0.5 text-[14px] leading-5 text-[var(--ink-strong)]">{s}</span>
-                  </li>
-                ))}
-              </ol>
-            </Box>
-          )}
-        </>
-      )}
     </div>
   );
 }

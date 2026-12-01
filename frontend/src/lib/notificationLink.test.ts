@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteTarget, webLinkTarget } from './notificationLink';
+import { noteTarget, noteTone, webLinkTarget } from './notificationLink';
 
 describe('webLinkTarget', () => {
   it('maps screen keys to website pages', () => {
@@ -20,6 +20,17 @@ describe('webLinkTarget', () => {
     expect(webLinkTarget('mystery', false)).toBeNull();
     expect(webLinkTarget('javascript:alert(1)', false)).toBeNull();
     expect(webLinkTarget('http://example.org', false)).toBeNull();
+  });
+});
+
+describe('noteTone', () => {
+  it('colours booking notices by outcome', () => {
+    expect(noteTone('booking_confirmed')).toBe('ok');
+    expect(noteTone('booking_request')).toBe('pending');
+    expect(noteTone('booking_reminder')).toBe('pending');
+    expect(noteTone('booking_withdrawn')).toBe('fail');
+    expect(noteTone('booking_cancelled')).toBe('fail');
+    expect(noteTone('announcement')).toBeNull();
   });
 });
 

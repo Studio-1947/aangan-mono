@@ -44,6 +44,37 @@ export function webLinkTarget(
 /** A booking notice (request, acceptance, cancellation): opens where that booking is handled. */
 export const isBookingNote = (kind?: string) => !!kind && (kind.startsWith('booking_') || kind.startsWith('cancel_request'));
 
+export type NoteTone = 'ok' | 'pending' | 'fail';
+
+/**
+ * The colour of a notice's dot, by what happened: green when a booking is on (confirmed, or a
+ * cancel request ended with the booking kept), orange while someone still has to answer, red
+ * when it ended (cancelled, declined, withdrawn, expired, no-show). Anything else: no tone.
+ */
+export function noteTone(kind?: string): NoteTone | null {
+  switch (kind) {
+    case 'booking_confirmed':
+    case 'booking_accepted':
+    case 'cancel_request_kept':
+    case 'cancel_request_withdrawn':
+      return 'ok';
+    case 'booking_request':
+    case 'booking_requested':
+    case 'booking_reminder':
+    case 'cancel_request':
+    case 'delivery_request':
+      return 'pending';
+    case 'booking_cancelled':
+    case 'booking_declined':
+    case 'booking_withdrawn':
+    case 'booking_expired':
+    case 'booking_no_show':
+      return 'fail';
+    default:
+      return null;
+  }
+}
+
 /**
  * Where tapping a notification goes, on the Notifications page and in the search sheet alike:
  * the team's chosen screen first, then by what the notice is about.

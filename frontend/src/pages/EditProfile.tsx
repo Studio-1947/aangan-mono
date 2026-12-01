@@ -224,7 +224,7 @@ export default function EditProfile() {
 
           <FieldError id="edit-error">{err}</FieldError>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" go disabled={busy || uploading} data-testid="edit-save">
+            <Button type="submit" variant="primary" go disabled={busy || uploading} data-testid="edit-save">
               {busy ? t('common.saving') : t('ui.account.savedetails', 'Save details')}
             </Button>
             {setup && (

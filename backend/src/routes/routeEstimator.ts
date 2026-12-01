@@ -5,6 +5,10 @@ import { listings } from '../schema';
 import { and, eq } from 'drizzle-orm';
 import { listingPlanVisibility } from '../lib/listingPlan';
 import { routesOf } from '../lib/bookingDetails';
+import { kmBetween, latLng, placeFor, type LatLng } from '../lib/places';
+import { driverKm, SERVE_KM, tripMatch } from '../lib/driverMatch';
+import { roadBetween } from '../lib/osrm';
+import { hillHours, modelFares, roadKmFromStraight } from '../lib/fareModel';
 
 const router = Router();
 
@@ -20,7 +24,14 @@ export interface RouteDetail {
   hatchbackFare: number;
   suvFare: number;
   routeNote: string;
-  terrainDifficulty: 'Easy Plain' | 'Moderate Hill' | 'Winding Mountain' | 'Steep Ascent';
+  /** Known for the checked routes only; null for a trip worked out from the map. */
+  terrainDifficulty: 'Easy Plain' | 'Moderate Hill' | 'Winding Mountain' | 'Steep Ascent' | null;
+  /**
+   * Where the figures come from: `table` a checked route below; `road` road distance from OSRM and
+   * the fare curve (lib/fareModel.ts); `approx` straight-line distance × the hill factor.
+   */
+  source: 'table' | 'road' | 'approx';
+  /** Drivers who run this trip or work near its pickup (lib/driverMatch.ts). */
   driverCount: number;
   /** What drivers on aangan list for this route themselves (per-trip prices), or null when none do. */
   driverFares: DriverFares | null;
@@ -28,7 +39,7 @@ export interface RouteDetail {
 
 export interface DriverFares { min: number; max: number; count: number }
 
-const ROUTE_DATA: Record<string, Omit<RouteDetail, 'from' | 'to' | 'driverCount' | 'driverFares'>> = {
+const ROUTE_DATA: Record<string, Omit<RouteDetail, 'from' | 'to' | 'driverCount' | 'driverFares' | 'source'>> = {
   // Bagdogra Airport (IXB)
   'Bagdogra Airport (IXB)->Darjeeling Town (Chowk Bazaar / Clubside)': { distanceKm: 68, durationHours: 3.0, minFare: 2800, maxFare: 4500, hatchbackFare: 2800, suvFare: 4200, routeNote: 'Scenic climb via Rohini Road & Ghum Hill Pass', terrainDifficulty: 'Winding Mountain' },
   'Bagdogra Airport (IXB)->Ghum Junction & Monastery': { distanceKm: 62, durationHours: 2.7, minFare: 2600, maxFare: 4200, hatchbackFare: 2600, suvFare: 4000, routeNote: 'Direct climb to highest railway elevation (2,258m)', terrainDifficulty: 'Winding Mountain' },
@@ -169,10 +180,20 @@ function findRoute(f: string, t: string) {
  *         description: Route fare details, driver count, and driverFares ({min, max, count} from drivers' own per-trip prices for this route, or null)
  */
 router.get('/estimate', async (req: Request, res: Response) => {
-  const from = (req.query.from as string || 'Bagdogra Airport (IXB)').trim();
-  const to = (req.query.to as string || 'Darjeeling Town (Chowk Bazaar / Clubside)').trim();
+  const from = (req.query.from as string || 'Bagdogra Airport (IXB)').trim().slice(0, 200);
+  const to = (req.query.to as string || 'Darjeeling Town (Chowk Bazaar / Clubside)').trim().slice(0, 200);
+  const fromPt = pointFrom(req.query.fromLat, req.query.fromLng);
+  const toPt = pointFrom(req.query.toLat, req.query.toLng);
 
-  if (normalizeHub(from) === normalizeHub(to)) {
+  // A point given wins over its name: "Mirik, Darjeeling district" must not read as Darjeeling town.
+  const fromHub = fromPt ? hubNear(fromPt) : hubNamed(from);
+  const toHub = toPt ? hubNear(toPt) : hubNamed(to);
+
+  // Two points near one hub (Chowrasta to the Zoo) are still a trip; two names of one hub are not.
+  const same = fromPt && toPt
+    ? kmBetween(fromPt, toPt) < SAME_PLACE_KM
+    : (!!fromHub && fromHub === toHub) || normalizeHub(from) === normalizeHub(to);
+  if (same) {
     return res.json({
       from,
       to,
@@ -184,32 +205,43 @@ router.get('/estimate', async (req: Request, res: Response) => {
       suvFare: 0,
       routeNote: 'Same pickup and drop location selected',
       terrainDifficulty: 'Easy Plain',
+      source: 'table',
       driverCount: 0,
       driverFares: null,
     });
   }
 
-  const base = findRoute(from, to) || {
-    distanceKm: 55,
-    durationHours: 2.3,
-    minFare: 2500,
-    maxFare: 4200,
-    hatchbackFare: 2500,
-    suvFare: 3800,
-    routeNote: 'Scenic mountain highway route',
-    terrainDifficulty: 'Winding Mountain',
-  };
+  const listed = fromHub && toHub && fromHub !== toHub ? findRoute(HUB_LABEL[fromHub], HUB_LABEL[toHub]) : null;
+  let base: Omit<RouteDetail, 'from' | 'to' | 'driverCount' | 'driverFares'>;
+  if (listed) {
+    base = { ...listed, source: 'table' };
+  } else {
+    const a = fromPt ?? (fromHub ? HUB_POINT[fromHub] : placeFor(from));
+    const b = toPt ?? (toHub ? HUB_POINT[toHub] : placeFor(to));
+    base = a && b ? await computedRoute(a, b) : UNKNOWN_ROUTE;
+  }
 
-  // Only drivers travellers can see (the public feed's rule: a lapsed plan hides a host).
+  // Only drivers travellers can see (the public feed's rule: a lapsed plan hides a host), and of
+  // those only the ones who run this trip or work at its pickup, not every driver on aangan.
   let driverCount = 0;
   let driverFares: DriverFares | null = null;
   try {
     const drivers = await db
-      .select({ extras: listings.extras })
+      .select({ title: listings.title, location: listings.location, latitude: listings.latitude, longitude: listings.longitude, extras: listings.extras })
       .from(listings)
       .where(and(eq(listings.type, 'driver'), listingPlanVisibility()));
-    driverCount = drivers.length;
-    driverFares = driverFaresFor(from, to, drivers.map((d) => d.extras));
+    const fromName = fromHub ? HUB_LABEL[fromHub] : shortName(from);
+    const toName = toHub ? HUB_LABEL[toHub] : shortName(to);
+    const pickupPt = fromPt ?? (fromHub ? HUB_POINT[fromHub] : null);
+    driverCount = drivers.filter((d) => {
+      const m = tripMatch(d, fromName, toName);
+      if (m === 'covers' || m === 'serves') return true;
+      if (!pickupPt) return false;
+      const km = driverKm(d, pickupPt);
+      return km != null && km <= SERVE_KM;
+    }).length;
+    // Drivers' own prices are typed against place names, so they only line up with two hubs.
+    if (fromHub && toHub) driverFares = driverFaresFor(HUB_LABEL[fromHub], HUB_LABEL[toHub], drivers.map((d) => d.extras as Record<string, any>));
   } catch (e) {
     driverCount = 0;
     driverFares = null;
@@ -223,5 +255,71 @@ router.get('/estimate', async (req: Request, res: Response) => {
     driverFares,
   });
 });
+
+/** Closer than this, pickup and drop are the same place. */
+const SAME_PLACE_KM = 0.5;
+/** A point this close to a hub counts as that hub, so the checked route answers. */
+const HUB_NEAR_KM = 3;
+
+// Where each hub of the table is (lib/places.ts); Darjeeling town is Chowk Bazaar, its motor stand.
+const HUB_PLACE: Record<string, string> = {
+  bagdogra: 'bagdogra', njp: 'njp', siliguri: 'siliguri', darjeeling: 'chowk bazaar',
+  ghum: 'ghum', kalimpong: 'kalimpong', kurseong: 'kurseong', mirik: 'mirik',
+};
+const HUB_POINT: Record<string, LatLng> = Object.fromEntries(
+  Object.entries(HUB_PLACE).map(([hub, word]) => [hub, placeFor(word)!]),
+);
+// The table's own name for each hub (its keys), so findRoute and driver matching see one spelling.
+const HUB_LABEL: Record<string, string> = Object.fromEntries(
+  Object.keys(ROUTE_DATA).flatMap((k) => k.split('->')).map((name) => [normalizeHub(name), name]),
+);
+
+function hubNamed(name: string): string | null {
+  const h = normalizeHub(name);
+  return HUB_LABEL[h] ? h : null;
+}
+
+function hubNear(p: LatLng): string | null {
+  let best: { hub: string; km: number } | null = null;
+  for (const [hub, at] of Object.entries(HUB_POINT)) {
+    const km = kmBetween(p, at);
+    if (km <= HUB_NEAR_KM && (!best || km < best.km)) best = { hub, km };
+  }
+  return best?.hub ?? null;
+}
+
+// Empty, 0,0 or out-of-range coordinates are no point at all (lib/places.ts latLng).
+const pointFrom = (lat: unknown, lng: unknown): LatLng | null => latLng(lat, lng);
+
+/** "Mirik Lake, Mirik, Darjeeling, West Bengal, India" → "Mirik Lake". */
+const shortName = (s: string) => s.split(',')[0].trim();
+
+/** Road km from OSRM when it answers, else the straight line × the hill factor; fare from the curve. */
+async function computedRoute(a: LatLng, b: LatLng): Promise<Omit<RouteDetail, 'from' | 'to' | 'driverCount' | 'driverFares'>> {
+  const road = await roadBetween(a, b);
+  const km = road ? road.km : roadKmFromStraight(kmBetween(a, b));
+  const distanceKm = Math.max(1, Math.round(km));
+  return {
+    distanceKm,
+    durationHours: hillHours(km, road?.hours),
+    ...modelFares(km),
+    routeNote: '',
+    terrainDifficulty: null,
+    source: road ? 'road' : 'approx',
+  };
+}
+
+/** Neither end could be placed on a map: the old typical figures, said to be a rough guess. */
+const UNKNOWN_ROUTE: Omit<RouteDetail, 'from' | 'to' | 'driverCount' | 'driverFares'> = {
+  distanceKm: 55,
+  durationHours: 2.3,
+  minFare: 2500,
+  maxFare: 4200,
+  hatchbackFare: 2500,
+  suvFare: 3800,
+  routeNote: 'Scenic mountain highway route',
+  terrainDifficulty: 'Winding Mountain',
+  source: 'approx',
+};
 
 export default router;

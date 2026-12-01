@@ -1,0 +1,3 @@
+# The OSRM data script runs under sh on Windows (Git Bash) and Linux alike: keep it LF.
+# Scoped to that folder so committed scripts elsewhere (deploy/backup) keep their bytes.
+deploy/osrm/*.sh text eol=lf

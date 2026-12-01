@@ -40,6 +40,7 @@ Deployed from the `prod` branch by `.github/workflows/deploy-prod.yml`.
 | `1darjeeling_in_backend` | Express API | internal only |
 | `1darjeeling_in_postgres` | database (volume `pg_data_in`) | internal only |
 | `1darjeeling_in_minio` | object storage: public listing images + private KYC documents (volume `minio_data_in`) | internal only — no published host port, by design (see §8) |
+| `1darjeeling_in_osrm` | road routing for the fare guide; idles until its data is built (see §7.3) | internal only |
 
 > **Retired 2026-09-07.** A second stack — project `1darjeeling-prod`, containers
 > `1darjeeling_prod_*`, volumes `pg_data_prod` / `minio_data_prod`, port 8091, in
@@ -375,6 +376,34 @@ to `.dump` only after `pg_dump` succeeds, so trust the extension.
 **Uploaded files are NOT in these dumps.** Listing photos and KYC documents live in MinIO, not
 Postgres. A database restore without a matching MinIO restore (§8) gives you rows pointing at
 objects that no longer exist. Back up and restore the two together.
+
+### 7.3 Road routing (OSRM) for the fare guide
+
+The home page's taxi fare guide asks `1darjeeling_in_osrm` for road distances
+(`OSRM_URL=http://osrm:5000`, set in `docker-compose.in.yml`). It is our own OSRM server on
+OpenStreetMap data; never point it at the public demo server, whose terms forbid production use.
+
+**It needs its data built once on the box.** Until then the container idles (it logs
+`[osrm] no road data ...`) and the API falls back to straight-line distance × a hill factor, so the
+site works either way. To build it (a few minutes, ~360 MB download, ~500 MB disk, ~150 MB RAM):
+
+```bash
+cd /var/www/1darjeeling-in
+sh deploy/osrm/prepare.sh                          # downloads + builds into deploy/osrm/data
+docker compose -f docker-compose.in.yml restart osrm
+docker logs --tail 5 1darjeeling_in_osrm           # expect "running and waiting for requests"
+```
+
+Rebuild the same way every few months for new roads. `deploy/osrm/data` is git-ignored, so the
+deploy's `git reset --hard` keeps it. The data covers the Darjeeling hills, Siliguri and Sikkim
+(the box in `prepare.sh`); trips outside it get the straight-line estimate.
+
+Check it from the backend container:
+
+```bash
+docker exec 1darjeeling_in_backend node -e "fetch('http://osrm:5000/route/v1/driving/88.3286,26.6812;88.2635,27.0445?overview=false').then(r=>r.json()).then(j=>console.log(j.code, j.routes?.[0]?.distance))"
+# => Ok 73474.9   (Bagdogra to Darjeeling, metres)
+```
 
 ---
 

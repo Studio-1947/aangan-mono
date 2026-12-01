@@ -3864,6 +3864,10 @@
       "request_reminder_host": {
         "title": "A guest is waiting for your answer",
         "body": "A request for {{place}} is still waiting. Accept or decline within about {{hours}} hours, or it closes by itself."
+      },
+      "listing_photos_host": {
+        "title": "Add photos to your listing",
+        "body": "{{place}} has no photos yet. Listings with photos get many more requests. Tap to add some."
       }
     },
     "missing": {

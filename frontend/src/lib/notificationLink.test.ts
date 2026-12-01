@@ -44,5 +44,6 @@ describe('noteTarget', () => {
     expect(noteTarget({ kind: 'plan_joined', ref_id: 'p9' }, false)).toEqual({ kind: 'route', to: '/plan/p9' });
     expect(noteTarget({ kind: 'plan_cancelled', ref_id: 'p9' }, false)).toEqual({ kind: 'route', to: '/feed' });
     expect(noteTarget({ kind: 'announcement' }, false)).toBeNull();
+    expect(noteTarget({ kind: 'listing_photos', ref_id: 'l1' }, true)).toEqual({ kind: 'route', to: '/provider/listings/l1' });
   });
 });

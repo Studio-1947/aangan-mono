@@ -84,6 +84,9 @@ services:
       # Computed here (not hand-duplicated in .env) so Postgres credentials
       # only ever live in one place.
       - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Road routing for the fare guide (lib/osrm.ts). Not in depends_on on purpose: when OSRM is
+      # idle or down the API falls back to straight-line km, so it must never hold the backend back.
+      - OSRM_URL=http://osrm:5000
     # Bare `depends_on` only waits for the container to start, not for Postgres/MinIO to be ready —
     # so the backend's schema sync or first bucket bootstrap could fire before either is up.
     depends_on:
@@ -160,6 +163,33 @@ services:
     depends_on:
       - backend
       - minio
+
+  osrm:
+    # Road distances for the fare guide, from OpenStreetMap (VPS-RUNBOOK.md §7.3). Our own server,
+    # never the public demo one (its terms forbid production use).
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: 1darjeeling_in_osrm
+    restart: unless-stopped
+    # Built once on the box by `sh deploy/osrm/prepare.sh` into this git-ignored folder, which
+    # `git reset --hard` in the deploy leaves alone.
+    volumes:
+      - ./deploy/osrm/data:/data:ro
+    # Until that data exists this idles instead of crash-looping: the deploy runs `up --wait`, which
+    # would fail on a restarting container and take the whole release down with it. Idle, the
+    # backend's calls are refused at once and it falls back to straight-line km. After building
+    # the data: `docker compose -f docker-compose.in.yml restart osrm`.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -f /data/region.osrm.mldgr ]; then
+          exec osrm-routed --algorithm mld --max-table-size 100 /data/region.osrm
+        fi
+        echo "[osrm] no road data in deploy/osrm/data: run sh deploy/osrm/prepare.sh, then restart osrm"
+        exec sleep infinity
+    # The Darjeeling/Siliguri/Sikkim cut needs about 150 MB; the cap keeps it from crowding the
+    # database on a shared box if the data is ever rebuilt for a bigger area.
+    mem_limit: 512m
+    # No `ports:`: only the backend calls it, over the compose network.
 
 volumes:
   pg_data_in:

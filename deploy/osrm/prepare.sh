@@ -15,6 +15,12 @@ set -eu
 export MSYS_NO_PATHCONV=1
 
 mkdir -p "$(dirname "$0")/data"
+# Docker creates this folder as root if the osrm container starts before it exists.
+if [ ! -w "$(dirname "$0")/data" ]; then
+  echo "deploy/osrm/data is not writable by $(id -un). Fix it once with:" >&2
+  echo "  sudo chown $(id -un): $(cd "$(dirname "$0")/data" && pwd)" >&2
+  exit 1
+fi
 # The folder as Windows tools and Docker Desktop want it there (C:/...); plain pwd elsewhere.
 DIR="$(cd "$(dirname "$0")/data" && (pwd -W 2>/dev/null || pwd))"
 MOUNT="$DIR"

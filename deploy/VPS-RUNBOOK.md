@@ -394,8 +394,13 @@ docker compose -f docker-compose.in.yml restart osrm
 docker logs --tail 5 1darjeeling_in_osrm           # expect "running and waiting for requests"
 ```
 
-Rebuild the same way every few months for new roads. `deploy/osrm/data` is git-ignored, so the
-deploy's `git reset --hard` keeps it. The data covers the Darjeeling hills, Siliguri and Sikkim
+If it stops with `deploy/osrm/data is not writable`, Docker created the folder as root (the osrm
+container started before git had made it): run the `sudo chown` line it prints, once, and re-run.
+
+Rebuild every few months for new roads: the script reuses downloads it already has, so delete them
+first (`rm deploy/osrm/data/eastern-zone.osm.pbf deploy/osrm/data/north-eastern-zone.osm.pbf`),
+then run the three lines above. The data files are git-ignored, so the deploy's
+`git reset --hard` keeps them. The data covers the Darjeeling hills, Siliguri and Sikkim
 (the box in `prepare.sh`); trips outside it get the straight-line estimate.
 
 Check it from the backend container:

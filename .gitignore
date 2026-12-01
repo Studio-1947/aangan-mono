@@ -106,5 +106,8 @@ backend/e2e-server.*.log
 # Database dumps taken in the repo root (the prod deploy runs git reset --hard here)
 /*.sql
 
-# OSRM road data (deploy/osrm/prepare.sh builds it; hundreds of MB)
-deploy/osrm/data/
+# OSRM road data (deploy/osrm/prepare.sh builds it; hundreds of MB). The folder itself is tracked
+# (.gitkeep) so git creates it as the deploy user: left to Docker it is made by root on the first
+# `up` and the script cannot write into it.
+deploy/osrm/data/*
+!deploy/osrm/data/.gitkeep

@@ -366,17 +366,25 @@ To make it work in production:
 1. The buttoned version was created as a **new** template, `aangan_booking_request_host_v2`
    (2026-11-30), so the approved `aangan_booking_request_host` keeps working while it is in review.
    Once it is approved, set `INTERAKT_BOOKING_REQUEST_HOST_TEMPLATE=aangan_booking_request_host_v2`.
-2. **The Interakt account is shared with Elegant Sip, and Interakt allows one webhook URL**, which
-   points at Elegant Sip (`/api/v1/webhooks/interakt`). Elegant Sip passes every event whose
-   callback data starts with `aangan:` on to `AANGAN_INTERAKT_WEBHOOK_URL` (this app's
-   `/api/webhooks/interakt`) unchanged, with the original signature, which this app checks with
-   the same `INTERAKT_WEBHOOK_SECRET`. Do not repoint the Interakt webhook here. In Interakt →
-   Developer Settings → Webhooks, tick **"Button Click" status (CTA & Quick Reply Buttons)** under
-   *Template Messages Sent via API*.
-3. Test once with your own number: send yourself a request, tap a button, and check the backend
-   log for `[interakt webhook] accept on WhatsApp for booking …`. If it instead logs
-   `without a readable Accept/Decline (data keys: …)`, Interakt put the label somewhere the parser
-   does not look: send those key names to the developer (the line holds no personal data).
+2. **The Interakt webhook points straight at this app** (since 2026-12-01):
+   `https://aanganerp.in/api/webhooks/interakt`, signed with `INTERAKT_WEBHOOK_SECRET`, which must
+   equal the secret on Interakt's Webhooks page. The account is shared with Elegant Sip, which no
+   longer receives Interakt events (it did not use them). If it ever needs them, it can forward:
+   Elegant Sip already passes on `aangan:` events, so the reverse is the same small change here.
+3. **In Interakt → Settings → Developer Settings → Configure Webhook → *Template Messages Sent via
+   API*, "Button Click" status (CTA & Quick Reply Buttons) must stay ticked.** Without it Interakt
+   reports sent / delivered / read but never a tap, and the buttons silently do nothing (this is
+   what happened on 2026-12-01). Click events need the Growth plan or higher: a downgrade breaks
+   the buttons in the same silent way.
+4. Every signed call is logged on one line, with no personal data:
+   `docker logs -f 1darjeeling_in_backend 2>&1 | grep -i "interakt webhook"`. A tap shows as
+   `received message_api_clicked; reference: aangan booking request; button: "Decline"` then
+   `decline on WhatsApp for booking …`. A wrong secret shows as `call rejected: signature does not
+   match`. No `message_api_clicked` line after a tap means step 3.
+5. After a tap the host gets a plain-text reply in the same chat saying what happened ("You declined
+   the request for …", "already confirmed", "plan has lapsed", and so on). The tap opens WhatsApp's
+   24-hour window, so this reply needs no template. A fresh Accept gets no extra reply: the
+   booking-confirmed message (#3) already answers it.
 
 The direct Meta Cloud API adapter (`MESSAGING_PROVIDER=whatsapp`) has no webhook route, so the
 buttons do nothing there yet.

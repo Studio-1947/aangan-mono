@@ -1,5 +1,5 @@
 import { log } from '../../config';
-import { MessagingProvider, NotificationMessage, OtpMessage } from '../types';
+import { MessagingProvider, NotificationMessage, OtpMessage, ReplyMessage } from '../types';
 
 /**
  * Delivers nothing and says so. Preserves the pre-existing dev behaviour of logging the
@@ -25,6 +25,11 @@ export function createMockProvider(): MessagingProvider {
       // Logs the readable text rather than the template id, so a developer can see the message a
       // real user would have received without looking anything up.
       log.info(`[MOCK NOTIFY] template=${template} phone=****${phone.slice(-4)} :: ${text}`);
+      return { channel: 'mock' };
+    },
+
+    async sendReply({ phone, text }: ReplyMessage) {
+      log.info(`[MOCK REPLY] phone=****${phone.slice(-4)} :: ${text}`);
       return { channel: 'mock' };
     },
   };

@@ -1,6 +1,6 @@
 import { MESSAGING_PROVIDER } from '../config';
 import { selectProvider } from './registry';
-import { MessagingProvider, NotificationMessage, OtpMessage } from './types';
+import { MessagingProvider, NotificationMessage, OtpMessage, ReplyMessage } from './types';
 
 // Resolved once at import time. A misconfigured provider throws here, which surfaces as a
 // failed boot rather than a runtime error on the first login attempt.
@@ -29,5 +29,10 @@ export async function sendNotification(msg: NotificationMessage): Promise<{ ref?
   return provider.sendNotification(msg);
 }
 
+/** Best effort: null when the selected provider cannot reply inside a WhatsApp conversation. */
+export async function sendReply(msg: ReplyMessage): Promise<{ ref?: string; channel: string } | null> {
+  return provider.sendReply ? provider.sendReply(msg) : null;
+}
+
 export { MessageDeliveryError } from './types';
-export type { MessagingProvider, NotificationMessage, NotificationTemplate, OtpMessage } from './types';
+export type { MessagingProvider, NotificationMessage, NotificationTemplate, OtpMessage, ReplyMessage } from './types';

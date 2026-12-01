@@ -207,6 +207,16 @@ describe('interakt adapter  booking notifications', () => {
     ).rejects.toThrow(/INTERAKT_BOOKING_CONFIRMED_HOST_TEMPLATE/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('sends a plain-text reply as an Interakt session message, with no template', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(accepted('itk-r1')));
+    const provider = createInteraktProvider(ENV, fetchImpl as unknown as typeof fetch);
+    const result = await provider.sendReply!({ phone: '+919888877777', text: 'You declined the request.' });
+    expect(result).toEqual({ ref: 'itk-r1', channel: 'whatsapp' });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({
+      countryCode: '+91', phoneNumber: '9888877777', type: 'Text', data: { message: 'You declined the request.' },
+    });
+  });
 });
 
 describe('interakt adapter  configuration', () => {

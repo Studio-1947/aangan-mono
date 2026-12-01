@@ -4,6 +4,7 @@ import {
   NotificationMessage,
   NotificationTemplate,
   OtpMessage,
+  ReplyMessage,
 } from '../types';
 import { requireCredentials, requireNotificationTemplates } from '../providerConfig';
 
@@ -245,6 +246,14 @@ export function createInteraktProvider(
       };
 
       const ref = await postMessage(payload, `notification:${template}`);
+      return { ref, channel: 'whatsapp' };
+    },
+
+    // A session message: only accepted by WhatsApp within 24 hours of the person's last message
+    // or button tap, which is exactly when the booking-request webhook uses it.
+    async sendReply({ phone, text }: ReplyMessage) {
+      const { countryCode: cc, phoneNumber } = splitPhone(phone, countryCode);
+      const ref = await postMessage({ countryCode: cc, phoneNumber, type: 'Text', data: { message: text } }, 'reply');
       return { ref, channel: 'whatsapp' };
     },
   };

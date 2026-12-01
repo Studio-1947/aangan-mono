@@ -34,7 +34,7 @@ const SIGNATURE = ' aangan · By studio 1947';
  * as "confirmed for on a date to be arranged". Worth fixing now rather than later  this string
  * goes into WhatsApp templates, and changing an approved template means another review.
  */
-function formatStay(checkIn: string | null, checkOut: string | null): string {
+export function formatStay(checkIn: string | null, checkOut: string | null): string {
   if (checkIn && checkOut) return `${checkIn} to ${checkOut}`;
   if (checkIn) return checkIn;
   return 'a date to be arranged';

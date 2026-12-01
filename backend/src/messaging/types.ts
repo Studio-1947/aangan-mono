@@ -70,6 +70,18 @@ export interface MessagingProvider {
    * confirmations needed and did not have (INVESTIGATION.md §6.A).
    */
   sendNotification(msg: NotificationMessage): Promise<{ ref?: string; channel: string }>;
+
+  /**
+   * A plain-text reply inside WhatsApp's 24-hour window, which opens when the person writes to us
+   * or taps one of our buttons. No template is needed inside that window. Optional: only providers
+   * that can answer a WhatsApp conversation implement it, and callers treat it as best effort.
+   */
+  sendReply?(msg: ReplyMessage): Promise<{ ref?: string; channel: string }>;
+}
+
+export interface ReplyMessage {
+  phone: string;
+  text: string;
 }
 
 /**

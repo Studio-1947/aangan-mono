@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app';
 import { registerUser, onboardActiveProvider, loginAdmin, inDays } from './helpers';
-import { buttonChoice } from '../src/routes/interaktWebhook';
+import { buttonChoice, hostReplyText } from '../src/routes/interaktWebhook';
+import { getProvider, setProviderForTests } from '../src/messaging';
 
 const SECRET = 'test_interakt_webhook_secret';
 
@@ -118,8 +119,31 @@ describe('Accept / Decline from the WhatsApp request message', () => {
         },
       },
     });
-    expect((await post(tap)).status).toBe(200);
-    expect(await statusOf(guest, id)).toBe('cancelled');
+    // The host is answered in the same chat, at the number that tapped.
+    const replies: Array<{ phone: string; text: string }> = [];
+    const real = getProvider();
+    const previous = setProviderForTests({ ...real, sendReply: async (m) => { replies.push(m); return { channel: 'test' }; } });
+    try {
+      expect((await post(tap)).status).toBe(200);
+      expect(await statusOf(guest, id)).toBe('cancelled');
+      for (let i = 0; i < 30 && replies.length === 0; i++) await new Promise((r) => setTimeout(r, 100));
+    } finally {
+      setProviderForTests(previous);
+    }
+    expect(replies).toHaveLength(1);
+    expect(replies[0].phone).toBe('+919800000000');
+    expect(replies[0].text).toMatch(/^You declined the request for Documented Tap Stay/);
+  });
+
+  it('tells the host what each tap did, and stays quiet when another message already says it', () => {
+    const b = { listingTitle: 'Hill View', checkIn: '2026-12-02', checkOut: '2026-12-03' } as any;
+    expect(hostReplyText('accept', { ok: true, booking: b, already: false })).toBeNull();
+    expect(hostReplyText('accept', { ok: true, booking: b, already: true })).toMatch(/already confirmed/);
+    expect(hostReplyText('decline', { ok: true, booking: b, already: false })).toBe('You declined the request for Hill View (2026-12-02 to 2026-12-03). The guest has been told.');
+    expect(hostReplyText('decline', { ok: false, status: 409, code: 'already_accepted', detail: '', booking: b })).toMatch(/did not cancel it/);
+    expect(hostReplyText('accept', { ok: false, status: 409, code: 'plan_lapsed', detail: '', booking: b })).toMatch(/^Hill View is not taking bookings/);
+    expect(hostReplyText('accept', { ok: false, status: 409, code: 'dates_taken', detail: '', booking: b })).toMatch(/another guest/);
+    expect(hostReplyText('accept', { ok: false, status: 404, code: 'not_found', detail: '' })).toMatch(/could not find an open request/);
   });
 
   it('a stale Decline never cancels a booking that is already confirmed', async () => {

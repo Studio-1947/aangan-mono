@@ -11,6 +11,7 @@ import { makeToken } from '../middleware/auth';
 import { toPublicUser } from '../lib/publicUser';
 import { APPLE_AUDIENCES, log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
+import { attributionFrom } from '../lib/attribution';
 
 const router = Router();
 
@@ -132,6 +133,7 @@ router.post('/', rateLimiter(10, 60 * 1000, 'apple_auth'), async (req: Request, 
       phoneVerifiedAt: null,
       termsAcceptedAt: null,
       interests: [],
+      attribution: attributionFrom(req),
       ...EMPTY_TRAVELLER_PROFILE,
       referralCode: null,
     };

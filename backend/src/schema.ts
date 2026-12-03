@@ -37,6 +37,8 @@ export const users = pgTable('users', {
   likedFoods: jsonb('liked_foods').$type<string[]>().default([]).notNull(),
   travellerType: text('traveller_type'),
   diet: text('diet'),
+  // First-touch UTM / Meta click attribution, captured from the arriving web URL at registration.
+  attribution: jsonb('attribution').$type<Record<string, string>>(),
 });
 
 /**
@@ -353,6 +355,9 @@ export const bookings = pgTable('bookings', {
   checkOut: text('check_out'),
   guests: integer('guests').default(1).notNull(),
   notes: text('notes').default('').notNull(),
+  // Attribution copied at request time, so campaign reporting remains correct even if the user
+  // later arrives through another campaign.
+  attribution: jsonb('attribution').$type<Record<string, string>>(),
   // A driver booking's route, picked from the driver's own routes ("NJP -> Darjeeling"). Feeds the
   // host dashboard's km and locations covered. Null for other bookings.
   routeName: text('route_name'),

@@ -226,9 +226,9 @@ function PushCard() {
       <b ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 text-sm font-medium text-[var(--ink-strong)]" aria-live="polite">{label}</b>
       <button type="button" role="switch" aria-checked={state === 'on'} aria-label={t('notes.title')}
         ref={actionRef} onClick={() => run(state === 'on' ? 'off' : 'on')} disabled={busy || !canToggle}
-        className={`relative h-7 w-12 flex-none rounded-full border transition-colors ${state === 'on' ? 'border-[var(--r)] bg-[var(--r)]' : 'border-[var(--outline)] bg-[var(--soft)]'} disabled:cursor-not-allowed disabled:opacity-45`}
+        className={`ag-note-toggle${state === 'on' ? ' on' : ''}`}
         data-testid="notes-push-toggle">
-        <span className={`absolute top-0.5 h-5.5 w-5.5 rounded-full bg-white shadow-sm transition-transform ${state === 'on' ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+        <span />
       </button>
     </section>
   );

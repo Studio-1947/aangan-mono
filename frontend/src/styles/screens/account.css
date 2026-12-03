@@ -81,6 +81,14 @@ a.ag-account-stat:hover { border-color: var(--r); }
 .ag-account-empty > p { margin: 0; color: var(--ink7); }
 .ag-account-empty > p.ag-small { color: var(--ink-muted); }
 
+/* Notifications: one compact browser-push control, rather than a second large card. */
+.ag-note-toggle { width: 44px; height: 26px; flex: none; padding: 2px; border: 1px solid color-mix(in srgb, var(--ink-strong) 45%, transparent); border-radius: var(--pill); background: color-mix(in srgb, var(--ink-strong) 16%, var(--surface)); cursor: pointer; transition: background .15s, border-color .15s; }
+.ag-note-toggle > span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .15s ease; }
+.ag-note-toggle.on { border-color: var(--r); background: var(--r); }
+.ag-note-toggle.on > span { transform: translateX(18px); }
+.ag-note-toggle:focus-visible { outline: 3px solid color-mix(in srgb, var(--r) 25%, transparent); outline-offset: 2px; }
+.ag-note-toggle:disabled { cursor: not-allowed; opacity: .8; }
+
 /* ---- My trip: four tiles and the summary line (prototype .tdash / .tdsum) ---- */
 .ag-account-tdash { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ag-account-tdtile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-strong); text-align: left; cursor: pointer; }

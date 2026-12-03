@@ -310,7 +310,7 @@ function ReviewBanner({ status, allDone }: { status?: NonNullable<KycProfile['ve
   const { t } = useTranslation();
   if (status === 'approved' || allDone) {
     return (
-      <Status tone="ok" className="self-start" data-testid="kyc-review-verified">
+      <Status tone="ok" className="self-start mb-1" data-testid="kyc-review-verified">
         <Icon name="check" /> {t('kyc.allVerified', 'All your documents are verified')}
       </Status>
     );

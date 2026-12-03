@@ -171,7 +171,7 @@ export default function Notifications() {
 }
 
 /**
- * Notifications in this browser (src/lib/webPush.ts), under the Get-the-app card and built like it.
+ * Notifications in this browser (src/lib/webPush.ts), kept as one compact settings row.
  * Nothing shows where the browser cannot have them: development builds, a Safari tab on an iPhone
  * (only a site added to the Home Screen can), or a server without keys.
  */
@@ -195,8 +195,6 @@ function PushCard() {
     return () => { live = false; };
   }, []);
 
-  if (state === 'unsupported') return null;
-
   const run = async (which: 'on' | 'off') => {
     setBusy(true);
     setFailed(null);
@@ -210,33 +208,28 @@ function PushCard() {
     }
   };
 
-  const text = {
-    off: [t('ui.notes.push_off_h', 'Get notified in this browser'), t('ui.notes.push_off_s', 'Booking requests and replies, as they happen.')],
-    on: [t('ui.notes.push_on_h', 'Notifications are on in this browser'), t('ui.notes.push_on_s', 'Turn them off here or in your browser settings.')],
-    denied: [t('ui.notes.push_denied_h', 'Notifications are blocked'), t('ui.notes.push_denied_s', 'Allow notifications for this site in your browser settings, then come back.')],
-  }[state];
+  const label = failed === 'on'
+    ? t('ui.notes.push_failed', 'Could not turn them on. Try again.')
+    : failed === 'off'
+      ? t('ui.notes.push_off_failed', 'Could not turn them off. Try again.')
+      : {
+          unsupported: t('ui.notes.push_unsupported_h', 'Notifications are unavailable in this browser'),
+          off: t('ui.notes.push_off_h', 'Get notified in this browser'),
+          on: t('ui.notes.push_on_h', 'Notifications are on in this browser'),
+          denied: t('ui.notes.push_denied_h', 'Notifications are blocked'),
+        }[state];
+  const canToggle = state === 'on' || state === 'off';
 
   return (
-    <Box className="!flex-row items-center !gap-3.5" data-testid="notes-push" data-state={state}>
+    <section className="flex min-h-14 items-center gap-3 border-y border-[var(--warmline)] py-2" data-testid="notes-push" data-state={state}>
       <MenuIcon><Icon name="bell" /></MenuIcon>
-      <span className="min-w-0 flex-1">
-        <b ref={titleRef} tabIndex={-1} className="block font-medium text-[var(--ink-strong)]">{text[0]}</b>
-        <span className="ag-small" aria-live="polite">
-          {failed === 'on' ? t('ui.notes.push_failed', 'Could not turn them on. Try again.')
-            : failed === 'off' ? t('ui.notes.push_off_failed', 'Could not turn them off. Try again.')
-              : text[1]}
-        </span>
-      </span>
-      {state === 'off' && (
-        <Button size="sm" icon={<Icon name="bell" />} ref={actionRef} onClick={() => run('on')} disabled={busy} className="flex-none" data-testid="notes-push-on">
-          {t('ui.notes.push_on', 'Turn on')}
-        </Button>
-      )}
-      {state === 'on' && (
-        <Button size="sm" variant="text" ref={actionRef} onClick={() => run('off')} disabled={busy} className="flex-none" data-testid="notes-push-off">
-          {t('ui.notes.push_off', 'Turn off')}
-        </Button>
-      )}
-    </Box>
+      <b ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 text-sm font-medium text-[var(--ink-strong)]" aria-live="polite">{label}</b>
+      <button type="button" role="switch" aria-checked={state === 'on'} aria-label={t('notes.title')}
+        ref={actionRef} onClick={() => run(state === 'on' ? 'off' : 'on')} disabled={busy || !canToggle}
+        className={`relative h-7 w-12 flex-none rounded-full border transition-colors ${state === 'on' ? 'border-[var(--r)] bg-[var(--r)]' : 'border-[var(--outline)] bg-[var(--soft)]'} disabled:cursor-not-allowed disabled:opacity-45`}
+        data-testid="notes-push-toggle">
+        <span className={`absolute top-0.5 h-5.5 w-5.5 rounded-full bg-white shadow-sm transition-transform ${state === 'on' ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+      </button>
+    </section>
   );
 }

@@ -122,6 +122,7 @@ export default function ProviderProfile() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [photoPending, setPhotoPending] = useState(false);
   const [myListings, setMyListings] = useState<any[] | null>(null);
   const [switching, setSwitching] = useState<string | null>(null);
   const loadListings = (): Promise<any[]> => api.get('/bookings/provider')
@@ -179,6 +180,7 @@ export default function ProviderProfile() {
       // shop
       shop_kind: e.shop_kind || '',
     });
+    setPhotoPending(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per business, see above
   }, [provider?.id]);
 
@@ -269,7 +271,10 @@ export default function ProviderProfile() {
   };
   const uploadAvatar = async (file: File) => {
     setUploading('host_avatar');
-    try { set({ host_avatar: await uploadImage(file) }); }
+    try {
+      set({ host_avatar: await uploadImage(file) });
+      setPhotoPending(true);
+    }
     catch (err) { setMsg({ ok: false, text: typeof err === 'string' ? err : t('kyc.uploadFailed') }); }
     finally { setUploading(null); }
   };
@@ -314,6 +319,7 @@ export default function ProviderProfile() {
       // refresh() reloads the account too: the business photo is also the owner's own photo.
       await refresh();
       await loadListings();
+      setPhotoPending(false);
       setMsg({ ok: true, text: t('hostProfile.saved') });
     } catch (e: any) {
       setMsg({ ok: false, text: e?.response?.data?.detail || e.message || t('ui.providerProfile.could_not_save') });
@@ -448,8 +454,9 @@ export default function ProviderProfile() {
         <Fold title={t('hostProfile.about_you')} id="about" open={needsAbout || hash === 'about'}
           summary={[form.host_name, langs.join(', ')].filter(Boolean).join(' · ')} testid="profile-about">
           <AvatarUploader src={form.host_avatar} initial={(form.host_name || form.business_name || '?').charAt(0).toUpperCase()}
-            uploading={uploading === 'host_avatar'} onFile={uploadAvatar} onRemove={() => set({ host_avatar: '' })}
+            uploading={uploading === 'host_avatar'} onFile={uploadAvatar} onRemove={() => { set({ host_avatar: '' }); setPhotoPending(true); }}
             label={runs('homestay') ? t('hostProfile.owner_photo') : t('hostProfile.your_photo')} />
+          {photoPending && <p className="ag-small text-[var(--r)]" data-testid="profile-photo-pending">{t('hostProfile.photo_pending', 'Save profile to use this photo everywhere.')}</p>}
           {(runs('homestay') || runs('guide') || sellsLocally) && (
             <TextField label={runs('homestay') ? `${t('hostProfile.host_name')} *` : sellsLocally ? `${t('hostProfile.owner_name')} *` : t('hostProfile.your_name')}
               value={form.host_name} onChange={(e) => set({ host_name: e.target.value })} data-testid="profile-host-name" />
@@ -561,10 +568,10 @@ export default function ProviderProfile() {
           ) : (
             <>
               <p className={`msg ${msg ? 'text-[var(--fail)]' : 'text-[var(--ink-muted)]'}`} role={msg ? 'alert' : undefined} data-testid="profile-msg">
-                {msg ? msg.text : t('hostProfile.save_hint')}
+                {msg ? msg.text : photoPending ? t('hostProfile.photo_pending', 'Save profile to use this photo everywhere.') : t('hostProfile.save_hint')}
               </p>
               {/* The page's main action, so it uses the filled primary button like the wizard's Next. */}
-              <Button variant="primary" go onClick={save} disabled={busy || !!uploading} data-testid="profile-save">{busy ? t('common.loading') : t('hostProfile.save')}</Button>
+              <Button variant="primary" go onClick={save} disabled={busy || !!uploading} data-testid="profile-save">{busy ? t('common.loading') : photoPending ? t('hostProfile.save_photo', 'Save photo & profile') : t('hostProfile.save')}</Button>
             </>
           )}
         </div>

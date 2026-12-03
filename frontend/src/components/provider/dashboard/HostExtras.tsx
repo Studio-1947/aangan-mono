@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { waLink, waShare } from '@/lib/tripMessages';
 import { Box, Button, ButtonA, ButtonLink, MenuIcon, Status } from '@/components/ag';
+import { Icon } from '@/components/ag/Icon';
 
 /** Five small stars, filled up to `value`, red as the /7 theme draws them. */
 function Stars({ value, size = 15 }: { value: number; size?: number }) {
@@ -38,6 +39,7 @@ export function HostPageCard({ provider }: { provider: any }) {
       {!live && <Status>{provider.plan_active ? t('ui.hostExtras.private_until_approved') : t('ui.hostExtras.private_until_active')}</Status>}
       <div className="ag-row">
         <ButtonLink size="sm" go to={provider.page_path} data-testid="host-page-open">{t('ui.hostExtras.open_my_page')}</ButtonLink>
+        <ButtonLink size="sm" variant="tonal" to="/provider/website" icon={<Icon name="filter" />} data-testid="host-page-customise-card">{t('site.customise', 'Customise page')}</ButtonLink>
         <Button size="sm" icon={<Copy />} onClick={copy}>{t('ui.hostExtras.copy_link')}</Button>
         {live && (
           <ButtonA size="sm" icon={<ShareNetwork />} target="_blank" rel="noreferrer"

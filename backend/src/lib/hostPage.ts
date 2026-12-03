@@ -5,7 +5,7 @@ import { isHostPlanLive } from './hostPlan';
 import { isListingPlanLapsed } from './listingPlan';
 import { pagePath } from './providerSlug';
 import { homeDeliveryEnabled } from '../config';
-import { themeOf } from './hostProfile';
+import { siteOf, themeOf } from './hostProfile';
 
 type Provider = typeof schema.providers.$inferSelect;
 type Viewer = { id: string; role: string } | null;
@@ -97,6 +97,9 @@ export async function buildHostPage(provider: Provider, viewer: Viewer) {
       social: publicSocial(e.social, phoneOk),
       // The business theme colour (a palette key or "#RRGGBB"); absent means aangan's own.
       theme: themeOf(e.theme),
+      // The host's own layout: headline, notice, section order and hidden sections, and the listing
+      // Ask to book opens (the route drops it when travellers cannot see that listing).
+      site: siteOf(provider.extras?.site),
     },
     contact: phoneOk
       ? { phone: provider.contactPhone, whatsapp: e.whatsapp || provider.contactPhone, locked: false }

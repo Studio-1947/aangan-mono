@@ -25,6 +25,7 @@ describe('one profile photo', () => {
 
     expect((await request(app).patch('/api/providers/me').set(auth(host.token)).send({ profile: { host_avatar: B } })).status).toBe(200);
     expect(await accountPhoto(host.token)).toBe(B);
+    expect(await listingPhotos(host.providerId)).toEqual(expect.arrayContaining([B]));
 
     // A business save that sends the same photo again leaves the account alone.
     await request(app).patch('/api/users/me').set(auth(host.token)).send({ avatar: A });

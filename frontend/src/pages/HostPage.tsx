@@ -72,7 +72,8 @@ export default function HostPage() {
   const direction = type !== 'homestay' || ownerView ? null : page.latitude && page.longitude
     ? `https://www.google.com/maps/dir/?api=1&destination=${page.latitude},${page.longitude}`
     : page.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${page.name} ${page.location}`)}` : null;
-  const first = listings[0];
+  // Ask to book and Save go to the listing the host picked (Customise your page), else the first.
+  const first = listings.find((l: any) => l.id === page.site?.featured) || listings[0];
   const liked = !!first && isFavorite(first.id);
   const save = () => {
     if (!first || !requireAuth('save')) return;
@@ -106,12 +107,42 @@ export default function HostPage() {
               </p>
             </div>
           )}
+          services={listings.length > 0 && (
+            <section className="ag-hp-services" data-testid="host-page-services">
+              <div className="ag-hp-svchead">
+                <span className="ag-eyebrow">{t('ui.hostPage.services', { count: listings.length, defaultValue: '{{count}} services' })}</span>
+                <h2>{t('ui.hostPage.book_with', { name: page.name })}</h2>
+              </div>
+              <div className="ag-hp-svcgrid">
+                {listings.map((l: any) => <ServiceCard key={l.id} l={l} ownerView={ownerView} />)}
+              </div>
+            </section>
+          )}
+          reviews={(
+            <Box data-testid="host-page-reviews">
+              <h2>{t('listing.reviews', 'Reviews')}</h2>
+              {reviews.length === 0 ? (
+                <p className="m-0 text-[var(--ink-muted)]">{t('listing.norev', 'No reviews yet.')}</p>
+              ) : reviews.map((r: any) => (
+                <div key={r.id} className="ag-listing-rev">
+                  <span className="ag-listing-starline"><Icon name="star" />{r.rating}</span>
+                  {r.comment && <p className="text-[16px] leading-6 text-[var(--ink7)]">{r.comment}</p>}
+                  <p className="ag-small">{r.author}, {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                </div>
+              ))}
+            </Box>
+          )}
           actions={(
             <div className="ag-listing-acts" data-testid="host-page-actions">
               {ownerView ? (
-                <ButtonLink variant="primary" go size="sm" to="/provider/profile" data-testid="host-page-edit">
-                  {t('host.edit_page', 'Edit page')}
-                </ButtonLink>
+                <>
+                  <ButtonLink variant="primary" go size="sm" to="/provider/profile" data-testid="host-page-edit">
+                    {t('host.edit_page', 'Edit page')}
+                  </ButtonLink>
+                  <ButtonLink variant="tonal" size="sm" to="/provider/website" icon={<Icon name="filter" />} data-testid="host-page-customise">
+                    {t('site.customise', 'Customise page')}
+                  </ButtonLink>
+                </>
               ) : (
                 <>
                   {first && (
@@ -138,31 +169,6 @@ export default function HostPage() {
             </div>
           )}
         />
-
-        {listings.length > 0 && (
-          <section className="ag-hp-services" data-testid="host-page-services">
-            <div className="ag-hp-svchead">
-              <span className="ag-eyebrow">{t('ui.hostPage.services', { count: listings.length, defaultValue: '{{count}} services' })}</span>
-              <h2>{t('ui.hostPage.book_with', { name: page.name })}</h2>
-            </div>
-            <div className="ag-hp-svcgrid">
-              {listings.map((l: any) => <ServiceCard key={l.id} l={l} ownerView={ownerView} />)}
-            </div>
-          </section>
-        )}
-
-        <Box data-testid="host-page-reviews">
-          <h2>{t('listing.reviews', 'Reviews')}</h2>
-          {reviews.length === 0 ? (
-            <p className="m-0 text-[var(--ink-muted)]">{t('listing.norev', 'No reviews yet.')}</p>
-          ) : reviews.map((r: any) => (
-            <div key={r.id} className="ag-listing-rev">
-              <span className="ag-listing-starline"><Icon name="star" />{r.rating}</span>
-              {r.comment && <p className="text-[16px] leading-6 text-[var(--ink7)]">{r.comment}</p>}
-              <p className="ag-small">{r.author}, {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-            </div>
-          ))}
-        </Box>
 
       </div>
     </div>

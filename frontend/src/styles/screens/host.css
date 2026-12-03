@@ -185,6 +185,8 @@
 .ag-host-empty p { margin: 0; }
 
 /* ---------- documents ---------- */
+.ag-kyc-review { display: flex; align-items: flex-start; min-height: 32px; }
+.ag-kyc-docs { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .ag-host-docrow { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--warmline); }
 .ag-host-docrow:first-child { border-top: 0; padding-top: 0; }
 .ag-host-docrow .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }

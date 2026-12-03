@@ -152,8 +152,10 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
         <FieldError>{error}</FieldError>
         {/* What the upload takes, before a host picks a file (the server's own limits, routes/kyc.ts). */}
         <p className="ag-small" data-testid="kyc-docs-help">{t('kyc.verificationHelp')}</p>
-        <ReviewBanner status={profile.verification?.status} allDone={kycItems.length > 0 && kycItems.every(i => i.state === 'done')} />
-        <ul className="grid" data-testid="kyc-docs">
+        <div className="ag-kyc-review">
+          <ReviewBanner status={profile.verification?.status} allDone={kycItems.length > 0 && kycItems.every(i => i.state === 'done')} />
+        </div>
+        <ul className="ag-kyc-docs" data-testid="kyc-docs">
           {kycItems.map(item => {
             const m = stateMeta[item.state];
             const doc = profile.documents.find(d => d.doc_type === item.key);

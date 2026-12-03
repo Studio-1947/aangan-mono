@@ -35,6 +35,7 @@ export default function EditProfile() {
   });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [photoPending, setPhotoPending] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export default function EditProfile() {
       travellerType: user.travellerType || '',
       diet: user.diet || '',
     });
+    setPhotoPending(false);
   }, [user, loading, nav]);
 
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -70,6 +72,7 @@ export default function EditProfile() {
     setUploading(true);
     try {
       set({ avatar: await uploadImage(file) });
+      setPhotoPending(true);
     } catch (msg: any) {
       toast.error(typeof msg === 'string' ? msg : t('ui.editProfile.upload_failed'));
     } finally {
@@ -110,6 +113,7 @@ export default function EditProfile() {
       // A host's business photo follows the account photo on the server; reload it for Business mode.
       if (data.user?.role === 'provider') await refreshProvider();
       toast.success(t('ui.editProfile.saved'));
+      setPhotoPending(false);
       nav(next);
     } catch (e: any) {
       setErr(e?.response?.data?.detail || t('ui.editProfile.save_failed'));
@@ -154,6 +158,7 @@ export default function EditProfile() {
                 {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon name="download" />} {uploading ? t('common.uploading') : form.avatar ? t('ui.editProfile.change_photo') : t('ui.editProfile.add_photo')}
                 <input type="file" accept={SUPPORTED_IMAGE_ACCEPT} onChange={pickPhoto} disabled={uploading} className="hidden" />
               </label>
+              {photoPending && <p className="text-sm text-[var(--r)]" data-testid="edit-photo-pending">{t('ui.editProfile.photo_pending', 'Save details to keep your new photo everywhere.')}</p>}
             </div>
           </div>
           <h2>{t('ui.account.yourdetails', 'Your details')}</h2>
@@ -225,7 +230,7 @@ export default function EditProfile() {
           <FieldError id="edit-error">{err}</FieldError>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" go disabled={busy || uploading} data-testid="edit-save">
-              {busy ? t('common.saving') : t('ui.account.savedetails', 'Save details')}
+              {busy ? t('common.saving') : photoPending ? t('ui.editProfile.save_photo', 'Save photo & details') : t('ui.account.savedetails', 'Save details')}
             </Button>
             {setup && (
               <Button variant="text" onClick={() => nav(next)} data-testid="edit-skip">{t('ui.editProfile.skip')}</Button>

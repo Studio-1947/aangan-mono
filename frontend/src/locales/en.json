@@ -3669,6 +3669,7 @@
       "none": "No notifications yet.",
       "push_off_h": "Get notified in this browser",
       "push_off_s": "Booking requests and replies, as they happen.",
+      "push_unsupported_h": "Notifications are unavailable in this browser",
       "push_on": "Turn on",
       "push_on_h": "Notifications are on in this browser",
       "push_on_s": "Turn them off here or in your browser settings.",

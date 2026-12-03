@@ -344,6 +344,13 @@
       "when": 1796031229275,
       "tag": "0048_notification_cleared",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796292085825,
+      "tag": "0049_spotty_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

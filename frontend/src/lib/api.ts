@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { SUPPORT_ROUTE } from './support';
+import { attribution } from './attribution';
 
 // Empty by default so the API is called same-origin ('/api') and nginx proxies it
 // to the backend. Keep the legacy variable temporarily for older local environments.
@@ -28,6 +29,8 @@ api.interceptors.request.use((cfg) => {
   const t = localStorage.getItem('token');
   if (t) cfg.headers.Authorization = `Bearer ${t}`;
   cfg.headers['X-Aangan-Mode'] = requestSide;
+  const campaign = attribution();
+  if (campaign) cfg.headers['X-Aangan-Attribution'] = JSON.stringify(campaign);
   return cfg;
 });
 

@@ -18,6 +18,7 @@ import { claimCoOwnerInvites } from '../lib/hostAccess';
 import { cleanName } from '../lib/accountFields';
 import { findUserByPhone } from '../lib/findUserByPhone';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
+import { attributionFrom } from '../lib/attribution';
 
 const router = Router();
 
@@ -379,6 +380,7 @@ router.post(
       phoneVerifiedAt: new Date().toISOString(),
       termsAcceptedAt: null,
       interests: [],
+      attribution: attributionFrom(req),
       ...EMPTY_TRAVELLER_PROFILE,
       // Minted at registration so the invite screen never has to wait on a write.
       referralCode: await generateReferralCode()

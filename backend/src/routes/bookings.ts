@@ -28,6 +28,7 @@ import { ownListingIds } from '../lib/hostAccess';
 import { approvalRequired, AWAITING_HOST_DETAIL, isAwaitingHost, realHostIds } from '../lib/bookingApproval';
 import { announceRequest, AWAITING_FEE, sendAwaitingRequest, sendsFree } from '../lib/bookingSend';
 import { flowBreakup, passBreakupFor } from '../lib/pricing';
+import { attributionFrom } from '../lib/attribution';
 
 /** Listing types guests contact directly rather than book. */
 const CONTACT_ONLY_TYPES = new Set(['cafe', 'shop']);
@@ -173,6 +174,7 @@ router.post('/', authenticateToken, requireTravellerMode, async (req: Request, r
   const checked = checkBookingRequest(listing, req.body || {});
   if (!checked.ok) return res.status(400).json({ detail: checked.detail, code: checked.code });
   const { checkIn: check_in, guests, notes } = checked.value;
+  const requestAttribution = attributionFrom(req);
   let check_out = checked.value.checkOut;
 
   // A homestay request may name one of the host's rooms; its price and size then apply.
@@ -248,6 +250,7 @@ router.post('/', authenticateToken, requireTravellerMode, async (req: Request, r
     checkOut: check_out,
     guests,
     notes,
+    attribution: requestAttribution,
     routeName,
     services: chosenServices,
     roomName: room?.name ?? null,

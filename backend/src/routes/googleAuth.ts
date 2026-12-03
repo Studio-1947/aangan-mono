@@ -10,6 +10,7 @@ import { toPublicUser } from '../lib/publicUser';
 import { businessFollowsAccountPhoto } from '../lib/profilePhoto';
 import { log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
+import { attributionFrom } from '../lib/attribution';
 
 /** "a***@gmail.com": enough to tell accounts apart in a log, not enough to identify someone. */
 function maskEmail(email?: string | null): string {
@@ -146,6 +147,7 @@ router.post(
         phoneVerifiedAt: null,
         termsAcceptedAt: null,
         interests: [],
+        attribution: attributionFrom(req),
         ...EMPTY_TRAVELLER_PROFILE,
         referralCode: null,
       };

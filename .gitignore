@@ -105,3 +105,6 @@ backend/e2e-server.*.log
 
 # Database dumps taken in the repo root (the prod deploy runs git reset --hard here)
 /*.sql
+
+# OSRM routing graph: ~485 MB of .osm.pbf and .osrm.* files, built on the VPS, never committed
+deploy/osrm/data/

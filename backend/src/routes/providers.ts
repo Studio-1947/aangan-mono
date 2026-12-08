@@ -24,6 +24,7 @@ import { rateLimiter } from '../middleware/rateLimiter';
 import { normaliseVehicleNumber, VEHICLE_TYPE_MAX_LENGTH } from '../lib/vehicleNumber';
 import { recomputeKycStatus } from './kyc';
 import { googleMapsUrl, inListingRegion, MapsLinkError, resolveMapsLink } from '../lib/mapsLink';
+import { lookupPlaceByName } from '../lib/placeLookup';
 import {
   MAX_CO_OWNERS, claimCoOwnerInvites, dropHostRoleIfUnused, hostAccessFor, myProvider, newMemberId, ownListingIds, ownersOf,
 } from '../lib/hostAccess';
@@ -552,7 +553,7 @@ router.post(
 
     let pin;
     try {
-      pin = await resolveMapsLink(req.body?.maps_url);
+      pin = await resolveMapsLink(req.body?.maps_url, fetch, lookupPlaceByName);
     } catch (err) {
       if (err instanceof MapsLinkError) return res.status(400).json({ detail: err.message });
       throw err;

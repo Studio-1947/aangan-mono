@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { extractCoordinates, inListingRegion, inServiceRegion, isGoogleMapsUrl, resolveMapsLink, MapsLinkError } from '../src/lib/mapsLink';
+import { extractCoordinates, followMapsLink, inListingRegion, inServiceRegion, isGoogleMapsUrl, placeNameIn, resolveMapsLink, MapsLinkError } from '../src/lib/mapsLink';
+import { nameSearches } from '../src/lib/placeLookup';
+import { decodePlusCode, plusCodeIn, recoverPlusCode } from '../src/lib/plusCode';
 
 describe('extractCoordinates', () => {
   it('reads a bare "lat, lng"', () => {
@@ -98,19 +100,124 @@ describe('resolveMapsLink', () => {
   it('refuses non-Google links and links with no pin', async () => {
     await expect(resolveMapsLink('https://example.com/maps/@27,88,1z')).rejects.toThrow(/not a Google Maps link/);
     await expect(resolveMapsLink('not a url')).rejects.toThrow(/does not look like/);
-    await expect(resolveMapsLink('https://www.google.com/maps/place/Somewhere')).rejects.toThrow(/No pin found/);
+    await expect(resolveMapsLink('https://www.google.com/maps/place/Somewhere')).rejects.toThrow(/only names your place/);
+    await expect(resolveMapsLink('https://www.google.com/maps')).rejects.toThrow(/No pin found/);
   });
 });
 
-describe('Google Search share links', () => {
-  const never = () => Promise.reject(new Error('must not fetch'));
-  it.each([
-    'https://share.google/k0Fz1vFP6bqfb3N31',
-    'https://www.google.com/share.google?q=k0Fz1vFP6bqfb3N31',
-    'https://www.google.com/search?kgmid=/g/11h227tgfp&q=Nawang+Homestay+2',
-  ])('explains that %s has no pin, without fetching it', async (link) => {
-    const err = await resolveMapsLink(link, never).catch((e) => e);
+describe('Google Search share links (share.google)', () => {
+  const SEARCH = 'https://www.google.com/search?hl=en-GB&kgmid=/g/11h227tgfp&q=Nawang+Homestay+2&shndl=30';
+  // share.google -> google.com/share.google?q=<code> -> a Google Search for the place.
+  const hops = async (url: string) => {
+    if (url.startsWith('https://share.google/')) return new Response(null, { status: 302, headers: { location: 'https://www.google.com/share.google?q=k0Fz1vFP6bqfb3N31' } });
+    if (url.includes('/share.google?')) return new Response(null, { status: 301, headers: { location: SEARCH } });
+    throw new Error(`must not fetch ${url}`);
+  };
+
+  it('follows share.google to the place name', async () => {
+    expect(await followMapsLink('https://share.google/k0Fz1vFP6bqfb3N31', hops as never)).toEqual({ placeName: 'Nawang Homestay 2' });
+    expect(await followMapsLink(SEARCH, hops as never)).toEqual({ placeName: 'Nawang Homestay 2' });
+  });
+
+  it('confirms the place only through an exact lookup', async () => {
+    const exact = async () => ({ pin: { latitude: 27.04, longitude: 88.26 }, exact: true });
+    const rough = async () => ({ pin: { latitude: 27.04, longitude: 88.26 }, exact: false });
+    expect(await resolveMapsLink('https://share.google/k0Fz1vFP6bqfb3N31', hops as never, exact)).toMatchObject({ latitude: 27.04, longitude: 88.26 });
+    const err = await resolveMapsLink('https://share.google/k0Fz1vFP6bqfb3N31', hops as never, rough).catch((e) => e);
     expect(err).toBeInstanceOf(MapsLinkError);
-    expect(err.code).toBe('share_link');
+    expect(err.code).toBe('name_only');
+  });
+
+  it('never fetches a redirect that leaves Google', async () => {
+    const off = async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/x' } });
+    expect(await followMapsLink('https://share.google/x', off as never)).toEqual({ placeName: null });
+  });
+});
+
+describe('other Google Maps link shapes', () => {
+  const never = (() => Promise.reject(new Error('must not fetch'))) as never;
+  it.each([
+    ['https://www.google.co.uk/maps/place/X/@27.036,88.2627,17z', 27.036, 88.2627],
+    ['https://maps.google.co.in/maps?q=27.036,88.2627', 27.036, 88.2627],
+    ['https://www.google.com/maps/dir//27.036,88.2627/@27.03,88.26,15z', 27.03, 88.26],
+    ['https://www.google.com/maps/search/?api=1&query=27.036%2C88.2627', 27.036, 88.2627],
+    ["https://www.google.com/maps/place/27%C2%B002'09.6%22N+88%C2%B015'45.7%22E", 27.036, 88.2627],
+  ])('%s', async (link, lat, lng) => {
+    const r = await resolveMapsLink(link, never);
+    expect(r.latitude).toBeCloseTo(lat, 3);
+    expect(r.longitude).toBeCloseTo(lng, 3);
+  });
+});
+
+describe('iPhone Google Maps share links (a place name, no pin)', () => {
+  const IOS = 'https://maps.google.com/?q=Norbu+Homestay,+Lebong+Cart+Rd,+Darjeeling,+West+Bengal+734101&ftid=0x39e42e5:0x9a1b&entry=gps&g_st=ic';
+  const toIos = async () => new Response(null, { status: 302, headers: { location: IOS } });
+
+  it('followMapsLink gives the place name when the link has no pin', async () => {
+    const r = await followMapsLink('https://maps.app.goo.gl/AbC123?g_st=ic', toIos as never);
+    expect(r).toEqual({ placeName: 'Norbu Homestay, Lebong Cart Rd, Darjeeling, West Bengal 734101' });
+  });
+
+  it('resolveMapsLink still refuses it: a name never confirms a place', async () => {
+    await expect(resolveMapsLink('https://maps.app.goo.gl/AbC123?g_st=ic', toIos as never)).rejects.toThrow(/only names your place/);
+  });
+
+  it('takes the link out of text the share sheet copied with it', async () => {
+    const pin = async () => new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/N/@27.036,88.2627,17z' } });
+    const r = await followMapsLink('Norbu Homestay\nhttps://maps.app.goo.gl/AbC123?g_st=ic', pin as never);
+    expect(r).toMatchObject({ latitude: 27.036, longitude: 88.2627 });
+  });
+
+  it('placeNameIn ignores coordinates and reads /maps/place/<name>', () => {
+    expect(placeNameIn(new URL('https://maps.google.com/?q=27.03,88.26'))).toBeNull();
+    expect(placeNameIn(new URL('https://www.google.com/maps/place/Norbu+Homestay/data=!4m2'))).toBe('Norbu Homestay');
+  });
+
+  it('nameSearches drops from the front down to the town, writes Rd as Road and skips house numbers', () => {
+    expect(nameSearches('Norbu Homestay, 26, Lebong Cart Rd, Darjeeling, West Bengal 734101')).toEqual([
+      'Norbu Homestay, Lebong Cart Road, Darjeeling, West Bengal 734101',
+      'Lebong Cart Road, Darjeeling, West Bengal 734101',
+      'Darjeeling, West Bengal 734101',
+    ]);
+    expect(nameSearches('Norbu Homestay')).toEqual(['Norbu Homestay']);
+    // Long addresses: the first three and always the town and state last, four searches at most.
+    expect(nameSearches('A, B Lane, C Road, Ghoom, Darjeeling, West Bengal')).toEqual([
+      'A, B Lane, C Road, Ghoom, Darjeeling, West Bengal',
+      'B Lane, C Road, Ghoom, Darjeeling, West Bengal',
+      'C Road, Ghoom, Darjeeling, West Bengal',
+      'Darjeeling, West Bengal',
+    ]);
+  });
+});
+
+describe('plus codes (iPhone links name places this way)', () => {
+  // Reference values from the Open Location Code project: 8FVC9G8F+6X is in Zurich.
+  it('decodes a full code', () => {
+    const p = decodePlusCode('8FVC9G8F+6X')!;
+    expect(p.latitude).toBeCloseTo(47.3655625, 6);
+    expect(p.longitude).toBeCloseTo(8.5249375, 6); // -180 + 9*20 + 8*1 + 10*0.05 + 9*0.0025 + 19*0.000125, cell centre
+  });
+
+  it('recovers a short code from a nearby point', () => {
+    const p = recoverPlusCode('9G8F+6X', { latitude: 47.4, longitude: 8.6 })!;
+    expect(p.latitude).toBeCloseTo(47.3655625, 6);
+    expect(p.longitude).toBeCloseTo(8.5249375, 6); // -180 + 9*20 + 8*1 + 10*0.05 + 9*0.0025 + 19*0.000125, cell centre
+  });
+
+  it('reads the code at the start of an iPhone link name, with the + turned into a space', () => {
+    expect(plusCodeIn('V5JP V64 Mirik Helipad, Mirik, West Bengal 734214')).toEqual({ code: 'V5JP+V64', rest: 'Mirik Helipad, Mirik, West Bengal 734214' });
+    expect(plusCodeIn('V5JP+V64 Mirik Helipad, Mirik')).toMatchObject({ code: 'V5JP+V64' });
+    expect(plusCodeIn("Glenary's, Nehru Rd, Darjeeling")).toBeNull();
+    expect(plusCodeIn('Hotel 2 Rooms')).toBeNull();
+  });
+
+  it('places the Mirik Helipad code within its town, whichever nearby point is used', () => {
+    const a = recoverPlusCode('V5JP+V64', { latitude: 26.887, longitude: 88.187 })!; // Mirik town
+    const b = recoverPlusCode('V5JP+V64', { latitude: 27.04, longitude: 88.26 })!; // Darjeeling
+    expect(a).toEqual(b);
+    expect(a.latitude).toBeGreaterThan(26.8);
+    expect(a.latitude).toBeLessThan(27.0);
+    expect(a.longitude).toBeGreaterThan(88.1);
+    expect(a.longitude).toBeLessThan(88.3);
   });
 });

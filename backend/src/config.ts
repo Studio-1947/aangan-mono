@@ -516,6 +516,14 @@ export const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID || '';
 export const GOOGLE_ANDROID_CLIENT_ID = process.env.GOOGLE_ANDROID_CLIENT_ID || '';
 export const GOOGLE_IOS_CLIENT_ID = process.env.GOOGLE_IOS_CLIENT_ID || '';
 
+// ── Google Places (optional) ──────────────────────────────────────────────
+// A Google Maps link shared from iPhone, or a share.google link, names the place but carries no
+// pin. With this key set, that name is found on Google Places (Text Search, a paid call with a
+// monthly free allowance) and the exact pin is used; without it the free OpenStreetMap geocoder
+// places the pin roughly and the host drags it into place (lib/placeLookup.ts).
+// Restrict the key to the Places API (New) in https://console.cloud.google.com/apis/credentials.
+export const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || '';
+
 // ── SMTP / Email ──────────────────────────────────────────────────────────
 // Nodemailer transport configuration for transactional emails (booking confirmations,
 // receipts, etc.). When unset, email sending is silently disabled  no emails are

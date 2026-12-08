@@ -101,6 +101,9 @@ type Draft = {
   place: Place | null;
   /** Optional: the place's Google Maps link, which also confirms it (backend lib/locationCheck.ts). */
   mapsUrl?: string;
+  /** The link had no pin (shared from Google Maps on iPhone) and was placed by its place name: it
+   *  moved the pin roughly but cannot confirm the place, so it is not sent with the check. */
+  mapsApprox?: boolean;
   /** The phone's own reading, kept as read even if the pin is moved after (it confirms the spot). */
   gps?: { lat: number; lng: number; accuracy: number } | null;
   name: string;
@@ -181,6 +184,7 @@ export function useHostWizard() {
       type: ty,
       place: saved.place || null,
       mapsUrl: saved.mapsUrl || '',
+      mapsApprox: !!saved.mapsApprox,
       gps: saved.gps || null,
       name: saved.name || '',
       phone: saved.phone || '',
@@ -455,7 +459,7 @@ export function useHostWizard() {
   const putting = useRef(false);
   /** The place's confirmation: the Google Maps link and/or the phone's reading, when the host gave them. */
   const locationCheck = () => {
-    const link = (d.mapsUrl || '').trim();
+    const link = d.mapsApprox ? '' : (d.mapsUrl || '').trim();
     const gps = d.gps;
     if (!link && !gps) return null;
     // Drivers and guides go out to travellers: there is no place of theirs to confirm.

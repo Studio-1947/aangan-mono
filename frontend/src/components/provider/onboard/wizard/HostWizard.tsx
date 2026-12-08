@@ -150,8 +150,12 @@ function PlaceStep({ w }: { w: HostWizard }) {
 
   // A pasted Google Maps link puts the pin exactly there (read by the backend; nothing is verified
   // until the listing is put up, with the link and My location together when both are given).
-  // 'share': a share.google link from Google Search, which has no pin (backend code share_link).
-  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'bad' | 'share'>('');
+  // 'near': a link that names the place but has no pin (shared from Google Maps on iPhone, or a
+  // share.google link), placed roughly by that name (backend approximate: true); the host drags it
+  // onto their door, and the link does not confirm the place.
+  // 'notfound': such a link whose place could not be found by its name (backend name_not_found).
+  // 'outside': a link whose pin is outside India (backend code outside).
+  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'near' | 'bad' | 'notfound' | 'outside'>('');
   // Homestays, cafes and shops have a place to confirm; drivers and guides go out to travellers.
   const hasPlace = d.type === 'homestay' || d.type === 'cafe' || d.type === 'shop';
   useEffect(() => {
@@ -165,9 +169,12 @@ function PlaceStep({ w }: { w: HostWizard }) {
         set({ place: { name: nearbyName(data.latitude, data.longitude), lat: data.latitude, lng: data.longitude } });
         setFocus((f) => f + 1);
         void nameFromPin(data.latitude, data.longitude, n);
-        setLinkState('ok');
+        set({ mapsApprox: !!data.approximate });
+        setLinkState(data.approximate ? 'near' : 'ok');
       } catch (e) {
-        setLinkState((e as { response?: { data?: { code?: string } } })?.response?.data?.code === 'share_link' ? 'share' : 'bad');
+        set({ mapsApprox: false });
+        const code = (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
+        setLinkState(code === 'name_not_found' ? 'notfound' : code === 'outside' ? 'outside' : 'bad');
       }
     }, 600);
     return () => window.clearTimeout(id);
@@ -233,22 +240,9 @@ function PlaceStep({ w }: { w: HostWizard }) {
   return (
     <Frame w={w} title={t('ob.wz.where')}
       sub={hasPlace
-        ? t('ob.wz.where_sub_link', 'Your Google Maps link is the surest way. Or search for your place and drag the pin.')
+        ? t('ob.wz.where_sub_find', 'Search for your place or use My location, then drag the pin to your door. Or paste your Google Maps link.')
         : t('ob.wz.where_sub', 'Search for your place or use your location, then drag the pin to your door.')}>
-      {/* 1. The Google Maps link first, kept to one field: it sets the exact pin and confirms the place (backend lib/locationCheck.ts). */}
-      {hasPlace && (
-        <TextField className="ag-onboard-gmap" value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
-          label={<>{t('lv.wz_link_label', 'Google Maps link')} <em className="ag-onboard-rec">{t('lv.wz_link_tag', 'Recommended')}</em></>}
-          placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
-          hint={linkState === 'bad' || linkState === 'share' ? undefined
-            : linkState === 'reading' ? t('common.loading')
-              : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.')
-                : t('lv.wz_link_how', 'In Google Maps, open your place, tap Share, then Copy link. It puts your pin exactly on your door and confirms your place.')}
-          error={linkState === 'share' ? t('lv.wz_link_share', 'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.')
-            : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />
-      )}
-      {hasPlace && <p className="ag-onboard-or" aria-hidden="true"><span>{t('ob.wz.or_find', 'or find it yourself')}</span></p>}
-      {/* 2. Find it: search and My location side by side, matches right under the search. */}
+      {/* 1. Find it: search and My location side by side, matches right under the search. */}
       <div className="ag-onboard-loc">
         <div className="ag-onboard-locrow">
           <label className="ag-onboard-search">
@@ -280,6 +274,21 @@ function PlaceStep({ w }: { w: HostWizard }) {
           </p>
         )}
       </div>
+      {/* 2. Or the Google Maps link, kept to one field: it sets the pin and confirms the place (backend lib/locationCheck.ts). */}
+      {hasPlace && <p className="ag-onboard-or" aria-hidden="true"><span>{t('ob.wz.or_link', 'or paste a Google Maps link')}</span></p>}
+      {hasPlace && (
+        <TextField className="ag-onboard-gmap" value={d.mapsUrl || ''} onChange={(e) => set({ mapsUrl: e.target.value })}
+          label={<>{t('lv.wz_link_label', 'Google Maps link')} <em className="ag-onboard-rec">{t('lv.wz_link_tag', 'Recommended')}</em></>}
+          placeholder="https://maps.app.goo.gl/..." inputMode="url" data-testid="wz-maps-link"
+          hint={linkState === 'bad' || linkState === 'notfound' || linkState === 'outside' ? undefined
+            : linkState === 'reading' ? t('common.loading')
+              : linkState === 'ok' ? t('lv.wz_link_ok', 'Pin moved to your Google Maps link.')
+              : linkState === 'near' ? t('lv.wz_link_near', 'Pin placed near your place from the link. Drag it onto your door on the map below.')
+                : t('lv.wz_link_how', 'In Google Maps, open your place, tap Share, then Copy link. It puts your pin exactly on your door and confirms your place.')}
+          error={linkState === 'notfound' ? t('lv.wz_link_notfound', 'Could not find that place from the link. Use the search or My location above.')
+            : linkState === 'outside' ? t('ob.wz.loc_outside')
+            : linkState === 'bad' ? t('lv.wz_link_bad', 'Could not read that link. Copy it again from Google Maps.') : undefined} />
+      )}
       {/* 3. Check it: the picked place and its pin, in one card. */}
       {pl && (
         <div className="ag-onboard-pin" data-testid="wz-place-picked">

@@ -11,6 +11,7 @@
  */
 import { googleMapsUrl, inListingRegion, resolveMapsLink, MapsLinkError } from './mapsLink';
 import { kmBetween } from './places';
+import { lookupPlaceByName } from './placeLookup';
 
 /** A phone reading this rough cannot tell one building from the next on its own. */
 export const GPS_MAX_ACCURACY_M = 100;
@@ -62,7 +63,7 @@ export async function checkLocation(body: Input, now = new Date()): Promise<Loca
   if (hasLink(body)) {
     let pin;
     try {
-      pin = await resolveMapsLink(String(body.maps_url));
+      pin = await resolveMapsLink(String(body.maps_url), fetch, lookupPlaceByName);
     } catch (err) {
       if (err instanceof MapsLinkError) throw new LocationCheckError(err.message);
       throw err;

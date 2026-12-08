@@ -8,8 +8,8 @@
 
 export class MapsLinkError extends Error {
   /** A reason the app can show in the host's language; unset for the plain errors. */
-  code?: 'share_link';
-  constructor(message: string, code?: 'share_link') {
+  code?: 'name_only';
+  constructor(message: string, code?: 'name_only') {
     super(message);
     this.name = 'MapsLinkError';
     this.code = code;
@@ -18,18 +18,19 @@ export class MapsLinkError extends Error {
 
 /**
  * `share.google/...` links (shared from the Google app or a Google Search result) open a Google
- * Search page for the place, not a map. That page carries a place id but no coordinates, and it
- * only renders with JavaScript, so there is no pin a server can read from it. Google Maps' own
- * Share button gives a `maps.app.goo.gl` link, which does carry the pin.
+ * Search page for the place, not a map. That page carries a place id and the place's name but no
+ * coordinates, and it only renders with JavaScript. followMapsLink reads the name from it, so the
+ * place is looked up by name like an iPhone Maps link (lib/placeLookup.ts).
  */
 export function isGoogleSearchShareLink(url: URL): boolean {
+  if (url.protocol !== 'https:') return false;
   if (url.hostname === 'share.google') return true;
-  const google = /^(www\.)?google\.(com|co\.in|in)$/.test(url.hostname);
-  return google && (url.pathname === '/share.google' || url.pathname === '/search');
+  return GOOGLE_HOST.test(url.hostname) && (url.pathname === '/share.google' || url.pathname === '/search');
 }
 
-export const SHARE_LINK_MESSAGE =
-  'This link is from Google Search and has no pin in it. In the Google Maps app, open your place, tap Share, and copy that link instead.';
+/** google.com and Google's country domains (google.co.in, google.in, google.co.uk, google.com.np …). */
+const GOOGLE_HOST = /^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
+const MAPS_GOOGLE_HOST = /^maps\.google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
 
 export type Pin = { latitude: number; longitude: number };
 
@@ -77,6 +78,14 @@ const PAIR = new RegExp(`^\\s*${NUM}\\s*,\\s*${NUM}\\s*$`);
 const PLACE_PIN = new RegExp(`!3d${NUM}!4d${NUM}`);
 const VIEWPORT = new RegExp(`@${NUM},${NUM}`);
 const COORD_PARAMS = ['q', 'query', 'll', 'destination', 'daddr', 'center'];
+// 27°02'13.0"N 88°15'47.0"E, as Google names a dropped pin.
+const DMS = /(\d{1,3})°\s*(\d{1,2})['′]\s*([\d.]+)["″]?\s*([NS])[\s,]*(\d{1,3})°\s*(\d{1,2})['′]\s*([\d.]+)["″]?\s*([EW])/i;
+
+function fromDms(m: RegExpExecArray): Pin | null {
+  const deg = (d: string, mi: string, se: string, h: string) =>
+    (Number(d) + Number(mi) / 60 + Number(se) / 3600) * (/[SW]/i.test(h) ? -1 : 1);
+  return validPin(deg(m[1], m[2], m[3], m[4]), deg(m[5], m[6], m[7], m[8]));
+}
 
 /** Coordinates in a link or pasted text, or null. The place pin beats the map viewport centre. */
 export function extractCoordinates(text: string): Pin | null {
@@ -110,6 +119,12 @@ export function extractCoordinates(text: string): Pin | null {
     /* not a URL; fall through to the viewport pattern on the text */
   }
 
+  const dms = DMS.exec(decoded.replace(/\+/g, ' '));
+  if (dms) {
+    const pin = fromDms(dms);
+    if (pin) return pin;
+  }
+
   const view = VIEWPORT.exec(decoded);
   if (view) return validPin(Number(view[1]), Number(view[2]));
   return null;
@@ -128,9 +143,8 @@ export function isGoogleMapsUrl(url: URL): boolean {
   const host = url.hostname;
   // maps.google.com is the Maps host itself, and its links live at the root (`/?q=lat,lng`);
   // on the main google domains Maps is only under /maps.
-  if (/^maps\.google\.(com|co\.in|in)$/.test(host)) return true;
-  const google = /^(www\.)?google\.(com|co\.in|in)$/.test(host);
-  return google && url.pathname.startsWith('/maps');
+  if (MAPS_GOOGLE_HOST.test(host)) return true;
+  return GOOGLE_HOST.test(host) && url.pathname.startsWith('/maps');
 }
 
 type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
@@ -140,16 +154,56 @@ const HOP_TIMEOUT_MS = 5000;
 
 export type ResolvedPin = Pin & { url: string };
 
+/** Finds a place by the name a link carries (lib/placeLookup.ts); null when nothing matches. */
+export type NameLookup = (name: string) => Promise<{ pin: Pin; exact: boolean } | null>;
+
 /**
- * The pin behind a pasted Google Maps link or "lat, lng". Short `maps.app.goo.gl` links are
- * followed (by hand, host by host) until one carries coordinates.
+ * The pin behind a pasted Google Maps link or "lat, lng", to confirm a place. Short links are
+ * followed (by hand, host by host) until one carries coordinates. A link that only names the place
+ * (shared from Google Maps on iPhone, or a share.google link) counts only when `lookup` finds that
+ * exact place on Google; a rough match never confirms a place.
  */
-export async function resolveMapsLink(input: string, fetchFn: FetchFn = fetch): Promise<ResolvedPin> {
+export async function resolveMapsLink(input: string, fetchFn: FetchFn = fetch, lookup?: NameLookup): Promise<ResolvedPin> {
   const text = String(input ?? '').trim();
+  if (!text || text.length > 2000) throw new MapsLinkError('Paste the Google Maps link for your place.');
+
+  const found = await followMapsLink(text, fetchFn);
+  if ('latitude' in found) return found;
+  if (found.placeName && lookup) {
+    const hit = await lookup(found.placeName);
+    if (hit?.exact) return { ...hit.pin, url: googleMapsUrl(hit.pin) };
+  }
+  if (found.placeName) throw new MapsLinkError(NAME_ONLY_MESSAGE, 'name_only');
+  throw new MapsLinkError(NO_PIN_MESSAGE);
+}
+
+const NO_PIN_MESSAGE = 'No pin found in that link. In Google Maps, open your place, tap Share, and copy the link.';
+export const NAME_ONLY_MESSAGE =
+  'That link only names your place, without its exact pin. Use My location at your door, or in Google Maps press and hold on your door to drop a pin, then share that pin.';
+
+/**
+ * Where a Google Maps link leads: its pin, or else the place name Google put in it.
+ *
+ * Links shared from the Google Maps app on iPhone resolve to `maps.google.com/?q=<name, address>&ftid=…`:
+ * a place id and a name but no coordinates, and Google only fills the place in with JavaScript, so
+ * a server cannot read the pin. The name is still worth having to place the pin roughly
+ * (routes/mapsLinkPreview.ts); it never counts as a confirmed pin (resolveMapsLink refuses it).
+ */
+export async function followMapsLink(
+  input: string,
+  fetchFn: FetchFn = fetch
+): Promise<ResolvedPin | { placeName: string | null }> {
+  let text = String(input ?? '').trim();
   if (!text || text.length > 2000) throw new MapsLinkError('Paste the Google Maps link for your place.');
 
   const bare = PAIR.exec(text) ? extractCoordinates(text) : null;
   if (bare) return { ...bare, url: googleMapsUrl(bare) };
+
+  // The iPhone share sheet often copies the place name along with the link ("Name\nhttps://…").
+  if (!/^https?:\/\//i.test(text)) {
+    const inText = /https?:\/\/\S+/i.exec(text);
+    if (inText) text = inText[0];
+  }
 
   let url: URL;
   try {
@@ -157,15 +211,14 @@ export async function resolveMapsLink(input: string, fetchFn: FetchFn = fetch): 
   } catch {
     throw new MapsLinkError('That does not look like a Google Maps link.');
   }
-  if (isGoogleSearchShareLink(url)) throw new MapsLinkError(SHARE_LINK_MESSAGE, 'share_link');
-  if (!isGoogleMapsUrl(url)) throw new MapsLinkError('That is not a Google Maps link.');
+  if (!isGoogleMapsUrl(url) && !isGoogleSearchShareLink(url)) throw new MapsLinkError('That is not a Google Maps link.');
 
   let current = url;
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
     const pin = extractCoordinates(current.href);
     if (pin) return { ...pin, url: googleMapsUrl(pin) };
-    // Only a short link needs following; a full google.com/maps URL either has the pin or never will.
-    if (!isShortLink(current)) break;
+    // Only a redirecting link needs following; a full google.com/maps URL either has the pin or never will.
+    if (!needsFollowing(current)) break;
 
     let res: Response;
     try {
@@ -186,13 +239,36 @@ export async function resolveMapsLink(input: string, fetchFn: FetchFn = fetch): 
     } catch {
       break;
     }
-    if (!isGoogleMapsUrl(next)) break;
+    if (!isGoogleMapsUrl(next) && !isGoogleSearchShareLink(next)) break;
     current = next;
   }
 
-  throw new MapsLinkError(
-    'No pin found in that link. In Google Maps, open your place, tap Share, and copy the link.'
-  );
+  return { placeName: needsFollowing(current) ? null : placeNameIn(current) };
+}
+
+/** A link that only redirects: Maps short links, and share.google (to google.com/share.google, then
+ *  to a Google Search for the place, whose `q=` is its name). Only these hosts are ever fetched. */
+function needsFollowing(url: URL): boolean {
+  return isShortLink(url) || url.hostname === 'share.google' || (GOOGLE_HOST.test(url.hostname) && url.pathname === '/share.google');
+}
+
+/** The place name a Maps URL searches for (`q=` / `query=`), when it is words rather than coordinates. */
+export function placeNameIn(url: URL): string | null {
+  for (const key of ['q', 'query']) {
+    const value = url.searchParams.get(key)?.replace(/\s+/g, ' ').trim();
+    if (value && value.length >= 3 && !PAIR.test(value)) return value.slice(0, 300);
+  }
+  // /maps/place/<Name>/… without an @lat,lng
+  const m = /\/maps\/place\/([^/]+)/.exec(url.pathname);
+  if (m) {
+    try {
+      const name = decodeURIComponent(m[1]).replace(/\+/g, ' ').trim();
+      if (name.length >= 3) return name.slice(0, 300);
+    } catch {
+      /* not decodable */
+    }
+  }
+  return null;
 }
 
 /** A canonical link to the exact pin, stored with the verification so it can be re-opened. */

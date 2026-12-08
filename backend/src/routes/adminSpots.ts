@@ -9,6 +9,7 @@ import { addInAppNotification } from '../lib/inApp';
 import { storeBase64Image, ImageUploadError } from '../lib/imageUpload';
 import { routeParam } from '../lib/routeParam';
 import { googleMapsUrl, inServiceRegion, MapsLinkError, resolveMapsLink } from '../lib/mapsLink';
+import { lookupPlaceByName } from '../lib/placeLookup';
 import {
   SPOT_TYPE, parseSpotExtras, spotOrdering, SpotValidationError, isSpotPublished,
 } from '../lib/spots';
@@ -249,7 +250,7 @@ router.post('/admin/spots/upload', authenticateToken, requireAdmin, async (req: 
  */
 router.post('/admin/spots/resolve-pin', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
   try {
-    const pin = await resolveMapsLink(req.body?.maps_url);
+    const pin = await resolveMapsLink(req.body?.maps_url, fetch, lookupPlaceByName);
     res.json({
       latitude: pin.latitude,
       longitude: pin.longitude,

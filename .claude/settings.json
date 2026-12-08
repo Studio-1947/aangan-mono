@@ -8,7 +8,10 @@
       "ClaudeInChromeDomain(localhost:5180)",
       "ClaudeInChromeDomain(127.0.0.1:3000)",
       "ClaudeInChromeDomain(app.interakt.ai)",
-      "ClaudeInChromeDomain(localhost:8082)"
+      "ClaudeInChromeDomain(localhost:8082)",
+      "ClaudeInChromeDomain(localhost:3005)",
+      "ClaudeInChromeDomain(127.0.0.1:3005)",
+      "ClaudeInChromeDomain(192.168.1.8:3005)"
     ]
   },
   "enabledPlugins": {

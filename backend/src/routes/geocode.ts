@@ -36,6 +36,27 @@ function throttledFetch(url: string): Promise<globalThis.Response> {
   return run;
 }
 
+/**
+ * Places in India matching `q`, through the same throttle and cache as /search. Throws when
+ * Nominatim cannot be reached. Used to place a pin from a Google Maps link that only has a name.
+ */
+export async function searchPlaces(q: string, limit = 6): Promise<GeocodeResult[]> {
+  const key = `${limit}:${q.toLowerCase()}`;
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.results;
+  const params = new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'in', limit: String(limit), addressdetails: '0' });
+  const upstream = await throttledFetch(`${NOMINATIM_URL}?${params}`);
+  if (!upstream.ok) throw new Error(`Nominatim responded ${upstream.status}`);
+  const data = (await upstream.json()) as Array<{ display_name: string; lat: string; lon: string }>;
+  const results = data.map((r) => ({ display_name: r.display_name, lat: parseFloat(r.lat), lon: parseFloat(r.lon) }));
+  if (cache.size >= CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { expires: Date.now() + CACHE_TTL_MS, results });
+  return results;
+}
+
 // GET /api/geocode/search?q=...
 router.get('/search', rateLimiter(20, 60_000, 'geocode'), async (req: Request, res: Response) => {
   const q = String(req.query.q || '').trim();

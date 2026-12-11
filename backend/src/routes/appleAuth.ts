@@ -12,6 +12,7 @@ import { toPublicUser } from '../lib/publicUser';
 import { APPLE_AUDIENCES, log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
 import { attributionFrom } from '../lib/attribution';
+import { consentAtSignup, recordTermsConsent } from '../lib/termsConsent';
 
 const router = Router();
 
@@ -131,7 +132,7 @@ router.post('/', rateLimiter(10, 60 * 1000, 'apple_auth'), async (req: Request, 
       supportExpiresAt: null,
       password: null,
       phoneVerifiedAt: null,
-      termsAcceptedAt: null,
+      termsAcceptedAt: consentAtSignup(req.body),
       interests: [],
       attribution: attributionFrom(req),
       ...EMPTY_TRAVELLER_PROFILE,
@@ -141,6 +142,9 @@ router.post('/', rateLimiter(10, 60 * 1000, 'apple_auth'), async (req: Request, 
     // Ad measurement (lib/metaCapi.ts): not awaited, never throws.
     sendMetaEvent({ name: 'CompleteRegistration', eventId: `signup_${user.id}`, user: { id: user.id, email: user.email }, ctx: metaContextFrom(req), customData: { method: 'apple', role: user.role } });
     log.info(`[auth/apple] created user ${user.id}`);
+  } else {
+    // The "I Agree" box: stored once, never required (lib/termsConsent.ts).
+    user = await recordTermsConsent(user, req.body);
   }
 
   const token = makeToken(user.id, user.phone, user.role);

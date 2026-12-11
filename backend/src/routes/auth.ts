@@ -19,6 +19,7 @@ import { cleanName } from '../lib/accountFields';
 import { findUserByPhone } from '../lib/findUserByPhone';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
 import { attributionFrom } from '../lib/attribution';
+import { recordTermsConsent } from '../lib/termsConsent';
 
 const router = Router();
 
@@ -427,14 +428,8 @@ router.post(
     user.phoneVerifiedAt = new Date().toISOString();
   }
 
-  // The "I Agree" box on the website's sign-in screen sends consent: true. Recorded the first time
-  // it arrives, as proof of when they agreed. Not required here: app builds from before the box
-  // do not send it, and refusing them would lock those users out.
-  if (user && req.body?.consent === true && !user.termsAcceptedAt) {
-    const at = new Date().toISOString();
-    await db.update(schema.users).set({ termsAcceptedAt: at }).where(eq(schema.users.id, user.id));
-    user.termsAcceptedAt = at;
-  }
+  // The "I Agree" box: stored once, never required (lib/termsConsent.ts).
+  if (user) user = await recordTermsConsent(user, req.body);
 
   // Someone the owner added as a co-owner gets the business side the moment they sign in.
   if (await claimCoOwnerInvites(user)) user = { ...user, role: 'provider' };

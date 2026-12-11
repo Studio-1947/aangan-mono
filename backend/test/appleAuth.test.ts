@@ -3,6 +3,8 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { app } from '../src/app';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '../src/db';
 
 // A stand-in for Apple: our own key, published the way appleid.apple.com/auth/keys publishes its own.
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -65,6 +67,29 @@ describe('Sign in with Apple', () => {
     const otherIssuer = await request(app).post('/api/auth/apple')
       .send({ identity_token: appleToken({ sub: 'x' }, { iss: 'https://evil.example' }) });
     expect(otherIssuer.status).toBe(400);
+  });
+
+  it('records the I Agree consent once, on a new or a returning account, and never requires it', async () => {
+    const fresh = await request(app).post('/api/auth/apple')
+      .send({ identity_token: appleToken({ sub: 'apple-consent-1' }), consent: true });
+    expect(fresh.status).toBe(200);
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.phone, 'apple:apple-consent-1'));
+    expect(row.termsAcceptedAt).toBeTruthy();
+
+    const again = await request(app).post('/api/auth/apple')
+      .send({ identity_token: appleToken({ sub: 'apple-consent-1' }), consent: true });
+    expect(again.status).toBe(200);
+    const [same] = await db.select().from(schema.users).where(eq(schema.users.phone, 'apple:apple-consent-1'));
+    expect(same.termsAcceptedAt).toBe(row.termsAcceptedAt);
+
+    // An older app sends no consent: sign-in still works, and a later sign-in with the box records it.
+    const legacy = await request(app).post('/api/auth/apple').send({ identity_token: appleToken({ sub: 'apple-consent-2' }) });
+    expect(legacy.status).toBe(200);
+    const [none] = await db.select().from(schema.users).where(eq(schema.users.phone, 'apple:apple-consent-2'));
+    expect(none.termsAcceptedAt).toBeNull();
+    await request(app).post('/api/auth/apple').send({ identity_token: appleToken({ sub: 'apple-consent-2' }), consent: true });
+    const [later] = await db.select().from(schema.users).where(eq(schema.users.phone, 'apple:apple-consent-2'));
+    expect(later.termsAcceptedAt).toBeTruthy();
   });
 
   it('needs a token', async () => {

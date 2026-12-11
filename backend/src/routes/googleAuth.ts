@@ -11,6 +11,7 @@ import { businessFollowsAccountPhoto } from '../lib/profilePhoto';
 import { log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
 import { attributionFrom } from '../lib/attribution';
+import { consentAtSignup, recordTermsConsent } from '../lib/termsConsent';
 
 /** "a***@gmail.com": enough to tell accounts apart in a log, not enough to identify someone. */
 function maskEmail(email?: string | null): string {
@@ -145,7 +146,7 @@ router.post(
         supportExpiresAt: null,
         password: null,
         phoneVerifiedAt: null,
-        termsAcceptedAt: null,
+        termsAcceptedAt: consentAtSignup(req.body),
         interests: [],
         attribution: attributionFrom(req),
         ...EMPTY_TRAVELLER_PROFILE,
@@ -168,6 +169,8 @@ router.post(
         user = { ...user, avatar: payload.picture };
         await businessFollowsAccountPhoto(user.id, payload.picture);
       }
+      // The "I Agree" box: stored once, never required (lib/termsConsent.ts).
+      user = await recordTermsConsent(user, req.body);
     }
 
     const token = makeToken(user.id, user.phone, user.role);

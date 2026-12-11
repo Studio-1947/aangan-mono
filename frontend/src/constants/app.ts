@@ -1,9 +1,12 @@
 /**
- * The aangan app's store pages, one per platform. Empty until that store listing is live: while a
- * link is empty the header's App button shows "Coming soon" for it; once it is filled in, that
- * platform's row turns into a Download button, and a phone on that platform goes straight to it.
+ * The aangan app's store pages, one per platform. The website starts with these values so the
+ * Android download is never hidden while the API is loading. `useAppStoreUrls` then refreshes
+ * them from GET /api/app/version, which lets the server enable the iOS button later without a
+ * frontend deployment.
  */
-export const APP_STORE_URLS: { android: string; ios: string } = {
-  android: '', // Google Play
+export type Platform = 'android' | 'ios';
+
+export const APP_STORE_URLS: Record<Platform, string> = {
+  android: 'https://play.google.com/store/apps/details?id=io.aangan.app',
   ios: '', // App Store
 };

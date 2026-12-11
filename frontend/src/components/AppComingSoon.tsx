@@ -4,17 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { X } from '@phosphor-icons/react';
 import { Box, Button, ButtonA, IconButton, Status } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
-import { APP_STORE_URLS } from '@/constants/app';
+import { type Platform } from '@/constants/app';
+import { type AppStoreUrls, useAppStoreUrls } from '@/lib/appStoreUrls';
 import { canPromptInstall, isStandalone, justInstalled, onInstallChange, promptInstall } from '@/lib/installPrompt';
 
 /*
  * Get the app: the aangan app for Android and iPhone is on its way. Each platform shows "Coming soon"
- * until its store link is set in constants/app.ts, then a Download button to that store.
+ * until its store link is set on the server, then a Download button to that store.
  * Until then the sheet also shows how to add the website to the home screen, for this phone only
  * (InstallSteps): one Install button where the browser offers it, otherwise the steps by hand.
  */
-
-export type Platform = 'android' | 'ios';
 
 /** The phone this is, when it is one: an iPhone/iPad gets the App Store first, everything else Android. */
 export const phonePlatform = (): Platform | null => {
@@ -31,12 +30,13 @@ export const phonePlatform = (): Platform | null => {
  */
 export function GetAppCard() {
   const { t } = useTranslation();
+  const storeUrls = useAppStoreUrls();
   const [open, setOpen] = React.useState(false);
   const close = React.useCallback(() => setOpen(false), []);
-  const live = Boolean(APP_STORE_URLS.android || APP_STORE_URLS.ios);
+  const live = Boolean(storeUrls.android || storeUrls.ios);
   const getApp = () => {
     const mine = phonePlatform();
-    const url = mine ? APP_STORE_URLS[mine] : '';
+    const url = mine ? storeUrls[mine] : '';
     if (url) window.open(url, '_blank', 'noopener');
     else setOpen(true);
   };
@@ -52,13 +52,13 @@ export function GetAppCard() {
           {t('ui.header.app', 'App')}
         </Button>
       </Box>
-      <AppComingSoon open={open} onClose={close} />
+      <AppComingSoon open={open} onClose={close} storeUrls={storeUrls} />
     </>
   );
 }
 
 /** A sheet from the bottom on a phone, a centred card on a wide screen, over a blurred page. Closes with the X, OK, Escape or a tap outside. */
-export default function AppComingSoon({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function AppComingSoon({ open, onClose, storeUrls }: { open: boolean; onClose: () => void; storeUrls: AppStoreUrls }) {
   const { t } = useTranslation();
   const closeRef = React.useRef<HTMLButtonElement>(null);
 
@@ -81,8 +81,8 @@ export default function AppComingSoon({ open, onClose }: { open: boolean; onClos
   ];
   // The person's own phone first.
   if (mine === 'ios') rows.reverse();
-  const anyLive = rows.some((r) => APP_STORE_URLS[r.key]);
-  const allLive = rows.every((r) => APP_STORE_URLS[r.key]);
+  const anyLive = rows.some((r) => storeUrls[r.key]);
+  const allLive = rows.every((r) => storeUrls[r.key]);
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4" role="presentation" data-testid="app-coming-soon">
@@ -105,7 +105,7 @@ export default function AppComingSoon({ open, onClose }: { open: boolean; onClos
 
         <ul className="m-0 mt-4 p-0 list-none flex flex-col gap-2.5" data-testid="app-stores">
           {rows.map((r) => {
-            const url = APP_STORE_URLS[r.key];
+            const url = storeUrls[r.key];
             return (
               <li key={r.key} className="flex items-center gap-3 rounded-[18px] border border-[var(--warmline)] bg-[var(--creme)] px-4 py-3" data-testid={`app-store-${r.key}`}>
                 <Icon name="phone" />

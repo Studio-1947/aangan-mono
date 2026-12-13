@@ -23,6 +23,7 @@ import adminBroadcastsRouter from './routes/adminBroadcasts';
 import geocodeRouter from './routes/geocode';
 import mapsLinkPreviewRouter from './routes/mapsLinkPreview';
 import mapTilesRouter from './routes/mapTiles';
+import imagesRouter from './routes/images';
 import kycRouter from './routes/kyc';
 import favoritesRouter from './routes/favorites';
 import reviewsRouter from './routes/reviews';
@@ -64,6 +65,12 @@ app.set('trust proxy', TRUST_PROXY_HOPS);
 // 300/min/IP is far above anything a person browsing generates (a page load is a handful of
 // calls), so it never fights the tighter per-route limits below  those still bite first for the
 // paths that need it. It is a ceiling on automation, not a throttle on use.
+// Resized listing photos (routes/images.ts), mounted ahead of the API-wide limits below: a screen
+// of listing cards is a dozen image requests at once, and phones on a carrier share one public IP,
+// so images get their own, higher per-IP ceiling instead of eating into the API's. Image loaders
+// also send no app headers, which the anti-scraper check below would otherwise look at.
+app.use('/api/images', imagesRouter);
+
 app.use('/api', rateLimiter(300, 60 * 1000, 'api_global'));
 
 // Scraping tools announcing themselves (python-requests, Scrapy, headless browsers...) are refused

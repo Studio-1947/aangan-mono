@@ -25,6 +25,7 @@ import { findPlaceholderContent } from '../lib/placeholderContent';
 import { applyPhotoRepairs, findPhotoRepairs } from '../lib/photoRepair';
 import { findReferencedKeys } from '../lib/storageRefs';
 import { STORAGE_BUCKETS, deleteStoredObject, listBucketKeys } from '../lib/s3';
+import { originalOfResized } from './images';
 
 const router = Router();
 const admin = [authenticateToken, requireAdmin];
@@ -85,7 +86,14 @@ async function unusedFiles() {
   const buckets = [];
   for (const bucket of STORAGE_BUCKETS) {
     const keys = await listBucketKeys(bucket);
-    const used = await findReferencedKeys(pool, keys);
+    // Resized copies (routes/images.ts) are named after their original, which is what the
+    // database refers to: a copy is in use exactly while its original is, and goes with it.
+    const originals = keys.filter((k) => !originalOfResized(k));
+    const used = await findReferencedKeys(pool, originals);
+    for (const k of keys) {
+      const of = originalOfResized(k);
+      if (of && used.has(of)) used.add(k);
+    }
     buckets.push({ bucket, total: keys.length, used: used.size, unused: keys.filter((k) => !used.has(k)) });
   }
   return buckets;

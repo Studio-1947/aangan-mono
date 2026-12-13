@@ -173,6 +173,36 @@ export async function uploadToMinIO(
   return `${MINIO_PUBLIC_URL}/${MINIO_BUCKET}/${key}`;
 }
 
+/**
+ * Reads one object from the PUBLIC bucket into memory, or null when there is no such object.
+ * Used by the image resizer (routes/images.ts), which reads originals and its own cached copies.
+ * `maxBytes` guards memory: an object larger than that is treated as missing.
+ */
+export async function getPublicObject(key: string, maxBytes: number): Promise<{ body: Buffer; contentType?: string } | null> {
+  try {
+    const out = await s3Client.send(new GetObjectCommand({ Bucket: MINIO_BUCKET, Key: key }));
+    if (typeof out.ContentLength === 'number' && out.ContentLength > maxBytes) return null;
+    const bytes = await out.Body?.transformToByteArray();
+    if (!bytes || bytes.length > maxBytes) return null;
+    return { body: Buffer.from(bytes), contentType: out.ContentType };
+  } catch (err: any) {
+    if (err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) return null;
+    throw err;
+  }
+}
+
+/** Stores a derived object (a resized copy) in the PUBLIC bucket, cached like the originals. */
+export async function putPublicObject(key: string, body: Buffer, contentType: string): Promise<void> {
+  await bootstrapBucket();
+  await s3Client.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+    CacheControl: 'public, max-age=31536000, immutable',
+  }));
+}
+
 let kycBucketBootstrapped = false;
 
 // The KYC bucket is created WITHOUT any public-read policy  objects are only

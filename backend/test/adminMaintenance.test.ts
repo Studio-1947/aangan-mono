@@ -104,4 +104,15 @@ describe('admin Clean-up tab', () => {
     expect(del.body).toEqual({ deleted: 2, failed: 0 });
     expect(stored.deleted.sort()).toEqual([`${kyc}/old-document-3333.pdf`, `${pub}/leftover-4444.jpg`].sort());
   });
+
+  it('keeps resized copies of photos in use and deletes those of photos nobody uses', async () => {
+    const admin = await loginAdmin();
+    await listing({ title: 'Resized Stay', image: 'https://aanganerp.in/one-darjeeling/main-5555.jpg' });
+    const [kyc, pub] = STORAGE_BUCKETS;
+    stored.keys.set(kyc, []);
+    stored.keys.set(pub, ['main-5555.jpg', 'resized/w640/main-5555.jpg.webp', 'resized/w320/gone-6666.jpg.webp']);
+
+    const report = await request(app).get('/api/admin/maintenance/storage').set(as(admin));
+    expect(report.body.buckets[1]).toEqual({ bucket: pub, total: 3, used: 2, unused: ['resized/w320/gone-6666.jpg.webp'] });
+  });
 });

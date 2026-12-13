@@ -1,4 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
+import sharp from 'sharp';
+import { log } from '../config';
 import { uploadToMinIO } from './s3';
 
 // Hard cap on an uploaded image, enforced on the decoded bytes. Kept in sync with the
@@ -108,5 +110,38 @@ export async function storeBase64Image(file: unknown, filename: unknown): Promis
   // so it can't steer the stored object's extension.
   const uniqueKey = `${uuidv4()}${ext}`;
 
-  return uploadToMinIO(buffer, uniqueKey, contentType);
+  return uploadToMinIO(await shrinkLargePhoto(buffer, contentType), uniqueKey, contentType);
+}
+
+/** The longest side a stored photo keeps. Bigger than any screen shows it, a quarter of a 12 MP camera. */
+export const MAX_STORED_SIDE = 2560;
+const SHRINKABLE = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/**
+ * Brings a phone-camera photo (typically 4032x3024, 3+ MB) down to MAX_STORED_SIDE on its longest
+ * side, in the same format, so the stored original is ~0.6-1 MB. Only JPEG, PNG and WebP, so the
+ * key's extension and Content-Type stay true; GIF (may be animated), AVIF and HEIC are stored as
+ * sent. A photo already small enough is stored byte for byte. Anything that goes wrong here stores
+ * the upload unchanged: shrinking is a saving, never a reason to refuse a photo.
+ */
+export async function shrinkLargePhoto(buffer: Buffer, contentType: string): Promise<Buffer> {
+  if (!SHRINKABLE.has(contentType)) return buffer;
+  try {
+    const img = sharp(buffer, { failOn: 'none', limitInputPixels: 80_000_000 });
+    const { width = 0, height = 0, pages = 1 } = await img.metadata();
+    if (pages > 1 || Math.max(width, height) <= MAX_STORED_SIDE) return buffer;
+    const resized = img
+      .rotate() // the camera's EXIF orientation, applied before the metadata (and its GPS) is dropped
+      .resize({ width: MAX_STORED_SIDE, height: MAX_STORED_SIDE, fit: 'inside', withoutEnlargement: true });
+    const out = await (contentType === 'image/png'
+      ? resized.png({ compressionLevel: 9 })
+      : contentType === 'image/webp'
+        ? resized.webp({ quality: 82 })
+        : resized.jpeg({ quality: 82, mozjpeg: true })
+    ).toBuffer();
+    return out.length < buffer.length ? out : buffer;
+  } catch (err: any) {
+    log.warn(`[upload] stored a ${contentType} unshrunk: ${err?.message || err}`);
+    return buffer;
+  }
 }

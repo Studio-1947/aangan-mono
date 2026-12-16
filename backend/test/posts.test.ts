@@ -12,6 +12,24 @@ async function post(token: string, body: Record<string, unknown>) {
 }
 
 describe('host feed', () => {
+  it('announces a new provider listing once and protects that announcement', async () => {
+    const { token } = await onboardActiveProvider({ name: 'New Host', verified: true });
+    const created = await request(app).post('/api/listings').set(auth(token)).send({
+      title: 'Cloud View Stay', type: 'homestay', description: 'A quiet stay above the tea gardens.', location: 'Mirik', price: 1800,
+    });
+    expect(created.status).toBe(200);
+
+    const feed = await request(app).get('/api/posts');
+    const launch = feed.body.posts.find((p: { kind: string }) => p.kind === 'listing_published');
+    expect(launch).toMatchObject({ body: 'New on aangan: Cloud View Stay', listing: { id: created.body.item.id, location: 'Mirik' } });
+    expect((await request(app).patch(`/api/posts/${launch.id}`).set(auth(token)).send({ body: 'Changed' })).status).toBe(403);
+    expect((await request(app).delete(`/api/posts/${launch.id}`).set(auth(token))).status).toBe(403);
+
+    await request(app).patch(`/api/listings/${created.body.item.id}`).set(auth(token)).send({ price: 1900 });
+    const again = await request(app).get('/api/posts');
+    expect(again.body.posts.filter((p: { kind: string }) => p.kind === 'listing_published')).toHaveLength(1);
+  });
+
   it('lets a live host post, and shows it to everyone with the host and listing', async () => {
     const { token, providerId } = await onboardActiveProvider({ name: 'Norbu', verified: true });
     const [listing] = await db.select().from(schema.listings).where(eq(schema.listings.providerId, providerId)).limit(1);

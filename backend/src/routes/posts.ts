@@ -98,14 +98,15 @@ async function ownListing(listingId: unknown, provider: Provider): Promise<{ id:
 type Row = {
   post: Post;
   provider: Pick<Provider, 'id' | 'businessName' | 'businessType' | 'location' | 'images' | 'kycStatus'>;
-  listing: { id: string; title: string; type: string; image: string } | null;
+  listing: { id: string; title: string; type: string; image: string; location: string } | null;
 };
 
 function postOut(r: Row, opts: { includeModeration?: boolean } = {}) {
   return {
     id: r.post.id,
     body: r.post.body,
-    kind: (POST_KINDS as readonly string[]).includes(r.post.kind) ? r.post.kind : 'update',
+    // This server-created kind is intentionally not accepted from POST /posts.
+    kind: ((POST_KINDS as readonly string[]).includes(r.post.kind) || r.post.kind === 'listing_published') ? r.post.kind : 'update',
     photos: r.post.photos || [],
     created_at: r.post.createdAt,
     updated_at: r.post.updatedAt,
@@ -209,6 +210,7 @@ function selectRows() {
         title: schema.listings.title,
         type: schema.listings.type,
         image: schema.listings.image,
+        location: schema.listings.location,
       },
     })
     .from(schema.hostPosts)
@@ -531,6 +533,7 @@ router.delete('/:id/comments/:commentId', authenticateToken, async (req: Request
 router.patch('/:id', authenticateToken, async (req: Request, res: Response) => {
   const [post] = await db.select().from(schema.hostPosts).where(eq(schema.hostPosts.id, routeParam(req, 'id'))).limit(1);
   if (!post || post.userId !== req.user!.id) return res.status(404).json({ detail: 'Post not found' });
+  if (post.kind === 'listing_published') return res.status(403).json({ detail: 'Listing announcements cannot be edited' });
   const provider = await myProvider(req.user!.id);
   if (!provider) return res.status(404).json({ detail: 'Post not found' });
 
@@ -566,6 +569,7 @@ router.delete('/:id', authenticateToken, async (req: Request, res: Response) => 
   if (!post || (post.userId !== req.user!.id && req.user!.role !== 'admin')) {
     return res.status(404).json({ detail: 'Post not found' });
   }
+  if (post.kind === 'listing_published') return res.status(403).json({ detail: 'Listing announcements cannot be deleted' });
   await db.delete(schema.hostPosts).where(eq(schema.hostPosts.id, post.id));
   res.json({ ok: true });
 });

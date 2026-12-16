@@ -710,6 +710,19 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
 
   await db.insert(schema.listings).values(listing);
 
+  // One immutable launch announcement is created with the listing, rather than asking every host
+  // to remember to write one. Draft editorial spots never enter the public feed.
+  const [feedProvider] = await db.select({ id: schema.providers.id, userId: schema.providers.userId })
+    .from(schema.providers).where(eq(schema.providers.id, providerId)).limit(1);
+  if (feedProvider && (type !== SPOT_TYPE || isSpotPublished(storedExtras))) {
+    await db.insert(schema.hostPosts).values({
+      id: uuidv4(), providerId: feedProvider.id, userId: feedProvider.userId,
+      body: `New on aangan: ${listing.title}`,
+      photos: [], listingId: listing.id, kind: 'listing_published',
+      createdAt: listing.createdAt,
+    });
+  }
+
   const listingReturn = {
     id: listing.id,
     title: listing.title,

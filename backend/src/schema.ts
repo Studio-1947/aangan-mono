@@ -628,6 +628,10 @@ export const hostPosts = pgTable('host_posts', {
 }, (t) => ({
   createdIdx: index('host_posts_created_at_idx').on(t.createdAt),
   providerIdx: index('host_posts_provider_id_idx').on(t.providerId),
+  // Launch announcements are fetched with the public feed; this keeps their newest-first slice
+  // small as the normal host-post table grows.
+  listingPublishedIdx: index('host_posts_listing_published_created_at_idx').on(t.createdAt)
+    .where(sql`${t.kind} = 'listing_published'`),
 }));
 
 /** A reader's reaction on a host post: one per person per post (see POST_REACTIONS in routes/posts.ts). */

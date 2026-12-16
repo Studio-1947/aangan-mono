@@ -1,0 +1,2 @@
+-- Snapshot-only reconciliation: 0050_listing_published_feed already creates this index.
+-- Keeping this generated migration empty prevents a duplicate CREATE INDEX on deployed databases.

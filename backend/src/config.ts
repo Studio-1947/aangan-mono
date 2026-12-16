@@ -60,9 +60,20 @@ function requireRealValueInProd(name: string, value: string | undefined, devDefa
 export const PORT = process.env.PORT || 8000;
 
 // Mobile app version policy, served by GET /api/app/version. Below APP_MIN_VERSION the app blocks
-// with "please update"; 0.0.0 (the default) retires nothing.
-export const APP_MIN_VERSION = process.env.APP_MIN_VERSION?.trim() || '0.0.0';
-export const APP_LATEST_VERSION = process.env.APP_LATEST_VERSION?.trim() || APP_MIN_VERSION;
+// with "please update"; 0.0.0 (the default) retires nothing. These are the defaults: the admin
+// panel's "Mobile app release" card overrides them (lib/appRelease.ts). Read on every call, so a
+// test or a restart with a new .env sees the new values.
+export function appReleaseEnvDefault() {
+  const min = process.env.APP_MIN_VERSION?.trim() || '0.0.0';
+  const build = parseInt(process.env.APP_LATEST_BUILD?.trim() || '', 10);
+  return {
+    min_version: min,
+    latest_version: process.env.APP_LATEST_VERSION?.trim() || min,
+    latest_build: Number.isInteger(build) && build > 0 ? build : null,
+    // One change per line; in a one-line .env value, separate the lines with " | ".
+    release_notes: (process.env.APP_RELEASE_NOTES || '').split(' | ').map((l) => l.trim()).filter(Boolean).join('\n'),
+  };
+}
 export const PLAY_STORE_URL =
   process.env.PLAY_STORE_URL?.trim() || 'https://play.google.com/store/apps/details?id=io.aangan.app';
 export const APP_STORE_URL = process.env.APP_STORE_URL?.trim() || '';

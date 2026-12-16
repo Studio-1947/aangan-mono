@@ -112,5 +112,7 @@ describe('app version', () => {
     expect(res.body.min_version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(res.body.latest_version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(res.body.android_url).toContain('io.aangan.app');
+    expect(res.body).toHaveProperty('latest_build');
+    expect(typeof res.body.release_notes).toBe('string');
   });
 });

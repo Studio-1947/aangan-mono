@@ -4,7 +4,8 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { isHostPlanLive } from '../lib/hostPlan';
 
-import { APP_MIN_VERSION, APP_LATEST_VERSION, APP_STORE_URL, PLAY_STORE_URL, VERIFICATION_SUPPORT_PHONE, HOST_GRACE_BOOKINGS, homeDeliveryEnabled, donationsEnabled } from '../config';
+import { appReleaseState } from '../lib/appRelease';
+import { APP_STORE_URL, PLAY_STORE_URL, VERIFICATION_SUPPORT_PHONE, HOST_GRACE_BOOKINGS, homeDeliveryEnabled, donationsEnabled } from '../config';
 import { isMaintenanceOn } from '../lib/siteSettings';
 
 const router = Router();
@@ -16,9 +17,10 @@ const router = Router();
  *     summary: The oldest mobile app version still allowed, and the newest one out
  *     description: >
  *       The app asks on start. Below `min_version` it shows a blocking "please update" screen;
- *       below `latest_version` it may suggest an update. Set with APP_MIN_VERSION and
- *       APP_LATEST_VERSION, so a release that changes prices or an API can retire old builds
- *       without shipping a server change.
+ *       below `latest_version` (or, at the same version, below `latest_build`) it offers the
+ *       update with `release_notes` (one change per line). Set from the admin panel's "Mobile app
+ *       release" card, with APP_MIN_VERSION, APP_LATEST_VERSION, APP_LATEST_BUILD and
+ *       APP_RELEASE_NOTES in .env as the default (lib/appRelease.ts).
  *     tags: [App]
  *     responses:
  *       200:
@@ -48,11 +50,15 @@ router.get('/status', async (_req: Request, res: Response) => {
   });
 });
 
-router.get('/version', (_req: Request, res: Response) => {
-  res.set('Cache-Control', 'public, max-age=300');
+router.get('/version', async (_req: Request, res: Response) => {
+  const release = await appReleaseState();
+  // Short, so a release the admin announces reaches phones within a minute.
+  res.set('Cache-Control', 'public, max-age=60');
   res.json({
-    min_version: APP_MIN_VERSION,
-    latest_version: APP_LATEST_VERSION,
+    min_version: release.min_version,
+    latest_version: release.latest_version,
+    latest_build: release.latest_build,
+    release_notes: release.release_notes,
     android_url: PLAY_STORE_URL,
     ios_url: APP_STORE_URL,
   });

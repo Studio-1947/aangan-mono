@@ -8,6 +8,7 @@ import SmartImg from '@/components/SmartImg';
 import FaceImg from '@/components/FaceImg';
 import PhotoViewer, { type ViewerPhoto } from '@/components/PhotoViewer';
 import Sheet, { SheetHead } from '@/components/listing-detail/Sheet';
+import { canBeVerified } from '@/lib/verified';
 
 /** One badge in the (i) modal: its mark, what it says, and a line under it. */
 function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
@@ -130,6 +131,8 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
   const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
   const typeLabel = t(`categories.${data.type}`, { defaultValue: data.type });
+  // The aangan Verified badge: homestays, drivers and guides only (lib/verified.ts).
+  const verified = data.verified && canBeVerified(data.type);
 
   // The parts of the page the host can order and hide (Customise your page).
   const sections: Record<SiteSection, React.ReactNode> = {
@@ -244,16 +247,16 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="m-0 text-[28px] font-medium leading-[34px] tracking-[-.02em] text-[var(--ink7)]">{data.name || t('miniSite.your_business')}</h1>
             {/* A blue tick once aangan has checked the documents, and Member while the paid plan is live. */}
-            {data.verified && (
+            {verified && (
               <span title={t('miniSite.verified_title')} data-testid="badge-verified" className="inline-flex items-center text-sky-500">
                 <SealCheck size={24} weight="fill" aria-hidden="true" />
-                <span className="sr-only">{t('miniSite.docs_verified')}</span>
+                <span className="sr-only">{t('kyc.aangan_verified', 'aangan Verified')}</span>
               </span>
             )}
             {data.member && (
               <Status tone="info" data-testid="badge-member"><CrownSimple size={14} weight="fill" aria-hidden="true" /> {t('miniSite.member')}</Status>
             )}
-            {(data.verified || data.member) && (
+            {(verified || data.member) && (
               <button type="button" onClick={() => setBadgeInfo(true)} aria-haspopup="dialog"
                 aria-label={t('miniSite.badges_info')} title={t('miniSite.badges_info')} data-testid="badge-info"
                 className="grid h-8 w-8 place-items-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink-strong)]">
@@ -287,10 +290,10 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
 
       {/* The (i): a modal, so opening it doesn't push the page down. The host reads about their own
           badges; a traveller reads what the badges say about this host. */}
-      {badgeInfo && (data.verified || data.member) && (
+      {badgeInfo && (verified || data.member) && (
         <Sheet onClose={() => setBadgeInfo(false)} labelledBy={infoId} testid="badge-info-panel" closeTestid="badge-info-close">
           <SheetHead id={infoId} title={t('miniSite.badges_info')} />
-          {data.verified && (
+          {verified && (
             <BadgeLine icon={<SealCheck size={20} weight="fill" className="text-sky-500" />}
               title={t(ownerView ? 'miniSite.badge_own_verified' : 'miniSite.badge_guest_verified')}
               body={t(ownerView ? 'miniSite.badge_own_verified_body' : 'miniSite.badge_guest_verified_body')} />

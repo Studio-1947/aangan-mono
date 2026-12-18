@@ -437,7 +437,8 @@
     "tryAgain": "আবার চেষ্টা করুন",
     "notActiveYet": "আপনার ব্যবসার রেজিস্ট্রেশন সম্পূর্ণ ও সক্রিয় হলে KYC যাচাই করা যাবে। এই অংশটি খুলতে অনবোর্ডিং শেষ করুন।",
     "verifyProgress": "যাচাই টিক পাওয়ার অগ্রগতি",
-    "docs_verified": "নথি যাচাই করা"
+    "docs_verified": "নথি যাচাই করা",
+    "aangan_verified": "aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "ঠিকানা বা ল্যান্ডমার্ক খুঁজুন…",
@@ -1030,7 +1031,8 @@
     "none_filtered": "এই ফিল্টারে কিছু মেলেনি।",
     "free_entry": "বিনামূল্যে প্রবেশ",
     "paid_entry": "টিকিটে প্রবেশ",
-    "applied": "চালু ফিল্টার"
+    "applied": "চালু ফিল্টার",
+    "verified_only": "শুধু যাচাইকৃত"
   },
   "notes": {
     "title": "নোটিফিকেশন",

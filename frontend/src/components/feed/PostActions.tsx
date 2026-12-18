@@ -12,6 +12,7 @@ import {
 } from '@/lib/posts';
 import { timeAgo } from '@/lib/timeAgo';
 import { Button, IconButton } from '@/components/ag';
+import { canBeVerified } from '@/lib/verified';
 
 /** A line-art smiley in the prototype's icon style (its set has none): opens the reaction picker. */
 const SMILEY = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01';
@@ -188,7 +189,7 @@ export function PostViewer({ post, engagement, onEngagement, onClose, focusComme
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <Link to={`/business/${post.host.provider_id}`} onClick={onClose} className="font-medium text-[var(--ink-strong)] truncate hover:underline">{post.host.name}</Link>
-              {post.host.verified && <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('feed.verified_host')} />}
+              {post.host.verified && canBeVerified(post.host.type) && <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />}
             </div>
             <div className="ag-small truncate">{post.host.location} · {timeAgo(post.created_at, i18n.language, t)}</div>
           </div>

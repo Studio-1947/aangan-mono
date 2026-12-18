@@ -437,7 +437,8 @@
     "tryAgain": "फिर से कोशिश करें",
     "notActiveYet": "आपके व्यापार का पंजीकरण पूरा और सक्रिय होने पर KYC सत्यापन उपलब्ध होगा। यह सेक्शन खोलने के लिए ऑनबोर्डिंग पूरी करें।",
     "verifyProgress": "सत्यापित टिक पाने की प्रगति",
-    "docs_verified": "दस्तावेज़ सत्यापित"
+    "docs_verified": "दस्तावेज़ सत्यापित",
+    "aangan_verified": "aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "पता या लैंडमार्क खोजें…",
@@ -1030,7 +1031,8 @@
     "none_filtered": "इन फ़िल्टर से कुछ नहीं मिला।",
     "free_entry": "मुफ़्त प्रवेश",
     "paid_entry": "टिकट वाला प्रवेश",
-    "applied": "चालू फ़िल्टर"
+    "applied": "चालू फ़िल्टर",
+    "verified_only": "केवल सत्यापित"
   },
   "notes": {
     "title": "सूचनाएँ",

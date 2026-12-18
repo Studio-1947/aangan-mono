@@ -3,6 +3,7 @@ import { Router, Request, Response } from 'express';
 import { listExtras } from '../lib/listingContact';
 import { maxGuestsFor } from '../lib/bookingRules';
 import { ratingsForListings } from '../lib/listingRatings';
+import { isAanganVerified, providerIsVerified } from '../lib/aanganVerified';
 import { v4 as uuidv4 } from 'uuid';
 import { db, schema } from '../db';
 import { eq, and, desc, inArray } from 'drizzle-orm';
@@ -101,7 +102,8 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
         created_at: l.createdAt,
         rating: rating?.average ?? 0,
         review_count: rating?.count ?? 0,
-        provider_verified: provider?.kycStatus === 'verified' && provider?.status === 'active',
+        provider_verified: providerIsVerified(provider),
+        aangan_verified: isAanganVerified(l.type, provider),
         host: hostCard(provider?.extras, l.extras),
       };
     });

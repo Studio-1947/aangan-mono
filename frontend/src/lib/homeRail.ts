@@ -40,3 +40,18 @@ export function pickRail<T extends Railable>(
   const rest = items.filter((it) => !freshIds.has(it.id));
   return { items: [...fresh, ...rest].slice(0, Math.max(0, n)), fresh: freshIds };
 }
+
+/**
+ * A host rail with the aangan Verified listings leading (lib/verified.ts), then the new and the rest
+ * as pickRail gives them. The rail never grows past `n`. The mobile app's Home does the same.
+ */
+export function pickVerifiedRail<T extends Railable>(
+  items: T[],
+  n: number,
+  isVerified: (it: T) => boolean,
+  opts: { now?: number; days?: number; reserve?: number } = {},
+): { items: T[]; fresh: Set<T['id']> } {
+  const verified = items.filter(isVerified).slice(0, Math.max(0, n));
+  const picked = pickRail(items.filter((it) => !isVerified(it)), n - verified.length, opts);
+  return { items: [...verified, ...picked.items], fresh: picked.fresh };
+}

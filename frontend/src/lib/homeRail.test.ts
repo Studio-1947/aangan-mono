@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNewListing, pickRail } from './homeRail';
+import { isNewListing, pickRail, pickVerifiedRail } from './homeRail';
 
 const NOW = Date.parse('2026-11-19T12:00:00Z');
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
@@ -51,5 +51,23 @@ describe('pickRail', () => {
   it('handles a short feed', () => {
     expect(pickRail([newShop], 9, { now: NOW }).items).toEqual([newShop]);
     expect(pickRail([], 9, { now: NOW }).items).toEqual([]);
+  });
+});
+
+describe('pickVerifiedRail', () => {
+  const old = Array.from({ length: 4 }, (_, i) => ({ id: `old${i}`, created_at: daysAgo(60 + i) }));
+  const newShop = { id: 'new', created_at: daysAgo(1) };
+  const v = (id: string) => ({ id, created_at: daysAgo(100), aangan_verified: true });
+  const isV = (it: object) => (it as { aangan_verified?: boolean }).aangan_verified === true;
+
+  it('puts aangan Verified listings first, then the new one, then the rest', () => {
+    const { items, fresh } = pickVerifiedRail([...old.slice(0, 3), v('v1'), newShop, v('v2')], 5, isV, { now: NOW });
+    expect(items.map((x) => x.id)).toEqual(['v1', 'v2', 'new', 'old0', 'old1']);
+    expect([...fresh]).toEqual(['new']);
+  });
+
+  it('never grows past n, even with more verified listings than slots', () => {
+    const many = Array.from({ length: 6 }, (_, i) => v(`v${i}`));
+    expect(pickVerifiedRail([...many, newShop], 4, isV, { now: NOW }).items.map((x) => x.id)).toEqual(['v0', 'v1', 'v2', 'v3']);
   });
 });

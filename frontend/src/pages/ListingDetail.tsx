@@ -37,6 +37,7 @@ import { BusinessBrowseNote, useSwitchPrompt } from '@/components/TravellerOnly'
 import { stayPrice } from '@/lib/stayPrice';
 import { cafeForTwo } from '@/lib/cafePrice';
 import { useCrumbTitle } from '@/components/PageBack';
+import { showsVerified } from '@/lib/verified';
 
 /**
  * Public listing page, laid out as the prototype's item view: photo, photo strip, name, place,
@@ -324,7 +325,7 @@ export default function ListingDetail() {
         {item.type === 'homestay' && host.known && <HostSection item={item} host={host} personSrc={personSrc} />}
         {item.type === 'driver' && <DriverSection item={item} personSrc={listingImage(item, 600, 600)} />}
         {item.type === 'guide' && <GuideSection item={item} photo={host.avatar || listingImage(item, 600, 600)} />}
-        {(item.type === 'cafe' || item.type === 'shop') && <OwnerSection item={item} verified={!!item.provider_verified} />}
+        {(item.type === 'cafe' || item.type === 'shop') && <OwnerSection item={item} verified={showsVerified(item)} />}
 
         {item.type === 'homestay' && (
           <RoomsFoodSection

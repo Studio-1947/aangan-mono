@@ -437,7 +437,8 @@
     "tryAgain": "फेरि प्रयास गर्नुहोस्",
     "notActiveYet": "तपाईंको व्यवसाय दर्ता पूरा र सक्रिय भएपछि KYC प्रमाणीकरण उपलब्ध हुनेछ। यो खण्ड अनलक गर्न अनबोर्डिङ पूरा गर्नुहोस्।",
     "verifyProgress": "सत्यापित टिक पाउने प्रगति",
-    "docs_verified": "कागजात प्रमाणित"
+    "docs_verified": "कागजात प्रमाणित",
+    "aangan_verified": "aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "ठेगाना वा ल्यान्डमार्क खोज्नुहोस्…",
@@ -1030,7 +1031,8 @@
     "none_filtered": "यी फिल्टरमा केही भेटिएन।",
     "free_entry": "निःशुल्क प्रवेश",
     "paid_entry": "टिकट लाग्ने प्रवेश",
-    "applied": "लागू फिल्टर"
+    "applied": "लागू फिल्टर",
+    "verified_only": "प्रमाणित मात्र"
   },
   "notes": {
     "title": "सूचनाहरू",

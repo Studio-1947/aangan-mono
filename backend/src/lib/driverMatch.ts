@@ -274,8 +274,9 @@ export function rankDrivers<T extends DriverRow>(
 }
 
 /**
- * A driver's standing, for the order within a distance band: rating (counted fully from five
- * reviews), verified and active, and routes or areas actually filled in.
+ * A driver's standing, for the order within a distance band: aangan Verified first (verified and
+ * active; worth more than any rating, so verified drivers lead their band), then rating (counted
+ * fully from five reviews), and routes or areas actually filled in.
  */
 export function driverQuality(
   l: DriverRow,
@@ -284,7 +285,7 @@ export function driverQuality(
 ): number {
   const stars = rating && rating.count > 0 ? (rating.average / 5) * Math.min(rating.count, 5) / 5 : 0;
   const listed = driverRoutes(l).length > 0 || driverAreas(l).length > 0 ? 0.3 : 0;
-  return stars * 2 + (verified ? 1 : 0) + listed;
+  return (verified ? 10 : 0) + stars * 2 + listed;
 }
 
 /** Read the ride-search query parameters (all optional). Errors name the bad parameter. */

@@ -6,6 +6,7 @@ import { Box, SecHead, Status } from '@/components/ag';
 import { Section, PriceRow, PersonCard, MiniCard } from './primitives';
 import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
 import PhotoViewer from '@/components/PhotoViewer';
+import { showsVerified } from '@/lib/verified';
 
 /**
  * Sections for what hosts fill in on their business profile (backend lib/hostProfile.ts): the
@@ -58,7 +59,7 @@ export function GuideSection({ item, photo }: { item: any; photo?: string }) {
   ];
   return (
     <PersonCard testid="detail-guide" title={t('detail.meet_guide')} name={e.host_name || item.title} photo={photo}
-      verified={!!item.provider_verified} place={item.location} chips={chips} bio={e.host_bio}>
+      verified={showsVerified(item)} place={item.location} chips={chips} bio={e.host_bio}>
       {seasons.length > 0 && (
         <Line icon="hourglass">
           {t('profile.seasons_label')}: {seasons.map((s) => t(`profile.season_${s}`, { defaultValue: s })).join(', ')}
@@ -243,7 +244,7 @@ export function DriverSection({ item, personSrc }: { item: any; personSrc?: stri
     e.gender ? t(`profile.gender_${e.gender}`, { defaultValue: e.gender }) : '',
   ].filter(Boolean) as string[];
   return (
-    <PersonCard testid="detail-driver" title={t('detail.meet_driver')} name={item.title} photo={personSrc} verified={!!item.provider_verified}
+    <PersonCard testid="detail-driver" title={t('detail.meet_driver')} name={item.title} photo={personSrc} verified={showsVerified(item)}
       place={item.location} chips={chips} bio={e.host_bio || undefined}>
       <HostFacts extras={e} noLanguages />
     </PersonCard>

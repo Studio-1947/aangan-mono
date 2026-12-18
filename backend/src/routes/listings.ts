@@ -23,6 +23,7 @@ import { checkNameLike } from '../lib/contentRules';
 import { listingCover } from '../lib/listingCover';
 import { openBookingsFor } from '../lib/accountCleanup';
 import { ratingsForListings } from '../lib/listingRatings';
+import { VERIFIED_TYPES, aanganVerifiedSql, isAanganVerified, providerIsVerified } from '../lib/aanganVerified';
 import { listingTypeFields } from '../lib/hostProfile';
 import { checkLocation, LocationCheckError, listingStamp } from '../lib/locationCheck';
 import { cleanAreas, driverQuality, rankDrivers, readDriverQuery, type TripMatch } from '../lib/driverMatch';
@@ -209,6 +210,12 @@ const router = Router();
  *         name: within
  *         schema: { type: number }
  *         description: Drivers only, with near_lat/near_lng. Only drivers within this many km.
+ *       - in: query
+ *         name: verified
+ *         schema: { type: string, enum: ['1'] }
+ *         description: >
+ *           Only aangan Verified listings (homestays, drivers and guides whose host's documents are
+ *           approved). Without it, browsing lists aangan Verified listings first.
  *     responses:
  *       200:
  *         description: Matching listings
@@ -310,6 +317,10 @@ router.get('/', async (req: Request, res: Response) => {
       )`);
     }
   }
+  // "Verified only": the listings that carry the aangan Verified badge (lib/aanganVerified.ts).
+  if (req.query.verified === '1' || req.query.verified === 'true') {
+    conditions.push(aanganVerifiedSql());
+  }
   // A search reads the words (lib/search.ts): kind of place, budget, each word on its own, local
   // spellings and typos, best match first. It ranks every visible listing of the type, then pages.
   const term = typeof q === 'string' ? q.trim().slice(0, 120) : '';
@@ -333,7 +344,7 @@ router.get('/', async (req: Request, res: Response) => {
         cacheKey: `${type}|${availableOn || ''}`,
         boostFor: async (found) => {
           const visible = await providerFlags(found.map((i) => i.providerId));
-          return (l) => (visible.get(l.providerId) ? 0.5 : 0);
+          return (l) => (visible.get(l.providerId) && VERIFIED_TYPES.includes(l.type) ? 0.5 : 0);
         },
       });
       rows = ranked.results.map((r) => r.item);
@@ -363,7 +374,7 @@ router.get('/', async (req: Request, res: Response) => {
       // A small lift for verified, active hosts; never enough to beat a better match.
       boostFor: async (rows) => {
         const visible = await providerFlags(rows.map((i) => i.providerId));
-        return (l) => (visible.get(l.providerId) ? 0.5 : 0);
+        return (l) => (visible.get(l.providerId) && VERIFIED_TYPES.includes(l.type) ? 0.5 : 0);
       },
     });
     total = ranked.results.length;
@@ -371,14 +382,15 @@ router.get('/', async (req: Request, res: Response) => {
     search = ranked.interpretation;
   } else {
     // The spots feed is curated, so it follows the admin's own order (featured first, then
-    // the manual sort order). Every other type is oldest first. Both end on the id, so the
-    // order is total and paging with offset never repeats or skips a row.
+    // the manual sort order). Every other type puts aangan Verified listings first, then oldest
+    // first. Both end on the id, so the order is total and paging with offset never repeats or
+    // skips a row.
     const where = and(...conditions);
     const [counted] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.listings).where(where);
     total = counted?.n ?? 0;
     const order = type === SPOT_TYPE
       ? [...spotOrdering(), asc(schema.listings.id)]
-      : [asc(schema.listings.createdAt), asc(schema.listings.id)];
+      : [sql`${aanganVerifiedSql()} desc`, asc(schema.listings.createdAt), asc(schema.listings.id)];
     items = await db.select().from(schema.listings).where(where).orderBy(...order).limit(limit).offset(offset);
   }
   // No next page past the offset cap: a request there would be clamped back and repeat this one.
@@ -416,7 +428,9 @@ router.get('/', async (req: Request, res: Response) => {
       review_count: rating?.count ?? 0,
       // Verified badge must never show for a provider an admin has suspended (flipped off
       // "active"), even if their kycStatus was previously computed as "verified".
-      provider_verified: provider?.kycStatus === 'verified' && provider?.status === 'active',
+      provider_verified: providerIsVerified(provider),
+      // The aangan Verified badge: a verified host on a homestay, driver or guide (lib/aanganVerified.ts).
+      aangan_verified: isAanganVerified(item.type, provider),
       // "Hosted by" on every card: the host's name and photo only (lib/hostCard.ts).
       host: hostCard(provider?.extras, item.extras),
       // A ride search: how this driver fits the trip, and km (straight line) from the search's
@@ -435,7 +449,7 @@ async function providerFlags(ids: string[]): Promise<Map<string, boolean>> {
   if (!unique.length) return new Map();
   const rows = await db.select({ id: schema.providers.id, kycStatus: schema.providers.kycStatus, status: schema.providers.status })
     .from(schema.providers).where(inArray(schema.providers.id, unique));
-  return new Map(rows.map((p) => [p.id, p.kycStatus === 'verified' && p.status === 'active']));
+  return new Map(rows.map((p) => [p.id, providerIsVerified(p)]));
 }
 
 /**
@@ -558,7 +572,8 @@ router.get('/:id', async (req: Request, res: Response) => {
     provider_phone_locked: !phoneVisible && Boolean(provider?.contactPhone),
     // Verified badge must never show for a provider an admin has suspended (flipped off
     // "active"), even if their kycStatus was previously computed as "verified".
-    provider_verified: provider?.kycStatus === 'verified' && provider?.status === 'active',
+    provider_verified: providerIsVerified(provider),
+    aangan_verified: isAanganVerified(item.type, provider),
     // Only ever true for the host's own view of a listing travellers cannot see yet.
     not_live: notLive,
     // The host's own page (aanganerp.in/<type>/<slug>) and their two marks.

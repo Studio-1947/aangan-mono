@@ -11,6 +11,7 @@ import { isListingGracePaused, isListingPlanLapsed } from '../lib/listingPlan';
 import { GRACE_PAUSED_CODE, GRACE_PAUSED_DETAIL, noteGraceProgress } from '../lib/hostGrace';
 import { isPlausiblePhone } from '../lib/phone';
 import { homeDeliveryEnabled } from '../config';
+import { isListingHidden } from '../lib/listingHidden';
 
 const router = Router();
 
@@ -46,7 +47,7 @@ router.post('/', authenticateToken, requireTravellerMode, rateLimiter(20, 60 * 6
   if (!['cafe', 'shop'].includes(listing.type) || listing.extras?.home_delivery !== true) {
     return res.status(400).json({ detail: 'This place does not offer home delivery' });
   }
-  if (isListingPlanLapsed(listing)) return res.status(409).json({ detail: 'This place is not taking requests right now' });
+  if (isListingPlanLapsed(listing) || isListingHidden(listing)) return res.status(409).json({ detail: 'This place is not taking requests right now' });
   if (await isListingGracePaused(listing.id)) return res.status(409).json({ detail: GRACE_PAUSED_DETAIL, code: GRACE_PAUSED_CODE });
   if (listing.extras?.available === false) return res.status(409).json({ detail: 'This place is not taking requests right now', code: 'unavailable' });
 

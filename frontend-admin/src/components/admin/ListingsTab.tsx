@@ -1,17 +1,22 @@
+import type { ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
+import { ListHeader } from '@/components/Filters';
 
 interface ListingsTabProps {
   listings: any[];
   onDeleteListing: (listingId: string, title: string) => Promise<void>;
+  /** The search box for the list heading. */
+  search?: ReactNode;
 }
 
 /**
  * ListingsTab displays spots, homestays, driver hires, cafes, and shops,
  * with active controls to delete spam or incorrect content.
  */
-export default function ListingsTab({ listings, onDeleteListing }: ListingsTabProps) {
+export default function ListingsTab({ listings, onDeleteListing, search }: ListingsTabProps) {
   return (
     <div className="mist-panel overflow-hidden border border-[var(--line)]">
+      <ListHeader title="Services" count={listings.length}>{search}</ListHeader>
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -50,7 +55,7 @@ export default function ListingsTab({ listings, onDeleteListing }: ListingsTabPr
                 <td className="p-4 text-xs text-ink-soft">{lst.location}</td>
 
                 {/* Price tag */}
-                <td className="p-4 font-bold text-pine">₹{lst.price}</td>
+                <td className="p-4 font-bold text-ink">₹{lst.price}</td>
 
                 {/* Actions */}
                 <td className="p-4 text-center">
@@ -67,7 +72,7 @@ export default function ListingsTab({ listings, onDeleteListing }: ListingsTabPr
           </tbody>
         </table>
         {listings.length === 0 && (
-          <div className="p-8 text-center text-ink-soft">No active listings found. Seed listing content.</div>
+          <div className="p-8 text-center text-ink-soft">No services match.</div>
         )}
       </div>
     </div>

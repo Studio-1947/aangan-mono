@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
+import { ListHeader } from '@/components/Filters';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -6,6 +7,10 @@ interface BookingsTabProps {
   bookings: any[];
   /** Reload after the team accepts or cancels a booking. */
   onChanged?: () => void;
+  /** Status to open on, e.g. from a Booking analytics card. */
+  initialFilter?: string | null;
+  /** The search box for the list heading. */
+  search?: React.ReactNode;
 }
 
 type Filter = 'all' | 'waiting' | 'accepted' | 'confirmed' | 'cancelled';
@@ -21,7 +26,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 function statusOf(bk: any): { label: string; cls: string } {
   if (bk.awaitingHost) return { label: 'waiting for host', cls: 'bg-gold/15 text-gold-dark' };
   if (bk.status === 'confirmed') return { label: 'confirmed', cls: 'bg-pine/10 text-pine' };
-  if (bk.status === 'accepted') return { label: 'accepted, guest to confirm', cls: 'bg-emerald-50 text-emerald-700' };
+  if (bk.status === 'accepted') return { label: 'accepted, guest to confirm', cls: 'bg-pine/10 text-pine-dark' };
   if (bk.status === 'cancelled') return { label: 'cancelled', cls: 'bg-flag/10 text-flag' };
   return { label: bk.status?.replace('_', ' '), cls: 'bg-gold/10 text-gold-dark' };
 }
@@ -31,8 +36,9 @@ function statusOf(bk: any): { label: string; cls: string } {
  * accept a request that is waiting (board: "Waiting for approval"), or cancel a booking
  * (the server refunds anything paid for it).
  */
-export default function BookingsTab({ bookings, onChanged }: BookingsTabProps) {
-  const [filter, setFilter] = useState<Filter>('all');
+export default function BookingsTab({ bookings, onChanged, initialFilter, search }: BookingsTabProps) {
+  const [filter, setFilter] = useState<Filter>(
+    FILTERS.some((f) => f.key === initialFilter) ? (initialFilter as Filter) : 'all');
   const [busy, setBusy] = useState<string | null>(null);
   const [askCancel, setAskCancel] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -63,7 +69,7 @@ export default function BookingsTab({ bookings, onChanged }: BookingsTabProps) {
         {FILTERS.map(({ key, label }) => (
           <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
             data-testid={`bookings-filter-${key}`}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${filter === key ? 'bg-ink text-white border-ink' : 'border-[var(--line)] text-ink-soft hover:text-ink'}`}>
+            className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${filter === key ? 'bg-primary text-primary-fg border-primary' : 'border-[var(--line)] text-ink-soft hover:text-ink'}`}>
             {label}{key === 'waiting' && waitingCount ? ` (${waitingCount})` : ''}
           </button>
         ))}
@@ -71,6 +77,7 @@ export default function BookingsTab({ bookings, onChanged }: BookingsTabProps) {
       {error && <p className="text-sm font-semibold text-flag">{error}</p>}
 
       <div className="mist-panel overflow-hidden border border-[var(--line)]">
+        <ListHeader title="Booking requests" count={shown.length}>{search}</ListHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -95,7 +102,7 @@ export default function BookingsTab({ bookings, onChanged }: BookingsTabProps) {
                     </td>
                     <td className="p-4">
                       <div className="font-semibold">{bk.guestName || '—'}</div>
-                      {bk.guestPhone && <a href={`tel:${bk.guestPhone}`} className="text-xs text-pine font-semibold">{bk.guestPhone}</a>}
+                      {bk.guestPhone && <a href={`tel:${bk.guestPhone}`} className="text-xs text-ink underline underline-offset-2 font-semibold">{bk.guestPhone}</a>}
                     </td>
                     <td className="p-4 text-xs text-ink-soft">
                       {bk.checkIn ? `${bk.checkIn}${bk.checkOut ? ` to ${bk.checkOut}` : ''}` : 'N/A'}

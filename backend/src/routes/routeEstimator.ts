@@ -9,6 +9,7 @@ import { kmBetween, latLng, placeFor, type LatLng } from '../lib/places';
 import { driverKm, SERVE_KM, tripMatch } from '../lib/driverMatch';
 import { roadBetween } from '../lib/osrm';
 import { hillHours, modelFares, roadKmFromStraight } from '../lib/fareModel';
+import { listingShownSql } from '../lib/listingHidden';
 
 const router = Router();
 
@@ -229,7 +230,7 @@ router.get('/estimate', async (req: Request, res: Response) => {
     const drivers = await db
       .select({ title: listings.title, location: listings.location, latitude: listings.latitude, longitude: listings.longitude, extras: listings.extras })
       .from(listings)
-      .where(and(eq(listings.type, 'driver'), listingPlanVisibility()));
+      .where(and(eq(listings.type, 'driver'), listingPlanVisibility(), listingShownSql()));
     const fromName = fromHub ? HUB_LABEL[fromHub] : shortName(from);
     const toName = toHub ? HUB_LABEL[toHub] : shortName(to);
     const pickupPt = fromPt ?? (fromHub ? HUB_POINT[fromHub] : null);

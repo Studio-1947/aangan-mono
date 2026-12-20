@@ -6,6 +6,7 @@ import { isListingPlanLapsed } from './listingPlan';
 import { pagePath } from './providerSlug';
 import { homeDeliveryEnabled } from '../config';
 import { siteOf, themeOf } from './hostProfile';
+import { isListingHidden } from './listingHidden';
 
 type Provider = typeof schema.providers.$inferSelect;
 type Viewer = { id: string; role: string } | null;
@@ -114,7 +115,7 @@ export async function buildHostPage(provider: Provider, viewer: Viewer) {
         description: l.description,
         extras: listExtras(l.type, l.extras),
         available: (l.extras as Record<string, unknown> | null)?.available !== false,
-        live: !isListingPlanLapsed(l),
+        live: !isListingPlanLapsed(l) && !isListingHidden(l),
         rating: own.length ? Math.round((own.reduce((a, r) => a + r.rating, 0) / own.length) * 10) / 10 : 0,
         review_count: own.length,
       };

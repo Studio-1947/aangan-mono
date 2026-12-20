@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 import api from '@/lib/api';
-import CleanupPanel from './CleanupPanel';
 
 /**
  * Clean-up: the server's maintenance checks, so nobody has to run scripts on the server.
@@ -27,6 +26,10 @@ function Card<T>(props: {
   emptyText: string;
   render: (data: T, reload: () => void) => ReactNode;
   fix?: { label: (data: T) => string; confirm: (data: T) => string; run: () => Promise<string> };
+  /** How many things it found, for the status chip. */
+  found?: (data: T) => number;
+  /** Changes when "Run all checks" is pressed. */
+  runAll?: number;
 }) {
   const [data, setData] = useState<T | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,13 +61,26 @@ function Card<T>(props: {
     }
   };
 
+  const ran = useRef(props.runAll || 0);
+  useEffect(() => {
+    if ((props.runAll || 0) > ran.current) { ran.current = props.runAll || 0; check(); }
+  }, [props.runAll]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const empty = data !== null && props.isEmpty(data);
+  const n = data !== null && props.found ? props.found(data) : null;
+  const chip = busy ? { t: 'Checking…', c: 'bg-mist text-ink-soft' }
+    : data === null ? { t: 'Not checked yet', c: 'bg-mist text-ink-soft' }
+      : empty ? { t: 'All good', c: 'bg-pine/10 text-pine-dark' }
+        : { t: n !== null ? `${n} found` : 'Needs a look', c: 'bg-gold/15 text-gold-dark' };
   return (
-    <div className="mist-panel border border-[var(--line)] p-5 space-y-3">
+    <div className="rounded-2xl border border-[var(--line)] bg-surface p-5 flex flex-col gap-3 min-w-0">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="font-bold text-ink">{props.title}</div>
-          <p className="text-xs text-ink-soft mt-1">{props.about}</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-ink">{props.title}</span>
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${chip.c}`}>{chip.t}</span>
+          </div>
+          <p className="text-xs text-ink-soft mt-1 leading-relaxed">{props.about}</p>
         </div>
         <button
           onClick={check}
@@ -85,7 +101,7 @@ function Card<T>(props: {
         <button
           onClick={fix}
           disabled={busy}
-          className="min-h-[44px] px-4 rounded-lg bg-[#1F6656] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+          className="min-h-[44px] px-4 rounded-lg bg-primary text-primary-fg text-xs font-bold disabled:opacity-40 cursor-pointer"
         >
           {props.fix.label(data)}
         </button>
@@ -167,18 +183,17 @@ function ContentRow({ item, onDone }: { item: ContentItem; onDone: () => void })
   );
 }
 
-export default function MaintenanceTab({ onChanged }: { onChanged: () => void }) {
+export default function MaintenanceTab({ onChanged, runAll = 0 }: { onChanged: () => void; runAll?: number }) {
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-ink-soft">
-        Each check only looks until you press its button. Take a database backup before a big clean-up.
-      </p>
+    <div className="grid gap-4 grid-cols-1 lg:grid-cols-2 items-start">
 
       <Card<{ count: number; changes: PhotoChange[] }>
         title="Broken photo addresses"
         about="Photos saved with the old domain (1darjeeling.in) or a garbled address. Repairing points them at aanganerp.in."
         load={async () => (await api.get('/admin/maintenance/photos')).data}
         isEmpty={(d) => d.count === 0}
+        found={(d) => d.count}
+        runAll={runAll}
         emptyText="Every photo address is correct."
         render={(d) => (
           <ul className="text-xs text-ink divide-y divide-[var(--line)] max-h-64 overflow-auto">
@@ -203,6 +218,8 @@ export default function MaintenanceTab({ onChanged }: { onChanged: () => void })
         about="Sample homestays, drivers, shops and cafés from the old Seed button (Mist & Pine Homestay, Glenary's...). Spots, events and nature entries are never touched."
         load={async () => (await api.get('/admin/maintenance/demo')).data}
         isEmpty={(d) => !d.remove.length && !d.booked.length && !d.adminOwned.length && !d.stockPhotos.length}
+        found={(d) => d.remove.length + d.booked.length + d.adminOwned.length + d.stockPhotos.length}
+        runAll={runAll}
         emptyText="No demo businesses left."
         render={(d) => (
           <div className="space-y-3">
@@ -228,6 +245,8 @@ export default function MaintenanceTab({ onChanged }: { onChanged: () => void })
         about="Listings with names like &quot;D&quot; or places like &quot;asdasd&quot;, no price or no photo; keyboard-mash feed posts; reviews that are only a referral code."
         load={async () => (await api.get('/admin/maintenance/content')).data}
         isEmpty={(d) => d.items.length === 0}
+        found={(d) => d.items.length}
+        runAll={runAll}
         emptyText="Nothing looks like test content."
         render={(d) => (
           <ul className="text-sm divide-y divide-[var(--line)]">
@@ -243,6 +262,8 @@ export default function MaintenanceTab({ onChanged }: { onChanged: () => void })
         about="Photos and documents in storage that nothing in the database refers to any more, for example from deleted accounts. A file counts as in use if any record mentions it."
         load={async () => (await api.get('/admin/maintenance/storage')).data}
         isEmpty={(d) => d.unused_total === 0}
+        found={(d) => d.unused_total}
+        runAll={runAll}
         emptyText="Every stored file is in use."
         render={(d) => (
           <ul className="text-xs text-ink space-y-1">
@@ -263,8 +284,6 @@ export default function MaintenanceTab({ onChanged }: { onChanged: () => void })
           },
         }}
       />
-
-      <CleanupPanel onDone={onChanged} />
     </div>
   );
 }

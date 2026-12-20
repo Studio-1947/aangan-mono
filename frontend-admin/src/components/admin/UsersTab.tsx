@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
 import { Check, X, Trash2, Users as UsersIcon, Store } from 'lucide-react';
 
 import TravellerDrawer from './TravellerDrawer';
@@ -9,13 +10,18 @@ interface UsersTabProps {
   onToggleProviderStatus: (providerId: string, currentStatus: string) => Promise<void>;
   /** Called after a bulk clean-up so the lists reload. */
   onCleaned?: () => void;
+  /** The search box for the list heading. */
+  search?: ReactNode;
+  /** Show one list only, without the switch (Travellers page, Hosts page). */
+  only?: 'individuals' | 'businesses';
 }
 
 /**
  * UsersTab displays registered system users and businesses split into dedicated sections.
  */
-export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, onCleaned }: UsersTabProps) {
-  const [subTab, setSubTab] = useState<'individuals' | 'businesses'>('individuals');
+export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, onCleaned, search, only }: UsersTabProps) {
+  const [picked, setSubTab] = useState<'individuals' | 'businesses'>('individuals');
+  const subTab = only || picked;
   // The traveller whose full profile and dashboard is open in the side drawer.
   const [open, setOpen] = useState<any | null>(null);
 
@@ -28,8 +34,9 @@ export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, 
       {open && <TravellerDrawer key={open.id} user={open} onClose={() => setOpen(null)} onChanged={onCleaned} />}
       {/* Delete-all lives only in the Clean-up tab, away from the everyday user list. */}
 
-      {/* Segmented Control / Sub-tabs Switcher */}
-      <div className="inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]">
+      {/* List heading: which list, and search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      {only ? <div className="text-sm font-semibold text-ink">{only === 'individuals' ? 'All travellers' : 'All hosts'} <span className="ml-1 text-xs font-normal text-ink-soft tabular-nums">{only === 'individuals' ? individuals.length : businesses.length}</span></div> : <div className="inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]">
         <button
           onClick={() => setSubTab('individuals')}
           className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
@@ -52,6 +59,8 @@ export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, 
           <Store size={14} />
           Businesses ({businesses.length})
         </button>
+      </div>}
+      {search}
       </div>
 
       {/* Panels */}
@@ -156,7 +165,9 @@ export default function UsersTab({ users, onDeleteUser, onToggleProviderStatus, 
                     {/* Business Name / Status */}
                     <td className="p-4">
                       <div>
-                        <div className="font-bold text-ink">{usr.businessName || 'No Business Profile'}</div>
+                        {usr.providerId
+                          ? <Link to={`/hosts/${usr.providerId}`} className="font-bold text-ink underline-offset-2 hover:underline">{usr.businessName || 'No Business Profile'}</Link>
+                          : <div className="font-bold text-ink">{usr.businessName || 'No Business Profile'}</div>}
                         {usr.providerId && (
                           <div className="mt-1 flex items-center gap-1.5">
                             <span className={`inline-block w-1.5 h-1.5 rounded-full ${usr.providerStatus === 'active' ? 'bg-pine' : 'bg-gold'}`} />

@@ -76,7 +76,7 @@ function PassControls({ userId, expiresAt, onChanged }: { userId: string; expire
         <div className="flex flex-wrap gap-2">
           {!lifetime && (
             <button type="button" onClick={() => setMode('give')} data-testid="pass-give"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pine text-white text-sm font-bold btn-hover">
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-primary-fg text-sm font-bold btn-hover">
               <Gift size={14} /> Give pass
             </button>
           )}
@@ -131,7 +131,7 @@ function PassControls({ userId, expiresAt, onChanged }: { userId: string; expire
               Cancel
             </button>
             <button type="button" onClick={submit} disabled={busy || !ready} data-testid="pass-confirm"
-              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-sm font-bold btn-hover disabled:opacity-50 disabled:cursor-not-allowed ${mode === 'end' ? 'bg-flag' : 'bg-pine'}`}>
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-sm font-bold btn-hover disabled:opacity-50 disabled:cursor-not-allowed ${mode === 'end' ? 'bg-flag' : 'bg-primary !text-primary-fg'}`}>
               {busy ? <Loader2 size={14} className="animate-spin" /> : null}
               {mode === 'end' ? 'End pass' : 'Give pass'}
             </button>
@@ -192,7 +192,7 @@ export default function TravellerDrawer({ user, onClose, onChanged }: { user: an
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <aside className="relative w-full max-w-md h-full bg-white shadow-2xl overflow-y-auto p-6">
         <div className="flex items-start gap-3">
-          <div className="w-14 h-14 rounded-full overflow-hidden bg-pine text-white grid place-items-center font-bold text-xl flex-shrink-0">
+          <div className="w-14 h-14 rounded-full overflow-hidden bg-mist text-ink grid place-items-center font-bold text-xl flex-shrink-0">
             {user.avatar ? <img src={user.avatar} alt="" className="w-full h-full object-cover" /> : (user.name || '?').charAt(0).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
@@ -235,7 +235,7 @@ export default function TravellerDrawer({ user, onClose, onChanged }: { user: an
             {row('Profile', dash.profile.complete ? 'Complete' : `Missing: ${dash.profile.missing.join(', ')}`)}
             <div className="mt-3 flex flex-wrap gap-2">
               {dash.awards.map((a: any) => (
-                <span key={a.id} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${a.earned ? 'bg-gold/20 text-[#7a5d00]' : 'bg-mist text-ink-soft'}`}>
+                <span key={a.id} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${a.earned ? 'bg-gold/20 text-gold-dark' : 'bg-mist text-ink-soft'}`}>
                   <Medal size={12} /> {AWARD_TITLES[a.id] || a.id}{!a.earned && a.goal > 1 ? ` ${a.progress}/${a.goal}` : ''}
                 </span>
               ))}

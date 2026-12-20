@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Flag, Loader2, MessageSquare, Newspaper, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import api from '@/lib/api';
+import { ListSearch, matchesRecord } from '@/components/Filters';
 
 /**
  * MODERATION — reports from travellers and hosts, and the host feed.
@@ -77,7 +78,7 @@ export default function Moderation() {
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 py-8" data-testid="moderation-page">
       <div className="mb-6">
-        <div className="text-[11px] font-bold uppercase tracking-widest text-flag flex items-center gap-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-widest text-ink-soft flex items-center gap-1.5">
           <ShieldCheck size={14} /> System Administrator
         </div>
         <h1 className="mt-1 font-display font-extrabold text-4xl text-ink leading-none">Moderation</h1>
@@ -95,7 +96,7 @@ export default function Moderation() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={`inline-flex items-center gap-1.5 px-5 py-3 font-bold text-sm border-b-2 transition-all ${
-              tab === id ? 'border-flag text-flag' : 'border-transparent text-ink-soft hover:text-ink'
+              tab === id ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'
             }`}
           >
             <Icon size={14} /> {label}
@@ -110,6 +111,7 @@ export default function Moderation() {
 
 function ReportsPanel() {
   const [status, setStatus] = useState<'open' | 'resolved'>('open');
+  const [q, setQ] = useState('');
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -180,13 +182,14 @@ function ReportsPanel() {
             onClick={() => setStatus(s)}
             aria-pressed={status === s}
             className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-              status === s ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'
+              status === s ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'
             }`}
           >
             {s === 'open' ? 'Open' : 'Resolved'}
           </button>
         ))}
-        <button onClick={load} className={`${btn} border-[var(--line)] text-ink-soft hover:text-ink ml-auto`}>
+        <div className="ml-auto w-full sm:w-auto"><ListSearch value={q} onChange={setQ} placeholder="Search reports" /></div>
+        <button onClick={load} className={`${btn} border-[var(--line)] text-ink-soft hover:text-ink`}>
           <RefreshCw size={12} /> Refresh
         </button>
       </div>
@@ -197,19 +200,19 @@ function ReportsPanel() {
         <div className="p-16 text-center text-ink-soft"><Loader2 className="inline animate-spin" size={20} /></div>
       ) : error ? (
         <div className="p-10 text-center text-flag font-semibold">{error}</div>
-      ) : reports.length === 0 ? (
+      ) : reports.filter((r) => matchesRecord(q, r)).length === 0 ? (
         <div className="mist-panel p-10 text-center text-ink-soft" data-testid="reports-empty">
           {status === 'open' ? 'No open reports. Nothing needs you right now.' : 'No resolved reports yet.'}
         </div>
       ) : (
         <div className="space-y-3">
-          {reports.map((r) => (
+          {reports.filter((r) => matchesRecord(q, r)).map((r) => (
             <div key={r.id} data-testid={`report-${r.id}`} className="rounded-2xl border border-[var(--line)] bg-white p-4 md:p-5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-ink text-white font-bold">{TYPE_LABEL[r.target_type]}</span>
+                <span className="px-2.5 py-1 rounded-full bg-primary text-primary-fg font-bold">{TYPE_LABEL[r.target_type]}</span>
                 <span className="px-2.5 py-1 rounded-full bg-flag/10 text-flag font-bold">{REASON_LABEL[r.reason] || r.reason}</span>
                 {r.open_reports_on_target > 1 && r.status === 'open' && (
-                  <span className="px-2.5 py-1 rounded-full bg-gold/20 text-[#8a6b04] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-gold/20 text-gold-dark font-bold">
                     {r.open_reports_on_target} open reports on this
                   </span>
                 )}
@@ -313,6 +316,7 @@ function ReportsPanel() {
 
 function PostsPanel() {
   const [onlyHidden, setOnlyHidden] = useState(false);
+  const [q, setQ] = useState('');
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -360,14 +364,15 @@ function PostsPanel() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="order-last sm:order-none sm:ml-auto w-full sm:w-auto sm:pl-2"><ListSearch value={q} onChange={setQ} placeholder="Search posts" /></div>
         {[false, true].map((h) => (
           <button
             key={String(h)}
             onClick={() => setOnlyHidden(h)}
             aria-pressed={onlyHidden === h}
             className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-              onlyHidden === h ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'
+              onlyHidden === h ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'
             }`}
           >
             {h ? 'Hidden' : 'All posts'}
@@ -382,11 +387,11 @@ function PostsPanel() {
         <div className="p-16 text-center text-ink-soft"><Loader2 className="inline animate-spin" size={20} /></div>
       ) : error ? (
         <div className="p-10 text-center text-flag font-semibold">{error}</div>
-      ) : posts.length === 0 ? (
+      ) : posts.filter((p) => matchesRecord(q, p)).length === 0 ? (
         <div className="mist-panel p-10 text-center text-ink-soft">{onlyHidden ? 'No hidden posts.' : 'No posts yet.'}</div>
       ) : (
         <div className="space-y-3">
-          {posts.map((p) => (
+          {posts.filter((p) => matchesRecord(q, p)).map((p) => (
             <div key={p.id} data-testid={`admin-post-${p.id}`} className={`rounded-2xl border bg-white p-4 md:p-5 ${p.hidden ? 'border-flag/40' : 'border-[var(--line)]'}`}>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-bold text-ink text-sm">{p.host.name}</span>
@@ -445,6 +450,7 @@ type AdminComment = {
 /** Comments on host posts, newest first; an admin can delete any of them. */
 function CommentsPanel() {
   const [comments, setComments] = useState<AdminComment[]>([]);
+  const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -483,7 +489,9 @@ function CommentsPanel() {
 
   return (
     <div className="space-y-3" data-testid="admin-comments">
-      {comments.map((c) => (
+      <div className="flex justify-end"><ListSearch value={q} onChange={setQ} placeholder="Search comments" /></div>
+      {comments.filter((c) => matchesRecord(q, c)).length === 0 && <div className="mist-panel p-10 text-center text-ink-soft">Nothing matches this search.</div>}
+      {comments.filter((c) => matchesRecord(q, c)).map((c) => (
         <div key={c.id} data-testid={`admin-comment-${c.id}`} className="rounded-2xl border border-[var(--line)] bg-white p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-ink text-sm">{c.user.name}</span>

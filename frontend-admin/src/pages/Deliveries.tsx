@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, MessageCircle, Package, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import api from '@/lib/api';
+import { ListSearch, matchesRecord } from '@/components/Filters';
 
 /**
  * Home delivery requests (board: Restaurant / Cafe -> "Asking for home delivery"), for the team:
@@ -28,7 +29,7 @@ const LABEL: Record<string, string> = {
   open: 'Waiting for the place', accepted: 'Accepted', delivered: 'Delivered', declined: 'Declined', cancelled: 'Cancelled by guest',
 };
 const TONE: Record<string, string> = {
-  open: 'bg-gold/20 text-[#7a5d00]', accepted: 'bg-[#DDF0F1] text-[#0E4A4F]', delivered: 'bg-pine/10 text-pine',
+  open: 'bg-gold/20 text-gold-dark', accepted: 'bg-info/15 text-info-dark', delivered: 'bg-pine/10 text-pine',
   declined: 'bg-flag/10 text-flag', cancelled: 'bg-mist text-ink-soft',
 };
 const when = (iso: string) =>
@@ -37,6 +38,7 @@ const wa = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(
 
 export default function Deliveries() {
   const [show, setShow] = useState<string>('open');
+  const [q, setQ] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -58,13 +60,14 @@ export default function Deliveries() {
 
   useEffect(() => { load(); }, [load]);
 
+  const shown = items.filter((d) => matchesRecord(q, d));
   const total = Object.values(counts).reduce((a, n) => a + n, 0);
-  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
+  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 py-8" data-testid="deliveries-page">
       <div className="mb-6">
-        <div className="text-[11px] font-bold uppercase tracking-widest text-flag flex items-center gap-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-widest text-ink-soft flex items-center gap-1.5">
           <ShieldCheck size={14} /> System Administrator
         </div>
         <h1 className="mt-1 font-display font-extrabold text-4xl text-ink leading-none">Home deliveries</h1>
@@ -77,7 +80,8 @@ export default function Deliveries() {
             {s === 'all' ? `All (${total})` : `${LABEL[s]} (${counts[s] || 0})`}
           </button>
         ))}
-        <button onClick={load} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
+        <div className="ml-auto w-full sm:w-auto"><ListSearch value={q} onChange={setQ} placeholder="Search guest, place, address" /></div>
+        <button onClick={load} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
           <RefreshCw size={12} /> Refresh
         </button>
       </div>
@@ -86,14 +90,14 @@ export default function Deliveries() {
         <div className="p-16 text-center text-ink-soft"><Loader2 className="inline animate-spin" size={20} /></div>
       ) : error ? (
         <div className="p-10 text-center text-flag font-semibold">{error}</div>
-      ) : items.length === 0 ? (
-        <div className="mist-panel p-10 text-center text-ink-soft">Nothing here.</div>
+      ) : shown.length === 0 ? (
+        <div className="mist-panel p-10 text-center text-ink-soft">{q ? 'Nothing matches this search.' : 'Nothing here.'}</div>
       ) : (
         <div className="space-y-3">
-          {items.map((d) => (
+          {shown.map((d) => (
             <div key={d.id} data-testid={`delivery-${d.id}`} className="rounded-2xl border border-[var(--line)] bg-white p-4 md:p-5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Package size={15} className="text-[#007C85]" />
+                <Package size={15} className="text-ink-soft" />
                 <span className="font-bold text-ink text-sm">{d.listing_title}</span>
                 <span className="text-ink-soft capitalize">{d.listing_type}{d.business ? ` · ${d.business.name}` : ''} · {when(d.created_at)}</span>
                 <span className={`ml-auto px-2.5 py-0.5 rounded-full font-bold ${TONE[d.status] || 'bg-mist'}`}>{LABEL[d.status] || d.status}</span>

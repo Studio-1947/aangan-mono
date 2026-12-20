@@ -314,6 +314,7 @@ export async function createSpot(body: any): Promise<
     planExpiresAt: null,
     planGrace: false,
     memberNo: null,
+    hiddenAt: null,
   };
 
   await db.insert(schema.listings).values(row);

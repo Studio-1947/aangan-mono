@@ -1,6 +1,7 @@
+import { ListSearch } from '@/components/Filters';
 import { useMemo, useState } from 'react';
 import {
-  Plus, Pencil, Trash2, Star, Eye, EyeOff, Search, Mountain, Loader2, ImageIcon, MapPin,
+  Plus, Pencil, Trash2, Star, Eye, EyeOff, Mountain, Loader2, ImageIcon, MapPin,
 } from 'lucide-react';
 
 export interface AdminSpot {
@@ -65,7 +66,7 @@ export default function SpotsTab({ spots, busyIds, onCreate, onEdit, onDelete, o
   onToggleFeatured: (spot: AdminSpot) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -91,7 +92,7 @@ export default function SpotsTab({ spots, busyIds, onCreate, onEdit, onDelete, o
               key={key}
               onClick={() => setFilter(key)}
               data-testid={`spots-filter-${key}`}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${filter === key ? 'bg-pine text-white border-pine' : 'text-ink-soft border-[var(--line)] hover:bg-mist'
+              className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${filter === key ? 'bg-primary text-primary-fg border-primary' : 'text-ink-soft border-[var(--line)] hover:bg-mist'
                 }`}
             >
               {label}
@@ -101,20 +102,11 @@ export default function SpotsTab({ spots, busyIds, onCreate, onEdit, onDelete, o
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search spots"
-              data-testid="spots-search"
-              className="pl-8 pr-3 py-2 w-48 rounded-full border border-[var(--line)] bg-white text-xs text-ink outline-none focus:ring-2 focus:ring-flag/20 transition-all"
-            />
-          </div>
+          <ListSearch value={query} onChange={setQuery} placeholder="Search spots" />
           <button
             onClick={onCreate}
             data-testid="spots-add"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-flag text-white rounded-full btn-hover transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-primary text-primary-fg rounded-full btn-hover transition-all"
           >
             <Plus size={13} /> Add spot
           </button>
@@ -188,7 +180,7 @@ export default function SpotsTab({ spots, busyIds, onCreate, onEdit, onDelete, o
                     </td>
 
                     <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${spot.published ? 'bg-pine/10 text-pine' : 'bg-gold/20 text-[#8a6b04]'
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${spot.published ? 'bg-pine/10 text-pine' : 'bg-gold/20 text-gold-dark'
                         }`}>
                         {spot.published ? 'Live' : 'Draft'}
                       </span>
@@ -255,7 +247,7 @@ export default function SpotsTab({ spots, busyIds, onCreate, onEdit, onDelete, o
               {spots.length === 0 && (
                 <button
                   onClick={onCreate}
-                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold bg-flag text-white rounded-full btn-hover"
+                  className="mt-4 inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold bg-primary text-primary-fg rounded-full btn-hover"
                 >
                   <Plus size={13} /> Add spot
                 </button>

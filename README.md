@@ -15,6 +15,8 @@ Full-stack tourism + local marketplace for Darjeeling. Tourists discover spots, 
 
 The API is Postgres-backed via Drizzle ORM. See **`memory/PRD.md`** for the full product overview (personas, user journeys, feature inventory, business model, data model) and **`INVESTIGATION.md`** for the repo audit (security findings, doc drift, dependency issues) — both were rewritten 2026-07-16 to match the current codebase.
 
+The mobile app is a separate repo. How the website, PWA and app are kept the same: **`docs/PARITY.md`**.
+
 ## Prerequisites
 
 - Node.js 20+ (developed/tested with Node 22)

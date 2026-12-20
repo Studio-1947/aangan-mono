@@ -1,0 +1,11 @@
+{
+  "GET /notifications/web-push/key": "Browser notifications. The app uses phone push tokens instead.",
+  "POST /notifications/web-push": "Browser notifications. The app uses phone push tokens instead.",
+  "POST /users/me/push-token": "Phone notifications. The website uses web push instead.",
+  "DELETE /users/me/push-token": "Phone notifications. The website uses web push instead.",
+  "POST /auth/apple": "Sign in with Apple is offered on iPhones only.",
+  "GET /health": "The app checks that the server is reachable. The website is served next to it.",
+  "GET /weather": "Same forecast, different source: the website asks Open-Meteo directly (components/WeatherForecast.tsx).",
+  "GET /providers/me/kyc": "The website gets the same documents with GET /providers/me.",
+  "const TAB_ROOTS": "Each side lists its own tab addresses."
+}

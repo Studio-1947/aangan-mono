@@ -7,6 +7,10 @@ describe('dateState', () => {
   it('is free when nothing overlaps', () => expect(dateState([])).toBe('free'));
   it('is taken when someone else has the nights', () => expect(dateState([r()])).toBe('taken'));
   it("is the traveller's own when only their request holds them", () => expect(dateState([r(true)])).toBe('mine'));
+  it('tells one booked room from a full house', () => {
+    expect(dateState([{ ...r(), room_name: 'Blue' }])).toBe('room');
+    expect(dateState([{ ...r(), room_name: 'Blue' }, r()])).toBe('taken');
+  });
   it('is taken when both do', () => expect(dateState([r(true), r()])).toBe('taken'));
 });
 

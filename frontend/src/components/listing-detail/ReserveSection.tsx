@@ -187,7 +187,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
   // The chosen nights are gone (or already asked for by this traveller): what to do about it.
   const datesNote = dates === 'free' ? ''
     : dates === 'mine' ? t('booking.dates_mine', 'You already asked for these nights.')
-      : room && openRooms.length > 1 ? t('booking.dates_taken_room', 'This room is already booked for these nights. Pick another room or other dates.')
+      : dates === 'room' && openRooms.length > 1 ? t('booking.dates_taken_room', 'This room is already booked for these nights. Pick another room or other dates.')
         : t('booking.dates_taken', 'These nights are already booked. Pick other dates.');
 
   const people = <PeopleRow value={form.guests} max={maxGuests} error={errors.guests} onChange={(n) => updateForm({ guests: n })} />;

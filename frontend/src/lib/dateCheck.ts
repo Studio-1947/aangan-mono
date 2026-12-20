@@ -1,8 +1,11 @@
 /** One stretch of nights the server says is not free (GET /listings/:id/availability). */
 export type TakenRange = { check_in: string; check_out: string; state: 'booked' | 'hold'; room_name?: string | null; mine?: boolean };
 
-/** Whether the chosen nights can be asked for: free, held by this traveller's own request, or someone else's. */
-export type DateState = 'free' | 'mine' | 'taken';
+/**
+ * Whether the chosen nights can be asked for: free; held by this traveller's own request; or someone
+ * else's, who has the chosen room ('room': another may do) or the whole house ('taken').
+ */
+export type DateState = 'free' | 'mine' | 'room' | 'taken';
 
 /**
  * Reads the server's answer for the chosen nights (and room). Every range it returns overlaps them.
@@ -11,7 +14,9 @@ export type DateState = 'free' | 'mine' | 'taken';
  */
 export function dateState(ranges: readonly TakenRange[]): DateState {
   if (!ranges.length) return 'free';
-  return ranges.every((r) => r.mine) ? 'mine' : 'taken';
+  const others = ranges.filter((r) => !r.mine);
+  if (!others.length) return 'mine';
+  return others.every((r) => r.room_name) ? 'room' : 'taken';
 }
 
 /** Two real dates in order: the only case worth asking the server about. */

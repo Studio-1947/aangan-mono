@@ -93,7 +93,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
   onNext: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { form, updateForm, errors, busy, msg, doBook, validate } = booking;
+  const { form, updateForm, errors, dates, busy, msg, doBook, validate } = booking;
   const lang = i18n.language;
   const today = todayStr();
   const total = bookingSteps(item.type);
@@ -184,6 +184,12 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
     onNext();
   };
 
+  // The chosen nights are gone (or already asked for by this traveller): what to do about it.
+  const datesNote = dates === 'free' ? ''
+    : dates === 'mine' ? t('booking.dates_mine', 'You already asked for these nights.')
+      : room && openRooms.length > 1 ? t('booking.dates_taken_room', 'This room is already booked for these nights. Pick another room or other dates.')
+        : t('booking.dates_taken', 'These nights are already booked. Pick other dates.');
+
   const people = <PeopleRow value={form.guests} max={maxGuests} error={errors.guests} onChange={(n) => updateForm({ guests: n })} />;
 
   const totalBox = (
@@ -265,6 +271,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
       <Button variant="primary" go className="ag-listing-send" onClick={doBook} disabled={busy} data-testid="booking-submit">
         {busy ? t('common.loading') : !hasPass ? `${t('listing.v7book', 'Book now')} · ${feeText}` : t('listing.v7book', 'Book now')}
       </Button>
+      {datesNote && <p className="ag-err !text-[14px] !leading-5" aria-hidden="true">{datesNote}</p>}
       {msg && <p data-testid="booking-msg" role="alert" className="ag-err !text-[14px] !leading-5">{msg}</p>}
       {(errors.route || errors.check_in || errors.check_out || errors.guests || errors.room) && (
         <p className="ag-err !text-[14px] !leading-5" role="alert">{errors.route || errors.check_in || errors.check_out || errors.guests || errors.room}</p>
@@ -318,6 +325,14 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
               {niceDay(form.check_in, lang)} → {niceDay(form.check_out, lang)} · {t('booking.nights', { count: nights })}
             </p>
           )}
+          {/* Always in the page, so a screen reader hears the note when it appears. */}
+          <div id="booking-dates-note" role="status" data-testid="booking-dates-note">
+            {datesNote && (
+              <p className="ag-err m-0 !text-[14px] !leading-5">
+                {datesNote}{dates === 'mine' && <>{' '}<Link to="/my-trips" className="text-[var(--r)] no-underline font-medium">{t('booking.dates_mine_link', 'See your request')}</Link></>}
+              </p>
+            )}
+          </div>
           {rooms.length > 0 && (
             <SelectField label={t('listing.sb_room', 'Room')} value={room?.name || ''} onChange={(e) => pickRoom(e.target.value)} data-testid="booking-room"
               error={errors.room}>

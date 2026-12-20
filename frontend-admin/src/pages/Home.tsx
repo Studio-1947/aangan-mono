@@ -9,6 +9,7 @@ import StatCard from '@/components/admin/StatCard';
 import { DayColumns, StackBar } from '@/components/charts';
 import { Page, PageHeader, RefreshButton, ActionMessage, DataGate, Card } from '@/components/layout/Page';
 import { bookingState, countByDay, dayKey, dayRange, inr, isCollected, isHostUser, isTraveller, shortDay, sumAmount } from '@/lib/insights';
+import CountUp from '@/components/CountUp';
 
 type Task = { n: number; title: string; sub: string; to: string; cta: string; urgent?: boolean; testId?: string };
 
@@ -130,7 +131,7 @@ export default function Home() {
               <ul className="flex flex-col">
                 {open.map((t) => (
                   <li key={t.title} className="flex items-center gap-3 sm:gap-4 py-3.5 border-t border-[var(--line)] first:border-t-0 first:pt-0" data-testid={t.testId}>
-                    <span className={`w-12 sm:w-14 shrink-0 font-display font-bold text-2xl tabular-nums ${t.urgent ? 'text-gold-dark' : 'text-ink'}`}>{t.n}</span>
+                    <span className={`w-12 sm:w-14 shrink-0 font-display font-bold text-2xl tabular-nums ${t.urgent ? 'text-gold-dark' : 'text-ink'}`}><CountUp value={t.n} /></span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-ink">{t.title}</span>
                       <span className="block text-xs text-ink-soft mt-0.5 leading-relaxed">{t.sub}</span>

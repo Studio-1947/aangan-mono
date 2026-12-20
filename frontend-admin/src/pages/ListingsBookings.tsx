@@ -14,7 +14,7 @@ function Bar({ label, n, max, right, tone = 'neutral' }: { label: string; n: num
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink truncate">{label}</span><span className="text-ink-soft tabular-nums shrink-0">{right ?? n}</span></div>
-      <div className="h-2 rounded-full bg-mist" aria-hidden="true"><div className={`h-2 rounded-full ${tone === 'warn' ? 'bg-gold' : 'bg-chart-1'}`} style={{ width: `${w}%` }} /></div>
+      <div className="h-2 rounded-full bg-mist" aria-hidden="true"><div className={`grow-x h-2 rounded-full ${tone === 'warn' ? 'bg-gold' : 'bg-chart-1'}`} style={{ width: `${w}%` }} /></div>
     </div>
   );
 }

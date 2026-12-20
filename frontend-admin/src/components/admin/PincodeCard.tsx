@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
+import ActiveMark from '@/components/ActiveMark';
 
 /**
  * Where travellers come from, by the pincode they gave. Two views: each pincode, or grouped into
@@ -45,10 +46,11 @@ export default function PincodeCard({ pins, withPin, travellers, picked, onPick 
           <h3 className="font-display font-bold text-lg text-ink">Where travellers come from</h3>
           <p className="text-xs text-ink-soft mt-0.5">From the pincode they gave. Click a row to see those people below.</p>
         </div>
-        <div className="inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]" role="tablist" aria-label="Group pincodes">
+        <div className="relative isolate inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]" role="tablist" aria-label="Group pincodes">
+          <ActiveMark variant="pill" dep={view} className="rounded-lg bg-surface shadow-sm" />
           {(['region', 'pin'] as const).map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setView(v); setAll(false); }}
-              className={`px-3 min-h-[32px] text-sm rounded-lg ${view === v ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
+              className={`px-3 min-h-[32px] text-sm rounded-lg ${view === v ? 'text-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}>
               {v === 'region' ? 'By region' : 'By pincode'}
             </button>
           ))}

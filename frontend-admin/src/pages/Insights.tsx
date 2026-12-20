@@ -8,6 +8,7 @@ import PincodeCard, { regionOf, type PinPick } from '@/components/admin/PincodeC
 import { FilterBar, SelectFilter, ListHeader, ListSearch, RANGE_OPTIONS, inRange, matches, type Range } from '@/components/Filters';
 import { Card, GhostButton } from '@/components/layout/Page';
 import { hasProfile, isHostUser, isTraveller, passActive, typeLabel } from '@/lib/insights';
+import ActiveMark from '@/components/ActiveMark';
 
 /**
  * Approximate town centres (longitude, latitude) for drawing the map only. Neighbourhoods inside a
@@ -147,10 +148,11 @@ export default function MapAndSegments() {
             Live{loadedAt ? ` · ${loadedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
           </span>}>
           <div className="flex flex-wrap items-end gap-3">
-            <div className="inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]" role="tablist" aria-label="Show on the map">
+            <div className="relative isolate inline-flex p-1 bg-mist rounded-xl border border-[var(--line)]" role="tablist" aria-label="Show on the map">
+              <ActiveMark variant="pill" dep={layer} className="rounded-lg bg-surface shadow-sm" />
               {(['listings', 'bookings'] as const).map((v) => (
                 <button key={v} type="button" role="tab" aria-selected={layer === v} onClick={() => { setLayer(v); setFocus(null); }}
-                  className={`px-3.5 min-h-[36px] text-sm rounded-lg transition-all ${layer === v ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
+                  className={`px-3.5 min-h-[36px] text-sm rounded-lg transition-colors ${layer === v ? 'text-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}>
                   {v === 'listings' ? 'Listings' : 'Booking requests'}
                 </button>
               ))}

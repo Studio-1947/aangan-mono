@@ -11,6 +11,7 @@ import { STEPS, missingItems, waLink, type WaitingHost } from '@/components/admi
 import { useAdminData } from '@/context/AdminDataContext';
 import { Page, PageHeader, GhostButton, Pill } from '@/components/layout/Page';
 import { ListSearch, matches } from '@/components/Filters';
+import ActiveMark from '@/components/ActiveMark';
 
 export interface AdminKycDoc {
   id: string;
@@ -529,11 +530,12 @@ export default function KycReview() {
       {error && <p role="alert" className="rounded-xl bg-flag/10 px-4 py-2.5 text-sm font-semibold text-flag">{error}</p>}
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--line)]">
-        <div className="flex gap-1 -mb-px" role="tablist" aria-label="Verify hosts">
+        <div className="relative flex gap-1 -mb-px" role="tablist" aria-label="Verify hosts">
+          <ActiveMark dep={tab} />
           {tabs.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} data-testid={`kyc-tab-${t.key}`}
               onClick={() => { setTab(t.key); setQ(''); }}
-              className={`inline-flex items-center gap-2 px-4 min-h-[44px] text-sm border-b-2 transition-colors ${tab === t.key ? 'border-ink text-ink font-semibold' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+              className={`inline-flex items-center gap-2 px-4 min-h-[44px] text-sm transition-colors ${tab === t.key ? 'text-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}>
               {t.label}
               {t.n !== null && <span className={`min-w-[22px] px-1.5 rounded-full text-[11px] font-bold tabular-nums ${tab === t.key && t.n ? 'bg-ink text-surface' : 'bg-mist text-ink-soft'}`}>{t.n}</span>}
             </button>

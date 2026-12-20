@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home, BarChart3, Users, Store, Bell, Flag,
@@ -7,6 +7,8 @@ import {
 import { useAdminData } from '@/context/AdminDataContext';
 import AanganLogo from '@/components/AanganLogo';
 import TopBar, { TopBarActions, type NavItem } from '@/components/layout/TopBar';
+import ActiveMark from '@/components/ActiveMark';
+import { prefersReducedMotion } from '@/lib/motion';
 
 type Tab = { to: string; label: string; badge?: number | null };
 /** A menu entry; with tabs it is a section whose pages share a tab bar across the top. */
@@ -36,7 +38,8 @@ function SideNav({ groups, onNavigate }: { groups: Group[]; onNavigate?: () => v
         <span className="text-[11px] text-ink-soft">Console · Studio 1947</span>
       </div>
 
-      <nav aria-label="Console" className="flex-1 min-h-0 flex flex-col gap-5 overflow-y-auto -mx-1 px-1">
+      <nav aria-label="Console" className="relative isolate flex-1 min-h-0 flex flex-col gap-5 overflow-y-auto -mx-1 px-1">
+        <ActiveMark variant="pill" dep={pathname} className="rounded-xl bg-mist" />
         {groups.map((g) => (
           <div key={g.title} className="flex flex-col gap-0.5">
             <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/80">{g.title}</div>
@@ -47,7 +50,8 @@ function SideNav({ groups, onNavigate }: { groups: Group[]; onNavigate?: () => v
                 end={end}
                 onClick={onNavigate}
                 className={() =>
-                  `flex items-center gap-3 min-h-[40px] px-3 rounded-xl text-sm font-semibold transition-colors ${isIn(item, pathname) ? 'bg-mist text-ink' : 'text-ink-soft hover:text-ink hover:bg-mist/60'}`}
+                  `flex items-center gap-3 min-h-[40px] px-3 rounded-xl text-sm font-semibold transition-colors ${isIn(item, pathname) ? 'text-ink' : 'text-ink-soft hover:text-ink hover:bg-mist/60'}`}
+                data-active={isIn(item, pathname)}
               >
                 <Icon size={17} aria-hidden="true" />
                 <span className="truncate">{label}</span>
@@ -71,6 +75,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { setOpen(false); }, [pathname]);
+
+  // A new section fades up. Played on the frame, so a page shared by two addresses (Travellers and
+  // Hosts) is not rebuilt for it, and nothing is left on the element for a fixed dialog to sit in.
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const a = pageRef.current?.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    return () => a?.cancel();
+  }, [pathname]);
 
   const waitingForHost = bookings.filter((b) => b.awaitingHost).length;
   const review = hostsWaiting?.counts?.review_documents;
@@ -130,8 +144,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </div>
       {open && (
         <div className="lg:hidden fixed inset-0 z-40">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-hidden="true" />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-surface border-r border-[var(--line)] shadow-2xl">
+          <div className="modal-backdrop absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-hidden="true" />
+          <aside className="drawer-panel absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-surface border-r border-[var(--line)] shadow-2xl">
             <button type="button" onClick={() => setOpen(false)} aria-label="Close menu"
               className="absolute top-3 right-3 w-10 h-10 grid place-items-center rounded-lg text-ink-soft hover:bg-mist">
               <X size={18} />
@@ -146,10 +160,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 min-w-0">
           {section && (
             <div className="mx-auto max-w-7xl px-4 md:px-8 pt-5 md:pt-6">
-              <nav aria-label={section.label} className="flex gap-1 border-b border-[var(--line)] overflow-x-auto">
+              <nav aria-label={section.label} className="relative flex gap-1 border-b border-[var(--line)] overflow-x-auto">
+                <ActiveMark dep={pathname} />
                 {section.tabs!.map((t) => (
                   <NavLink key={t.to} to={t.to} end
-                    className={({ isActive }) => `inline-flex items-center gap-2 px-4 min-h-[44px] -mb-px text-sm whitespace-nowrap border-b-2 transition-colors ${isActive ? 'border-ink text-ink font-semibold' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+                    className={({ isActive }) => `inline-flex items-center gap-2 px-4 min-h-[44px] text-sm whitespace-nowrap transition-colors ${isActive ? 'text-ink font-semibold' : 'text-ink-soft hover:text-ink'}`}>
                     {t.label}
                     {!!t.badge && <span className="min-w-[20px] h-5 px-1.5 inline-grid place-items-center rounded-full bg-ink text-surface text-[11px] font-bold tabular-nums" aria-label={`${t.badge} waiting`}>{t.badge}</span>}
                   </NavLink>
@@ -157,7 +172,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
           )}
-          {children}
+          <div ref={pageRef}>{children}</div>
         </main>
       </div>
     </div>

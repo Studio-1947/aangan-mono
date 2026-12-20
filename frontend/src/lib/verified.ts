@@ -19,3 +19,13 @@ export function showsVerified(it: Verifiable | null | undefined): boolean {
 
 /** Whether this kind of listing can carry the badge (where the "Verified only" filter is offered). */
 export const canBeVerified = (type: string | null | undefined) => VERIFIED_TYPES.includes(String(type));
+
+/**
+ * The trip planner's stay and driver list: places on the route first, then verified hosts, then by
+ * name. A typed search keeps the server's best match first within each group, as search does elsewhere.
+ */
+export function orderPicks<T extends Verifiable & { title: string }>(items: readonly T[], onRoute: (it: T) => boolean, searching: boolean): T[] {
+  return items.slice().sort((a, b) =>
+    Number(onRoute(b)) - Number(onRoute(a))
+    || (searching ? 0 : Number(showsVerified(b)) - Number(showsVerified(a)) || a.title.localeCompare(b.title)));
+}

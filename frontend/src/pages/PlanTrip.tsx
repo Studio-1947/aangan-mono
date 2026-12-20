@@ -10,6 +10,8 @@ import { HUBS } from '@/components/provider/onboard/wizard/useHostWizard';
 import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextArea, TextField } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
 import PlanCard from '@/components/feed/PlanCard';
+import { VerifiedTick } from '@/components/ListingCard';
+import { orderPicks, showsVerified } from '@/lib/verified';
 import VerifyToPost from '@/components/feed/VerifyToPost';
 import '@/styles/screens/plans.css';
 import {
@@ -129,7 +131,7 @@ function ListingPicker({ type, near, onPick }: { type: 'homestay' | 'driver'; ne
     return () => window.clearTimeout(id);
   }, [q, type]);
   const onRoute = (l: PlanListing) => near.some((p) => (l.location || '').toLowerCase().includes(p.toLowerCase()));
-  const sorted = (items || []).slice().sort((a, b) => Number(onRoute(b)) - Number(onRoute(a)) || a.title.localeCompare(b.title));
+  const sorted = orderPicks(items || [], onRoute, !!q.trim());
   const label = type === 'homestay' ? t('plans.add_stay', 'Stay') : t('plans.add_drive', 'Drive');
   return (
     <div className="ag-plan-pick">
@@ -146,7 +148,7 @@ function ListingPicker({ type, near, onPick }: { type: 'homestay' | 'driver'; ne
             {sorted.map((l) => (
               <button key={l.id} type="button" className="ag-plan-opt" onClick={() => onPick(l)}>
                 <Icon name={type === 'homestay' ? 'home' : 'car'} />
-                <span className="grow"><b>{l.title}</b><br /><span className="ag-small">{l.location}{l.price ? ` · ${rupees(l.price)}` : ''}</span></span>
+                <span className="grow"><b>{l.title}</b>{showsVerified(l) && <> <VerifiedTick /></>}<br /><span className="ag-small">{l.location}{l.price ? ` · ${rupees(l.price)}` : ''}</span></span>
                 <Icon name="arrowne" />
               </button>
             ))}

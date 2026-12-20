@@ -72,7 +72,7 @@ function DistBadge({ km }: { km: Km }) {
   );
 }
 
-function VerifiedTick() {
+export function VerifiedTick() {
   const { t } = useTranslation();
   return (
     <span className="ag-category-vb" role="img" aria-label={t('kyc.aangan_verified', 'aangan Verified')} title={t('kyc.aangan_verified', 'aangan Verified')}>

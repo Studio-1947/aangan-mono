@@ -50,8 +50,8 @@ Change one of these and the other needs the same change. Names match on purpose,
 
 | What | Where it stands |
 |---|---|
-| Checking free dates before sending a booking request | The app asks the server first. The website only finds out when the request is sent. |
-| Payment made but the payment window never reports back | The website keeps asking the server until the order is paid. The app does not; check what a payer sees there. |
+| Checking free dates before sending a booking request | The website only finds out when the request is sent. The app asks on the stay page, but treats one booked room as a full house. Both fixed in #349 and app #37; remove this row once they are live. |
+| Payment made but the payment window never reports back | The website keeps asking the server until the order is paid. The app does not, so closing the window after paying reads as cancelled. Fixed in app #38; remove this row once it is live. |
 | Deleting your account | One tap in the app. The website explains how, by app or by email. |
 | Touch feedback | App only. Android browsers could vibrate; iPhone browsers cannot be relied on to. |
 

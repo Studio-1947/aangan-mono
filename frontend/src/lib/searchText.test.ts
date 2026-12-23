@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import type { TFunction } from 'i18next';
 import { describeSearch } from './searchText';
 
-const t = (key: string, opts?: any) => (key === 'search.under' ? `under ${opts.price}` : key);
+const t = ((key: string, opts?: any) => (key === 'search.under' ? `under ${opts.price}` : key)) as unknown as TFunction;
 
 describe('what the search understood', () => {
   it('names the kind of place, the budget and the order', () => {

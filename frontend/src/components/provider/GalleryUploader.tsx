@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, Plus, X } from '@phosphor-icons/react';
 import { IconButton } from '@/components/ag';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * Photo grid with an "add photos" tile and a remove button on each image.
@@ -26,7 +27,7 @@ export default function GalleryUploader({ images, uploading, onFilesSelected, on
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       {images.map((url, i) => (
         <div key={i} className="relative aspect-[4/3] overflow-hidden rounded-[18px] border border-[var(--warmline)] bg-[var(--creme2)]">
-          <img src={url} alt={t('widgets.photo_alt', { index: i + 1 })} className="h-full w-full object-cover" />
+          <img src={sizedImage(url, 480)} alt={t('widgets.photo_alt', { index: i + 1 })} className="h-full w-full object-cover" />
           {onMakeCover && (i === 0 ? (
             <span className="absolute left-2 top-2 rounded-full bg-[rgb(0_0_0/.6)] px-2.5 py-1 text-xs font-semibold text-white" data-testid="photo-cover-tag">
               {t('widgets.cover', 'Cover')}

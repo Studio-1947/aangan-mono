@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ag/Icon';
 import SmartImg from '@/components/SmartImg';
 import { listingImage } from '@/lib/listingContent';
+import { sizedImage } from '@/lib/photoSize';
 import { Box, cx } from '@/components/ag';
 import { stayPrice } from '@/lib/stayPrice';
 import { cafeForTwo } from '@/lib/cafePrice';
@@ -58,7 +59,7 @@ export function PriceRow({ name, sub, price, unit, photo, photoCount = 0, onPhot
   testid?: string;
 }) {
   const { t } = useTranslation();
-  const img = photo && <img src={photo} alt="" loading="lazy" className="w-12 h-12 rounded-[12px] object-cover flex-none bg-[var(--creme2)]" />;
+  const img = photo && <img src={sizedImage(photo, 160)} alt="" loading="lazy" className="w-12 h-12 rounded-[12px] object-cover flex-none bg-[var(--creme2)]" />;
   return (
     <div className="flex items-start gap-3 py-1.5 text-[16px] leading-6 text-[var(--ink7)]" data-testid={testid}>
       {img && onPhoto ? (
@@ -108,7 +109,7 @@ export function Avatar({ photo, initial, size = 64 }: { photo?: string; initial:
       </span>
     );
   }
-  return <img src={photo} alt="" style={style} onError={() => setFailed(true)} className="flex-none rounded-full object-cover bg-[var(--creme2)]" />;
+  return <img src={sizedImage(photo, 240)} alt="" style={style} onError={() => setFailed(true)} className="flex-none rounded-full object-cover bg-[var(--creme2)]" />;
 }
 
 /** The person behind a listing: portrait, name, verified, place, then their story and facts. */

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -198,7 +199,7 @@ export function PostViewer({ post, engagement, onEngagement, onClose, focusComme
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-3">
           <p className="m-0 text-base leading-relaxed text-[var(--ink7)] whitespace-pre-line break-words">{post.body}</p>
           {photos.map((src, i) => (
-            <img key={src + i} src={src} alt={t('feed.photo_alt', { name: post.host.name })}
+            <img key={src + i} src={sizedImage(src, 960)} alt={t('feed.photo_alt', { name: post.host.name })}
               className="w-full rounded-[22px] object-contain bg-[var(--creme2)] max-h-[70vh]" />
           ))}
           {post.listing && <ListingLink post={post} onClick={onClose} />}
@@ -214,7 +215,7 @@ export function PostViewer({ post, engagement, onEngagement, onClose, focusComme
             <ul className="flex flex-col gap-3" data-testid="post-comments">
               {comments.map((c) => (
                 <li key={c.id} className="flex gap-2.5">
-                  {c.user.avatar ? <img src={c.user.avatar} alt="" className="w-8 h-8 rounded-full object-cover flex-none" />
+                  {c.user.avatar ? <img src={sizedImage(c.user.avatar, 120)} alt="" className="w-8 h-8 rounded-full object-cover flex-none" />
                     : <span className="w-8 h-8 rounded-full bg-[var(--r-tint)] text-[var(--r)] grid place-items-center text-xs font-medium flex-none">{(c.user.name || '?').charAt(0).toUpperCase()}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="m-0 text-sm text-[var(--ink7)] break-words"><b className="font-medium text-[var(--ink-strong)]">{c.user.name}</b> {c.body}</p>
@@ -252,7 +253,7 @@ export function PostViewer({ post, engagement, onEngagement, onClose, focusComme
 /** The host's photo, or the first letter of the business on a red tint. */
 export function HostAvatar({ post }: { post: HostPost }) {
   return post.host.image ? (
-    <img src={post.host.image} alt="" className="w-10 h-10 rounded-full object-cover flex-none" />
+    <img src={sizedImage(post.host.image, 120)} alt="" className="w-10 h-10 rounded-full object-cover flex-none" />
   ) : (
     <span className="w-10 h-10 rounded-full bg-[var(--r-tint)] text-[var(--r)] grid place-items-center font-medium text-base flex-none" aria-hidden="true">
       {(post.host.name || '?').trim().charAt(0).toUpperCase()}
@@ -267,7 +268,7 @@ export function ListingLink({ post, onClick, testId }: { post: HostPost; onClick
   return (
     <Link to={`/listing/${post.listing.id}`} onClick={onClick} data-testid={testId}
       className="flex items-center gap-3 rounded-[18px] border border-[var(--warmline)] bg-[var(--surface)] p-2.5 hover:border-[var(--r)] transition-colors">
-      {post.listing.image ? <img src={post.listing.image} alt="" className="w-12 h-12 rounded-xl object-cover flex-none" />
+      {post.listing.image ? <img src={sizedImage(post.listing.image, 160)} alt="" className="w-12 h-12 rounded-xl object-cover flex-none" />
         : <span className="w-12 h-12 rounded-xl bg-[var(--r-tint)] grid place-items-center text-[var(--r)] flex-none"><MapPin size={20} /></span>}
       <span className="min-w-0 flex-1">
         <span className="ag-eyebrow block">{t('feed.about_listing')}</span>

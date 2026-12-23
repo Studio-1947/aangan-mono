@@ -9,6 +9,7 @@ import { BAND_ICON } from '@/components/provider/dashboard/BookingCard';
 import { useSeo } from '@/components/Seo';
 import { ButtonLink, Chip, Chips, Status } from '@/components/ag';
 import { toast } from 'sonner';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * Account → My Listings: every listing the business runs, of any kind, as cards with what a host
@@ -128,7 +129,7 @@ export default function MyListings() {
                 const offerLabel = ({ homestay: t('profile.rooms'), cafe: t('hostProfile.menu'), shop: t('hostProfile.goods'), guide: t('hostProfile.services'), driver: t('el.routes_covered') } as Record<string, string>)[l.type] || '';
                 return (
                   <article key={l.id} className="ag-host-lcard" data-testid={`my-listing-card-${l.id}`}>
-                    <Link to={`/provider/listings/${l.id}`} className="ag-host-lphoto" style={l.image ? { backgroundImage: `url(${l.image})` } : undefined}
+                    <Link to={`/provider/listings/${l.id}`} className="ag-host-lphoto" style={l.image ? { backgroundImage: `url(${sizedImage(l.image, 480)})` } : undefined}
                       aria-label={l.title} data-testid={`listing-photo-${l.id}`}>
                       {!l.image && <Icon name={BAND_ICON[l.type] || 'home'} />}
                     </Link>

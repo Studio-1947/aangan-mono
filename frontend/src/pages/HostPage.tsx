@@ -12,6 +12,7 @@ import SmartImg from '@/components/SmartImg';
 import { useCrumbTitle } from '@/components/PageBack';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useLoginGate } from '@/components/LoginGate';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * A host's public page, aanganerp.in/<type>/<business-name> (board: "Profile - all profiles should
@@ -190,7 +191,7 @@ function ServiceCard({ l, ownerView }: { l: any; ownerView: boolean }) {
   return (
     <Link to={to} className="ag-hp-svc" data-testid={`host-page-listing-${l.id}`}>
       <span className="pic">
-        {l.image ? <SmartImg src={l.image} alt="" className="h-full w-full object-cover" /> : <Icon name={TYPE_ICON[l.type] || 'home'} />}
+        {l.image ? <SmartImg src={sizedImage(l.image, 640)} alt="" className="h-full w-full object-cover" /> : <Icon name={TYPE_ICON[l.type] || 'home'} />}
         <span className="type"><Icon name={TYPE_ICON[l.type] || 'home'} />{t(`ob.wz.t_${l.type}`, { defaultValue: l.type })}</span>
       </span>
       <span className="body">

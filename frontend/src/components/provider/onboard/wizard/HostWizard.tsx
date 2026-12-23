@@ -17,6 +17,7 @@ import { photoGoalFor } from '@/lib/photoGoal';
 import { costForTwo } from '@/lib/cafePrice';
 import PaymentDoneCard from '@/components/PaymentDoneCard';
 import ConsentCheck from '@/components/ConsentCheck';
+import { sizedImage } from '@/lib/photoSize';
 
 /** "Add your own" on the What do you give? step; the server takes up to 30 amenities of 60 characters. */
 const MAX_OWN_OFFERS = 8;
@@ -580,7 +581,7 @@ function MenuStep({ w }: { w: HostWizard }) {
         {d.menu.map((m, k) => (
           <div key={k} className="ag-onboard-mnrow">
             <label className={`ag-onboard-mnph relative overflow-hidden${m.photo ? ' has' : ''}${upAt !== null ? ' pointer-events-none' : ''}`}
-              style={m.photo ? { backgroundImage: `url(${m.photo})` } : undefined} title={t('ob.wz.photo')} aria-busy={upAt === k}>
+              style={m.photo ? { backgroundImage: `url(${sizedImage(m.photo, 320)})` } : undefined} title={t('ob.wz.photo')} aria-busy={upAt === k}>
               {upAt !== k && !m.photo && <Icon name="plus" />}
               {upAt === k && (
                 <span className="absolute inset-0 grid place-items-center bg-black/45 text-white">
@@ -675,7 +676,7 @@ function ExtrasStep({ w }: { w: HostWizard }) {
         </div>
         <div className="grid3">
           {d.photos.map((src, k) => (
-            <span key={src} className="cell" style={{ backgroundImage: `url(${src})` }}>
+            <span key={src} className="cell" style={{ backgroundImage: `url(${sizedImage(src, 320)})` }}>
               {k === 0 && <span className="cover">{t('ob.wz.cover')}</span>}
               <button type="button" className="x" aria-label={t('ob.wz.remove')} onClick={() => set({ photos: d.photos.filter((_, j) => j !== k) })}><Icon name="close" /></button>
             </span>
@@ -715,7 +716,7 @@ function ReviewStep({ w }: { w: HostWizard }) {
       {/* One card: the listing as it shows in search, then what it offers, each part labelled. */}
       <article className="ag-onboard-review" data-testid="wz-review-card">
         <div className="ag-onboard-card">
-          <span className="pic" style={d.photos[0] ? { backgroundImage: `url(${d.photos[0]})` } : undefined}>
+          <span className="pic" style={d.photos[0] ? { backgroundImage: `url(${sizedImage(d.photos[0], 640)})` } : undefined}>
             {d.photos[0] ? <span className="tag"><Icon name={icon} /></span> : <Icon name={icon} />}
           </span>
           <span className="body">

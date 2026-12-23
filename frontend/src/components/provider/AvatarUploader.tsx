@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { useTranslation } from 'react-i18next';
 import { Upload, CircleNotch as Loader2, Trash } from '@phosphor-icons/react';
 import { Button } from '@/components/ag';
@@ -62,7 +63,7 @@ export default function AvatarUploader({ src, initial, uploading, onFile, onRemo
   return (
     <div className="flex flex-wrap items-center gap-4" data-testid="avatar-uploader">
       <div className="relative grid h-20 w-20 flex-none place-items-center overflow-hidden rounded-full bg-[var(--r-tint)] text-3xl font-medium text-[var(--r)]">
-        {shown ? <img src={shown} alt="" className="h-full w-full object-cover" /> : (initial || 'H').charAt(0).toUpperCase()}
+        {shown ? <img src={sizedImage(shown, 240)} alt="" className="h-full w-full object-cover" /> : (initial || 'H').charAt(0).toUpperCase()}
         {uploading && (
           <div className="absolute inset-0 grid place-items-center bg-black/45 text-white" data-testid="avatar-uploading">
             <Loader2 size={24} className="animate-spin" aria-hidden="true" />

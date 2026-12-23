@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SealCheck } from '@phosphor-icons/react';
@@ -27,7 +28,7 @@ export default function HostFeedStrip() {
       <div className="grid grid-cols-2 gap-2.5">
         {posts.map((p) => (
           <Link key={p.id} to={`/feed?post=${encodeURIComponent(p.id)}`} className="ag-card flex flex-col no-underline">
-            {p.photos[0] && <img src={p.photos[0]} alt="" loading="lazy" className="img" />}
+            {p.photos[0] && <img src={sizedImage(p.photos[0], 480)} alt="" loading="lazy" className="img" />}
             <span className="body">
               <span className="flex min-w-0 items-center gap-1">
                 <span className="name truncate">{p.host.name}</span>

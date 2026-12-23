@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SmartImg from '@/components/SmartImg';
-import { listingImage } from '@/lib/listingContent';
+import { listingImage, listingImageBackups } from '@/lib/listingContent';
+import { samePhoto, sizedImage } from '@/lib/photoSize';
 import { Icon } from '@/components/ag/Icon';
 import { Status } from '@/components/ag';
 import { Link } from 'react-router-dom';
@@ -30,21 +31,23 @@ export default function DetailHero({ item, photos, stripLabel, stripTestid = 'de
   host?: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  const heroSrc = listingImage(item, 1440, 900);
+  // As wide as this screen shows it: a phone does not need the desktop photo.
+  const [heroWidth] = useState(() => Math.min(1440, Math.ceil(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2.5))));
+  const heroSrc = listingImage(item, heroWidth, Math.round(heroWidth * 0.625));
   const rated = Number(item.review_count) > 0;
   const guideKinds: string[] = item.type === 'guide' && Array.isArray(item.extras?.guide_types) ? item.extras.guide_types : [];
   // The full-screen viewer browses the big photo and the strip together, from the one tapped.
   const gallery: ViewerPhoto[] = [
     { src: heroSrc, alt: item.title },
-    ...photos.filter((p) => p.src !== heroSrc).map((p, i) => ({ src: p.src, alt: t('detail.gallery_alt', { index: i + 1 }) + (item?.title ? ` · ${item.title}` : '') })),
+    ...photos.filter((p) => !samePhoto(p.src, heroSrc)).map((p, i) => ({ src: p.src, alt: t('detail.gallery_alt', { index: i + 1 }) + (item?.title ? ` · ${item.title}` : '') })),
   ];
   const [zoomAt, setZoomAt] = useState<number | null>(null);
-  const openPhoto = (src: string) => setZoomAt(Math.max(0, gallery.findIndex((g) => g.src === src)));
+  const openPhoto = (src: string) => setZoomAt(Math.max(0, gallery.findIndex((g) => samePhoto(g.src, src))));
 
   return (
     <>
       <span className="ag-listing-hero" data-testid="detail-hero">
-        <SmartImg src={heroSrc} alt={item.title} className="w-full h-full" />
+        <SmartImg src={heroSrc} fallback={listingImageBackups(item, heroWidth)} alt={item.title} loading="eager" fetchPriority="high" className="w-full h-full" />
         <button type="button" className="absolute inset-0 cursor-zoom-in" onClick={() => setZoomAt(0)}
           aria-label={t('miniSite.view_photo', 'View photo')} data-testid="detail-hero-zoom" />
       </span>
@@ -147,7 +150,7 @@ function StripTile({ src, alt, tag, testid, onOpen }: { src: string; alt: string
   return (
     <div role="listitem" data-testid={testid}>
       <button type="button" className="block h-full w-full cursor-zoom-in p-0" onClick={() => onOpen(src)} aria-label={alt}>
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        <img src={sizedImage(src, 480)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
       </button>
       {tag && <span className="ag-listing-tag pointer-events-none">{tag}</span>}
     </div>

@@ -11,6 +11,7 @@ import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextArea, Tex
 import { Icon } from '@/components/ag/Icon';
 import PlanCard from '@/components/feed/PlanCard';
 import VerifyToPost from '@/components/feed/VerifyToPost';
+import { sizedImage } from '@/lib/photoSize';
 import '@/styles/screens/plans.css';
 import {
   apiError, createPlan, fetchPlanRights, dayDate, fitDays, planCosts, stopsOf, type CostKey, type PlanDay, type PlanDraftCosts, MAX_NIGHTS, MAX_SEATS, MAX_STOPS, MAX_TITLE_LEN, rupees, type PlanListing, type TripPlan,
@@ -342,7 +343,7 @@ export default function PlanTrip() {
             <p className="ag-eyebrow m-0">{t('plans.cover', 'Cover photo (optional)')}</p>
             {d.cover ? (
               <div className="ag-plan-coverwrap">
-                <img src={d.cover} alt="" className="ag-plan-cover" />
+                <img src={sizedImage(d.cover, 800)} alt="" className="ag-plan-cover" />
                 <Button variant="text" size="sm" className="self-start" icon={<Icon name="close" />} onClick={() => set({ cover: '' })}>{t('plans.remove', 'Remove')}</Button>
               </div>
             ) : !user ? (

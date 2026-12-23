@@ -11,6 +11,7 @@ import { ReviewSkeleton, LoadingStatus, repeat } from '@/components/skeletons';
 import { Button, ButtonLink, FieldError, IconButton, TextField } from '@/components/ag';
 import { Section } from './primitives';
 import ReportDialog, { ReportTarget } from './ReportDialog';
+import { sizedImage } from '@/lib/photoSize';
 
 // Matches MAX_REVIEW_PHOTOS in backend/src/routes/reviews.ts.
 const MAX_REVIEW_PHOTOS = 6;
@@ -186,7 +187,7 @@ export default function ReviewsSection({ item }: { item: any }) {
                 <div className="flex flex-wrap gap-2 py-1">
                   {r.photos.map((p, idx) => (
                     <a key={idx} href={p} target="_blank" rel="noopener noreferrer" className="block w-20 h-20 rounded-[12px] overflow-hidden bg-[var(--creme2)]">
-                      <img src={p} alt={t('reviews.attachment_alt')} className="w-full h-full object-cover" />
+                      <img src={sizedImage(p, 320)} alt={t('reviews.attachment_alt')} className="w-full h-full object-cover" />
                     </a>
                   ))}
                 </div>
@@ -231,7 +232,7 @@ export default function ReviewsSection({ item }: { item: any }) {
             <div className="flex flex-wrap items-center gap-2">
               {photos.map((p, idx) => (
                 <div key={idx} className="relative w-16 h-16 rounded-[12px] overflow-hidden bg-[var(--creme2)]">
-                  <img src={p} alt={t('reviews.attachment_alt')} className="w-full h-full object-cover" />
+                  <img src={sizedImage(p, 320)} alt={t('reviews.attachment_alt')} className="w-full h-full object-cover" />
                   <IconButton small label={t('reviews.remove')} onClick={() => setPhotos(photos.filter((_, i) => i !== idx))}
                     className="absolute top-0.5 right-0.5 !w-6 !h-6 [&_svg]:!w-3.5 [&_svg]:!h-3.5">
                     <X />

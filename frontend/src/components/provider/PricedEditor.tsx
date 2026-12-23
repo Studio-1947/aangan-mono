@@ -6,6 +6,7 @@ import { uploadImage } from '@/lib/uploadImage';
 import { Button, IconButton } from '@/components/ag';
 import { MAX_ROOM_PHOTOS, ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomPhotos } from '@/lib/roomFit';
 import RoomPhotos from './RoomPhotos';
+import { sizedImage } from '@/lib/photoSize';
 
 export type Priced = {
   name: string; price: number | ''; unit: string; photo?: string;
@@ -68,7 +69,7 @@ export default function PricedEditor({ rows, onChange, units, unitLabel, namePla
             {/* A room has its own row of photos below; other rows keep this one photo tile. */}
             {!sleeps && <label className={`relative grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-2xl bg-[var(--r-tint)] text-[var(--r)] ${busy !== null ? 'pointer-events-none' : 'cursor-pointer'}`}
               title={t('ui.pricedEditor.add_photo')} aria-label={t('ui.pricedEditor.add_photo')} aria-busy={busy === i}>
-              {r.photo ? <img src={r.photo} alt="" className="h-full w-full object-cover" /> : busy !== i && <Camera size={20} />}
+              {r.photo ? <img src={sizedImage(r.photo, 160)} alt="" className="h-full w-full object-cover" /> : busy !== i && <Camera size={20} />}
               {/* While it uploads, a spinner over the tile, as the avatar does. */}
               {busy === i && (
                 <span className="absolute inset-0 grid place-items-center bg-black/45 text-white" data-testid={`${testid}-photo-uploading-${i}`}>

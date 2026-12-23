@@ -7,6 +7,7 @@ import { uploadImage } from '@/lib/uploadImage';
 import { createPost, HostPost, MAX_POST_LEN, MAX_POST_PHOTOS, POST_KINDS, type PostKind, updatePost } from '@/lib/posts';
 import { Box, Button, FieldError, IconButton, Option, SelectField, TextArea } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
+import { sizedImage } from '@/lib/photoSize';
 
 type MyListing = { id: string; title: string };
 
@@ -120,7 +121,7 @@ export default function PostComposer({
       <div className="flex flex-wrap items-center gap-2">
         {photos.map((p, i) => (
           <div key={p + i} className="relative w-20 h-20 rounded-[18px] overflow-hidden border border-[var(--warmline)]">
-            <img src={p} alt="" className="w-full h-full object-cover" />
+            <img src={sizedImage(p, 320)} alt="" className="w-full h-full object-cover" />
             <IconButton small label={t('feed.remove_photo')} onClick={() => setPhotos(photos.filter((_, j) => j !== i))}
               className="absolute top-1 right-1">
               <X />

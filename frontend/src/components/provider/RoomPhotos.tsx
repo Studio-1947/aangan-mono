@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Camera, CircleNotch as Loader2, X } from '@phosphor-icons/react';
 import { MAX_ROOM_PHOTOS } from '@/lib/roomFit';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * A homestay room's photos (up to MAX_ROOM_PHOTOS, the first is the cover), as a row of tiles with an
@@ -44,7 +45,7 @@ export default function RoomPhotos({ photos, upload, onAdd, onRemove, onBusy, te
       <div className="flex flex-wrap gap-2">
         {photos.map((src, i) => (
           <span key={`${i}-${src}`} className="relative h-16 w-16 flex-none overflow-hidden rounded-2xl bg-[var(--r-tint)]">
-            <img src={src} alt="" className="h-full w-full object-cover" />
+            <img src={sizedImage(src, 320)} alt="" className="h-full w-full object-cover" />
             {i === 0 && (
               <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-[10px] font-medium leading-3 text-white">{t('room.cover', 'Cover')}</span>
             )}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { sizedImage } from '@/lib/photoSize';
 
 export type ViewerPhoto = { src: string; alt: string };
 
@@ -114,7 +115,7 @@ export default function PhotoViewer({ src, alt, caption, onClose, photos, index 
             <CaretLeft size={24} weight="bold" aria-hidden="true" />
           </button>
         )}
-        <img key={photo.src} src={photo.src} alt={photo.alt} draggable={false}
+        <img key={photo.src} src={sizedImage(photo.src, 1600)} alt={photo.alt} draggable={false}
           className="max-h-full max-w-full select-none object-contain sm:rounded-[12px]"
           style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform .2s ease', touchAction: 'pinch-zoom' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />

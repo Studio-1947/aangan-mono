@@ -23,7 +23,7 @@ function useDismiss(open: boolean, close: () => void) {
 }
 
 const iconBtn = 'relative w-10 h-10 grid place-items-center rounded-xl text-ink-soft hover:text-ink hover:bg-mist transition-colors';
-const panel = 'absolute right-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-[var(--line)] bg-surface shadow-xl';
+const panel = 'modal-panel absolute right-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-[var(--line)] bg-surface shadow-xl';
 
 type Hit = { key: string; group: string; label: string; sub?: string; to: string; icon?: LucideIcon; img?: string | null };
 

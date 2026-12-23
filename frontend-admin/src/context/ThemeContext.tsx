@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { prefersReducedMotion } from '@/lib/motion';
 
 export type Theme = 'light' | 'dark';
 
@@ -29,7 +31,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { applyTheme(theme); }, [theme]);
 
   const setTheme = useCallback((t: Theme) => {
-    setThemeState(t);
+    const swap = () => { flushSync(() => setThemeState(t)); applyTheme(t); };
+    // Cross-fade the whole page where the browser can; elsewhere it switches at once.
+    if (document.startViewTransition && !prefersReducedMotion()) document.startViewTransition(swap);
+    else swap();
     try { window.localStorage.setItem(STORAGE_KEY, t); } catch { /* not saved, still applied */ }
   }, []);
   const toggle = useCallback(() => setTheme(theme === 'dark' ? 'light' : 'dark'), [theme, setTheme]);

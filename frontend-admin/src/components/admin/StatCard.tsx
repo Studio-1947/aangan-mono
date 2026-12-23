@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, type LucideIcon } from 'lucide-react';
+import CountUp from '@/components/CountUp';
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'bad';
 
@@ -40,7 +41,7 @@ export default function StatCard({ label, value, icon: Icon, note, tone = 'neutr
           </span>
         )}
       </div>
-      <div className="font-display font-bold text-3xl text-ink leading-tight tabular-nums">{value}</div>
+      <div className="font-display font-bold text-3xl text-ink leading-tight tabular-nums"><CountUp value={value} /></div>
       <div className="flex items-end justify-between gap-2 mt-auto">
         {note ? <div className={`text-xs ${TONE_TEXT[tone]} min-w-0`}>{note}</div> : <span />}
         {to && (

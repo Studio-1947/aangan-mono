@@ -7,6 +7,7 @@ import HostsTable from '@/components/admin/HostsTable';
 import { Page, PageHeader, RefreshButton, ActionMessage, DataGate, Card } from '@/components/layout/Page';
 import { Donut, type Slice } from '@/components/charts';
 import { dayKey, hasProfile, isHostUser, isTraveller, passActive, typeLabel, townOf } from '@/lib/insights';
+import CountUp from '@/components/CountUp';
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'bad';
 const BAR: Record<Tone, string> = { neutral: 'bg-chart-1', ok: 'bg-pine', warn: 'bg-gold', bad: 'bg-flag' };
@@ -19,9 +20,9 @@ function Segment({ title, n, of, note, tone = 'neutral', to, action }: {
     <div className="rounded-2xl border border-[var(--line)] bg-mist/40 p-4 flex flex-col gap-2.5 min-w-0">
       <div className="flex items-baseline justify-between gap-2">
         <div className="text-sm font-semibold text-ink">{title}</div>
-        <div className="font-display font-bold text-2xl text-ink tabular-nums">{n}</div>
+        <div className="font-display font-bold text-2xl text-ink tabular-nums"><CountUp value={n} /></div>
       </div>
-      <div className="h-1.5 rounded-full bg-mist" aria-hidden="true"><div className={`h-1.5 rounded-full ${BAR[tone]}`} style={{ width: `${w}%` }} /></div>
+      <div className="h-1.5 rounded-full bg-mist" aria-hidden="true"><div className={`grow-x h-1.5 rounded-full ${BAR[tone]}`} style={{ width: `${w}%` }} /></div>
       <div className="text-xs text-ink-soft leading-relaxed">{note}</div>
       {to && action && (
         <Link to={to} className="mt-auto inline-flex items-center justify-center min-h-[40px] rounded-xl border border-[var(--line)] bg-surface text-sm font-bold text-ink hover:bg-mist">

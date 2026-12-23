@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useChartStyle, type ChartStyle } from '@/context/ChartStyleContext';
+import CountUp from '@/components/CountUp';
+import { useEntered } from '@/lib/motion';
 
 /**
  * Chart pieces drawn with plain elements and the theme's colours, so they read the same in light
@@ -25,6 +27,7 @@ export function Donut({ slices, center, centerLabel, size = 168, label }: {
   slices: Slice[]; center?: string | number; centerLabel?: string; size?: number; label: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const entered = useEntered();
   const shown = slices.filter((s) => s.value > 0);
   const total = shown.reduce((s, x) => s + x.value, 0);
   const r = 15.9155; // circumference 100, so dash lengths are percentages
@@ -40,10 +43,11 @@ export function Donut({ slices, center, centerLabel, size = 168, label }: {
           <circle cx="21" cy="21" r={r} fill="none" stroke="rgb(var(--mist))" strokeWidth="5.2" />
           {shown.map((s, i) => {
             const len = (s.value / total) * 100;
+            const drawn = entered ? Math.max(0, len - gap) : 0;
             const el = (
               <circle key={s.label} cx="21" cy="21" r={r} fill="none" stroke={sliceColor(s.color)}
-                strokeWidth={hover === i ? 6.6 : 5.2} strokeDasharray={`${Math.max(0, len - gap)} ${100 - Math.max(0, len - gap)}`}
-                strokeDashoffset={at} className="transition-[stroke-width,opacity] duration-150 cursor-pointer"
+                strokeWidth={hover === i ? 6.6 : 5.2} strokeDasharray={`${drawn} ${100 - drawn}`}
+                strokeDashoffset={at} className="donut-slice cursor-pointer"
                 style={{ opacity: hover === null || hover === i ? 1 : 0.35 }}
                 onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
             );
@@ -53,7 +57,7 @@ export function Donut({ slices, center, centerLabel, size = 168, label }: {
         </svg>
         <div className="absolute inset-0 grid place-items-center text-center pointer-events-none">
           <div>
-            <div className="font-display font-bold text-2xl text-ink tabular-nums leading-none">{h ? h.value : center ?? total}</div>
+            <div className="font-display font-bold text-2xl text-ink tabular-nums leading-none">{h ? h.value : <CountUp value={center ?? total} />}</div>
             <div className="text-[11px] text-ink-soft mt-1 max-w-[90px] leading-tight">{h ? `${h.label} · ${pctOf(h.value)}%` : centerLabel}</div>
           </div>
         </div>
@@ -86,7 +90,7 @@ export function HBar({ label, value, max, right, tone = 'neutral', sub }: {
         <span className="text-ink-soft tabular-nums shrink-0">{right ?? value}</span>
       </div>
       <div className="h-2 rounded-full bg-mist" aria-hidden="true">
-        <div className={`h-2 rounded-full ${TONE_BG[tone]}`} style={{ width: `${w}%` }} />
+        <div className={`grow-x h-2 rounded-full ${TONE_BG[tone]}`} style={{ width: `${w}%` }} />
       </div>
     </div>
   );
@@ -100,13 +104,13 @@ export function StackBar({ parts, label }: { parts: { label: string; value: numb
       <div className="flex h-3.5 rounded-full overflow-hidden bg-mist gap-0.5" role="img"
         aria-label={`${label}: ${parts.map((p) => `${p.label} ${p.value}`).join(', ')}`}>
         {total > 0 && parts.filter((p) => p.value > 0).map((p) => (
-          <div key={p.label} className={TONE_BG[p.tone]} style={{ flex: p.value }} />
+          <div key={p.label} className={`grow-x ${TONE_BG[p.tone]}`} style={{ flex: p.value }} />
         ))}
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
         {parts.map((p) => (
           <div key={p.label} className="min-w-0">
-            <div className="font-display font-bold text-2xl text-ink tabular-nums">{p.value}</div>
+            <div className="font-display font-bold text-2xl text-ink tabular-nums"><CountUp value={p.value} /></div>
             <div className="flex items-center gap-1.5 text-xs text-ink-soft">
               <span className={`w-2 h-2 rounded-full shrink-0 ${TONE_BG[p.tone]}`} aria-hidden="true" />
               <span className="truncate">{p.label}</span>
@@ -154,10 +158,10 @@ export function DayColumns({ days, aLabel, bLabel, height = 160, style }: {
           ) : (
             <div className="relative flex items-end gap-[3px] border-b border-[var(--line)]" style={{ height }} role="img" aria-label={aria}>
               <Gridlines />
-              {days.map((d) => (
-                <div key={d.key} className="relative flex-1 min-w-0 flex flex-col justify-end items-center h-full group" title={tip(d)}>
-                  {d.b > 0 && <div className="w-full max-w-[32px] bg-chart-2 rounded-t-[3px] group-hover:opacity-80" style={{ height: `${(d.b / max) * 100}%` }} />}
-                  {d.a > 0 && <div className={`w-full max-w-[32px] bg-chart-1 group-hover:opacity-80 ${d.b > 0 ? '' : 'rounded-t-[3px]'}`} style={{ height: `${(d.a / max) * 100}%` }} />}
+              {days.map((d, i) => (
+                <div key={d.key} style={{ animationDelay: `${Math.round((i / days.length) * 260)}ms` }} className="grow-y relative flex-1 min-w-0 flex flex-col justify-end items-center h-full group" title={tip(d)}>
+                  {d.b > 0 && <div className="w-full max-w-[32px] bg-chart-2 rounded-t-[3px] transition-[height,opacity] duration-500 ease-glide group-hover:opacity-80" style={{ height: `${(d.b / max) * 100}%` }} />}
+                  {d.a > 0 && <div className={`w-full max-w-[32px] bg-chart-1 transition-[height,opacity] duration-500 ease-glide group-hover:opacity-80 ${d.b > 0 ? '' : 'rounded-t-[3px]'}`} style={{ height: `${(d.a / max) * 100}%` }} />}
                 </div>
               ))}
             </div>
@@ -199,6 +203,8 @@ function LinePlot({ days, max, height, hasB, tip, aria }: {
   return (
     <div className="relative border-b border-[var(--line)]" style={{ height }} role="img" aria-label={aria}>
       <Gridlines />
+      {/* Drawn left to right; a new period draws again. */}
+      <div key={`${days[0]?.key}-${n}`} className="draw-x absolute inset-0">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
         <path d={`${path('a')} L${x(n - 1).toFixed(2)},100 L${x(0).toFixed(2)},100 Z`} className="fill-chart-1" opacity="0.08" />
         {hasB && <path d={path('b')} fill="none" className="stroke-chart-2" strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
@@ -213,6 +219,7 @@ function LinePlot({ days, max, height, hasB, tip, aria }: {
             <span className={`absolute left-1/2 -translate-x-1/2 translate-y-1/2 w-2.5 h-2.5 rounded-full bg-surface border-2 border-chart-1 ${showDots ? '' : 'opacity-0 group-hover:opacity-100'}`} style={{ bottom: `${(d.a / max) * 96}%` }} aria-hidden="true" />
           </div>
         ))}
+      </div>
       </div>
     </div>
   );

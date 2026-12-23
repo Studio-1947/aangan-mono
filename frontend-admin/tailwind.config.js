@@ -19,6 +19,7 @@ export default {
   ],
   theme: {
     extend: {
+      transitionTimingFunction: { glide: 'var(--glide)' },
       fontFamily: {
         // Same DM Sans as the website and the app (self-hosted, see src/index.css).
         display: ['"DM Sans Variable"', '"DM Sans"', 'system-ui', 'sans-serif'],

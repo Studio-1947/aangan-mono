@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, MessageSquareText, RefreshCw, RotateCcw, ShieldCheck, Star, Store } from 'lucide-react';
 import api from '@/lib/api';
 import { ListSearch, matchesRecord } from '@/components/Filters';
+import ActiveMark from '@/components/ActiveMark';
 
 /**
  * Feedback: what travellers say about aangan (traveller dashboard, GET /feedback/aangan/all) and
@@ -89,13 +90,14 @@ export default function Feedback() {
         <p className="mt-2 text-sm text-ink-soft">What travellers and hosts tell aangan from their dashboards.</p>
       </div>
 
-      <div className="flex gap-2 border-b border-[var(--line)] mb-5" role="tablist">
+      <div className="relative flex gap-2 border-b border-[var(--line)] mb-5" role="tablist">
+        <ActiveMark dep={tab} />
         {[
           { id: 'travellers' as const, label: 'From travellers', Icon: MessageSquareText },
           { id: 'hosts' as const, label: 'From hosts', Icon: Store },
         ].map(({ id, label, Icon }) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`feedback-tab-${id}`}
-            className={`inline-flex items-center gap-1.5 px-5 py-3 font-bold text-sm border-b-2 transition-all ${tab === id ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+            className={`inline-flex items-center gap-1.5 px-5 py-3 font-bold text-sm transition-colors ${tab === id ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}>
             <Icon size={14} /> {label}
           </button>
         ))}

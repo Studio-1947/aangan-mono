@@ -329,7 +329,8 @@ webhook receiver. Keep that receiver as a dispatcher and forward the raw body pl
 
 > Day-to-day operations — inventorying what's running on the shared VPS, diagnosing a crash-looping
 > backend, SSH/deploy failures, and what's unsafe to run on a box with other people's projects on
-> it — live in **`deploy/VPS-RUNBOOK.md`**. This section covers first-time setup only.
+> it — live in **`deploy/VPS-RUNBOOK.md`**. **Releasing? Go to
+> [VPS commands for every release](#vps-commands-for-every-release).** The rest of this section is setup.
 
 This VPS already runs a **system-level Nginx + Certbot** in front of several other apps (each its own `sites-available` file, each with its own DuckDNS domain and Let's Encrypt cert via `certbot --nginx`). This app follows the exact same convention rather than introducing its own — it does **not** run its own Nginx/Certbot on ports 80/443.
 
@@ -408,7 +409,140 @@ Paste that private key output as the `VPS_SSH_KEY` GitHub secret (the full `----
 
 Once the secrets are set, just `git push` to `prod` and the workflow redeploys automatically — no manual SSH needed for routine updates. The workflow only touches this app's own containers (`docker compose -f docker-compose.in.yml up -d`); it never touches the host Nginx config, so routine deploys can't affect other apps on the box. Re-run steps 5–6 above manually only if you ever need to set this app up on a fresh VPS.
 
-To **roll back**, re-run the deploy with an earlier commit's SHA as `IMAGE_TAG` — see `deploy/VPS-RUNBOOK.md` §3. The old images stay in GHCR, so nothing is rebuilt.
+To **roll back**, follow [the roll back steps](#if-something-goes-wrong-roll-back) with an earlier commit's SHA. The old images stay in GHCR, so nothing is rebuilt.
+
+### VPS commands for every release
+
+#### Redeploy with one command
+
+Redeploys the **backend, website and admin console** together, to the newest commit on `prod`:
+
+```sh
+ssh <user>@<vps-ip>
+cd /var/www/1darjeeling-in && bash deploy/redeploy.sh
+```
+
+| It does | If that fails |
+| --- | --- |
+| 1. Checks disk space, Docker, `.env`, and that nobody edited files by hand | Stops, site unchanged |
+| 2. Downloads the backend and website images | Stops, site unchanged |
+| 3. Backs up the database | Stops, site unchanged |
+| 4. Restarts on the new version, which also runs database migrations | Puts the previous version back |
+| 5. Tests the API, database, file storage, website and admin console | Puts the previous version back |
+| 6. Clears old images, keeping the previous one, and checks the public address | Shows a warning |
+
+It ends with `DONE` and the command to go back, or `STOPPED` and the reason. To deploy one
+particular version, or go back to one:
+
+```sh
+bash deploy/redeploy.sh <commit-sha>
+```
+
+- **When to use it:** merging into `prod` already deploys by itself. Use this when that deploy failed, or to redeploy or go back by hand. Do not run it while a deploy is running in GitHub Actions.
+- **The first time:** log in to the image registry with `docker login ghcr.io -u <your-github-user>`. The password is a GitHub token with `read:packages`. A GitHub Actions deploy logs the server out again, so you may need to repeat this.
+- **What it does not cover:** photos and KYC files are not in the backup (`deploy/VPS-RUNBOOK.md` §8), and going back does not undo database migrations.
+
+#### The full release, step by step
+
+> **Three rules on this shared server**
+> - Always pass `-f docker-compose.in.yml`. Without it Docker uses the development setup.
+> - Never run `docker compose down -v` or `docker system prune -a`. The first deletes the database, the second removes images other projects need.
+> - Do not edit tracked files in `/var/www/1darjeeling-in`. Every deploy resets them. Only `.env` is yours to change.
+
+**1. Before merging: log in, note the current version, take a backup**
+
+```sh
+ssh <user>@<vps-ip>
+cd /var/www/1darjeeling-in
+
+grep '^IMAGE_TAG=' .env      # write this down: it is the version to roll back to
+df -h /                      # leave a few GB free
+docker compose -f docker-compose.in.yml ps
+
+docker restart 1darjeeling_in_db_backup && sleep 20
+docker logs 1darjeeling_in_db_backup --tail 5      # must say "wrote /backups/....dump"
+```
+
+This backs up the database only. Photos and KYC files are separate: see `deploy/VPS-RUNBOOK.md` §8.
+
+**2. Change `.env`, only if the release needs new settings**
+
+```sh
+cp .env ~/1darjeeling.env.backup && chmod 600 ~/1darjeeling.env.backup
+nano .env
+```
+
+The deploy in step 3 picks the change up. To apply it without a release (`restart` does not re-read `.env`):
+
+```sh
+docker compose -f docker-compose.in.yml up -d --wait backend
+```
+
+**3. Deploy: merge the pull request into `prod`**
+
+GitHub Actions then tests, builds, and updates the VPS, including database migrations. Watch it in
+the repo's **Actions** tab, or from your own computer:
+
+```sh
+gh run list --workflow deploy-prod.yml --branch prod --limit 3
+gh run watch <run-id>
+```
+
+**4. Check it on the VPS**
+
+```sh
+cd /var/www/1darjeeling-in
+grep '^IMAGE_TAG=' .env                             # the commit you just merged
+docker compose -f docker-compose.in.yml ps          # services are up, none restarting
+docker logs 1darjeeling_in_backend --tail 50        # no errors
+curl -I http://127.0.0.1:8092/                      # 200: the app's own container
+curl -s https://aanganerp.in/api/health; echo       # "status":"ok" for database and storage
+```
+
+Then open <https://aanganerp.in> and <https://aanganerp.in/admin/> in a browser.
+
+**5. One-time scripts, only if the pull request asks for one**
+
+Run them inside the backend container. Without the last flag most only report what they would do;
+check the pull request or the top of the script, because the flag differs (`--apply` or `--execute`).
+
+```sh
+docker exec -it 1darjeeling_in_backend npx tsx scripts/<name>.ts
+docker exec -it 1darjeeling_in_backend npx tsx scripts/<name>.ts --apply
+```
+
+For the photo speed release (#353), which makes the small copies of existing photos:
+
+```sh
+docker exec -it 1darjeeling_in_backend npx tsx scripts/warm-resized-photos.ts
+docker exec -it 1darjeeling_in_backend npx tsx scripts/warm-resized-photos.ts --apply
+```
+
+**6. Release the mobile app last**, once the server it depends on is live.
+
+#### If something goes wrong: roll back
+
+```sh
+cd /var/www/1darjeeling-in && bash deploy/redeploy.sh <commit-sha-from-step-1>
+```
+
+Then revert the pull request on GitHub, or the next deploy brings the problem back. If the data
+itself is damaged, restore the backup with `deploy/VPS-RUNBOOK.md` §7.1, which replaces everything
+saved since it was taken.
+
+#### Everyday commands
+
+```sh
+cd /var/www/1darjeeling-in
+docker logs -f 1darjeeling_in_backend                            # live logs, Ctrl+C to stop
+docker compose -f docker-compose.in.yml restart backend          # restart the API only
+docker exec -it 1darjeeling_in_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker run --rm -v 1darjeeling-in_pg_backups_in:/backups alpine ls -lh /backups
+docker stats --no-stream                                         # memory and CPU per container
+sudo nginx -t && sudo systemctl reload nginx                     # only after changing the server's own Nginx
+```
+
+Error messages and their fixes are in `deploy/VPS-RUNBOOK.md` §4.
 
 ## Bookings, notifications and refunds
 

@@ -11,8 +11,9 @@
 //      page was blocked  the map silently went blank.
 //
 // app.conf declares TWO policies, one per static location, and they are deliberately different:
-// the public SPA loads Razorpay and an OpenStreetMap iframe, the admin console loads neither and
-// is locked down harder. Tests therefore have to say which policy they mean.
+// the public SPA loads Razorpay and an OpenStreetMap iframe, the admin console loads neither (its
+// only iframe is the KYC PDF preview, from a blob: URL) and is locked down harder. Tests therefore have
+// to say which policy they mean.
 const fs = require('fs');
 const path = require('path');
 
@@ -265,10 +266,15 @@ describe('admin console Content-Security-Policy', () => {
     expect(externalScriptOrigins(html)).toEqual([]);
   });
 
-  it('needs no frame-src, because it renders no iframes', () => {
+  it('frames only blob: URLs, for the KYC PDF preview and nothing else', () => {
+    expect(directiveSources(adminCsp, 'frame-src')).toEqual(['blob:']);
+    // A new iframe elsewhere in the console should fail here and force the question of what it
+    // loads, rather than being blocked quietly on the live site.
     const adminSrc = path.join(REPO_ROOT, 'frontend-admin', 'src');
-    const withIframes = sourceFiles(adminSrc).filter((f) => /<iframe/i.test(fs.readFileSync(f, 'utf8')));
-    expect(withIframes).toEqual([]);
+    const withIframes = sourceFiles(adminSrc)
+      .filter((f) => /<iframe/i.test(fs.readFileSync(f, 'utf8')))
+      .map((f) => path.relative(adminSrc, f).split(path.sep).join('/'));
+    expect(withIframes).toEqual(['pages/KycReview.tsx']);
   });
 });
 

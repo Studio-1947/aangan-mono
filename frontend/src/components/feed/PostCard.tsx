@@ -9,6 +9,7 @@ import { Box, Button, IconButton, Status } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
 
 import { timeAgo } from '@/lib/timeAgo';
+import { canBeVerified } from '@/lib/verified';
 
 export { timeAgo };
 
@@ -73,8 +74,8 @@ export default function PostCard({
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <b className="truncate">{post.host.name}</b>
-              {post.host.verified && (
-                <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('feed.verified_host')} />
+              {post.host.verified && canBeVerified(post.host.type) && (
+                <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />
               )}
             </span>
             <span className="ag-small block truncate">

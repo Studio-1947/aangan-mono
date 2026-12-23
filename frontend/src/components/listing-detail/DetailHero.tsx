@@ -11,6 +11,7 @@ import { useLoginGate } from '@/components/LoginGate';
 import type { ShareOutcome } from '@/lib/share';
 import PhotoViewer, { type ViewerPhoto } from '@/components/PhotoViewer';
 import { CaretLeft, CaretRight, CrownSimple } from '@phosphor-icons/react';
+import { showsVerified } from '@/lib/verified';
 
 /** The prototype's guide kinds (gtypeTag): its label key and icon. */
 const GUIDE_TAG: Record<string, string> = {
@@ -71,9 +72,9 @@ export default function DetailHero({ item, photos, stripLabel, stripTestid = 'de
           </span>
         )}
         {item.location && <p className="ag-listing-place"><Icon name="pin" /> {item.location}</p>}
-        {(item.provider_verified || item.provider_member || rated) && (
+        {(showsVerified(item) || item.provider_member || rated) && (
           <p className="ag-listing-row">
-            {item.provider_verified && <span className="ag-listing-tag ok">{t('listing.verified', 'Verified')}</span>}
+            {showsVerified(item) && <span className="ag-listing-tag ok" title={t('kyc.verifiedTooltip')} data-testid="listing-verified">{t('kyc.aangan_verified', 'aangan Verified')}</span>}
             {/* This listing's own yearly membership (one per listing, 2026-11-25), with its card number. */}
             {item.provider_member && (
               <span className="ag-listing-tag inline-flex items-center gap-1" data-testid="listing-member" title={item.member_no ? `${t('miniSite.member')} · ${item.member_no}` : undefined}>

@@ -7,6 +7,7 @@ import { listingImage, listingImageBackups } from '@/lib/listingContent';
 import SmartImg from '@/components/SmartImg';
 import { Box } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
+import { showsVerified } from '@/lib/verified';
 
 type Host = HostPost['host'] & { backups?: string[] };
 
@@ -23,7 +24,7 @@ export function hostsFromListings(items: any[]): Host[] {
     seen.add(id);
     out.push({
       provider_id: id, name: it.title, type: it.type, location: it.location || '',
-      image: listingImage(it, 200) || null, backups: listingImageBackups(it, 200), verified: !!it.provider_verified,
+      image: listingImage(it, 200) || null, backups: listingImageBackups(it, 200), verified: showsVerified(it),
     });
   }
   return out;

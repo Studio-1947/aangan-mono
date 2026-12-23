@@ -8,7 +8,7 @@ export const MAX_TITLE_LEN = 120;
 
 export type JoinStatus = 'pending' | 'accepted' | 'declined';
 export type PlanPerson = { id: string; name: string; avatar: string | null };
-export type PlanListing = { id: string; title: string; type: string; location: string; price: number; image: string };
+export type PlanListing = { id: string; title: string; type: string; location: string; price: number; image: string; aangan_verified?: boolean };
 
 export interface TripPlan {
   id: string;

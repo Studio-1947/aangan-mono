@@ -15,6 +15,7 @@ import { cafeForTwo } from '@/lib/cafePrice';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useLoginGate } from '@/components/LoginGate';
 import HostLine, { hasHost } from '@/components/HostLine';
+import { showsVerified } from '@/lib/verified';
 
 /** A listing as an `.ag-card`: photo, name, place, price, and an optional status tag on the photo. */
 export default function ListingCard({ item, badge = null }) {
@@ -29,7 +30,7 @@ export default function ListingCard({ item, badge = null }) {
       <span className="body">
         <span className="name line-clamp-2">
           {item.title}
-          {item.provider_verified && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.docs_verified', 'Documents verified')} />}
+          {showsVerified(item) && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />}
         </span>
         <span className="meta flex items-start gap-1">
           <MapPin size={14} className="mt-0.5 flex-none text-[var(--r)]" aria-hidden="true" />
@@ -72,10 +73,10 @@ function DistBadge({ km }: { km: Km }) {
   );
 }
 
-function VerifiedTick() {
+export function VerifiedTick() {
   const { t } = useTranslation();
   return (
-    <span className="ag-category-vb" role="img" aria-label={t('kyc.docs_verified', 'Documents verified')} title={t('kyc.docs_verified', 'Documents verified')}>
+    <span className="ag-category-vb" role="img" aria-label={t('kyc.aangan_verified', 'aangan Verified')} title={t('kyc.aangan_verified', 'aangan Verified')}>
       <Icon name="check" />
     </span>
   );
@@ -162,7 +163,7 @@ export function CatStayCard({ it, href, km, testId, ctaTestId, ctaLabel, fare }:
       <div className="ag-category-staybody">
         <Link to={href} className="name">
           {it.title}
-          {it.provider_verified && <> <VerifiedTick /></>}
+          {showsVerified(it) && <> <VerifiedTick /></>}
         </Link>
         {/* Between the name and the place in the markup ("Name, 3 km · Ghum"), drawn over the photo's corner. */}
         <DistBadge km={km} />

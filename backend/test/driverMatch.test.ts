@@ -106,8 +106,12 @@ describe('ranking', () => {
 
   it('quality counts rating (full from five reviews), verified, and routes or areas filled in', () => {
     const d = driver({ extras: { routes: ['NJP ↔ Darjeeling'] } });
-    expect(driverQuality(d, { average: 5, count: 5 }, true)).toBeCloseTo(3.3);
+    expect(driverQuality(d, { average: 5, count: 5 }, true)).toBeCloseTo(12.3);
     expect(driverQuality(driver(), { average: 5, count: 1 }, false)).toBeCloseTo(0.4);
+  });
+
+  it('puts an aangan Verified driver with no reviews above an unverified five-star one', () => {
+    expect(driverQuality(driver(), undefined, true)).toBeGreaterThan(driverQuality(driver(), { average: 5, count: 5 }, false));
   });
 });
 

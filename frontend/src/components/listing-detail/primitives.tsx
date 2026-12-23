@@ -131,7 +131,7 @@ export function PersonCard({ testid, title, name, photo, verified, place, chips,
         <Avatar photo={photo} size={56} initial={(name || '?').trim().charAt(0).toUpperCase()} />
         <div className="min-w-0 flex flex-col gap-1">
           <span className="text-[18px] leading-6 font-medium text-[var(--ink-strong)]">{name}</span>
-          {verified && <span className="ag-listing-tag ok self-start">{t('listing.verified', 'Verified')}</span>}
+          {verified && <span className="ag-listing-tag ok self-start" title={t('kyc.verifiedTooltip')}>{t('kyc.aangan_verified', 'aangan Verified')}</span>}
           {place && <span className="ag-small inline-flex items-center gap-1"><Icon name="pin" size={14} className="text-[var(--r)]" /> {place}</span>}
         </div>
       </div>

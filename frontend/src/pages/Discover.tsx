@@ -5,7 +5,8 @@ import { useHostSignupInfo } from '@/components/provider/onboard/QuickFill';
 import api from '@/lib/api';
 import { lastRidePoint } from '@/lib/lastRidePoint';
 import { sizedImage } from '@/lib/listingContent';
-import { pickRail } from '@/lib/homeRail';
+import { pickVerifiedRail } from '@/lib/homeRail';
+import { showsVerified } from '@/lib/verified';
 import Seo from '@/components/Seo';
 import BookingWidget from '@/components/BookingWidget';
 import RouteEstimator from '@/components/RouteEstimator';
@@ -325,7 +326,8 @@ export default function Discover() {
           const k = kinds[i];
           const items: any[] = r.status === 'fulfilled' ? (r.value.data?.items || []) : [];
           if (!isHost(k)) { next[k] = items.slice(0, PER[k]); return; }
-          const picked = pickRail(items, PER[k]);
+          // aangan Verified hosts lead the rail, then the new and the rest (the app's Home does the same).
+          const picked = pickVerifiedRail(items, PER[k], showsVerified);
           next[k] = picked.items;
           picked.fresh.forEach((id) => newIds.add(String(id)));
         });

@@ -499,7 +499,7 @@ function ProviderDashboardPage() {
           <Status tone={live ? 'ok' : 'pending'} data-testid="provider-status">
             {live ? t('host.live', 'Live on aangan') : !active ? t('provider.pending') : t('provider.pending_review')}
           </Status>
-          {kycProfile?.kyc_status === 'verified' && <VerifiedBadge size="md" />}
+          {kycProfile?.kyc_status === 'verified' && <VerifiedBadge type={type} size="md" />}
           {/* At the top, so a host who wants to book a trip themselves finds it straight away. */}
           <Button go size="sm" className="ml-auto" onClick={toTraveller} data-testid="switch-to-traveller">{t('pd.switch_traveller')}</Button>
         </p>

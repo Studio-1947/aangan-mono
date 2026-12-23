@@ -1,5 +1,6 @@
 import i18n from '@/i18n';
 import { WifiHigh as Wifi, ForkKnife as Utensils, Fire as Flame, Mountains as Mountain, Tree as TreePine, House as Home, Park as ParkingCircle, Coffee, Bread as Croissant, Car, Translate as Languages, Clock, ShieldCheck, Suitcase as Luggage, GasPump as Fuel, Storefront as Store, Gift, CreditCard, Package, Leaf, Bank as Landmark, Users, PawPrint, Camera, Sun as Sunrise, MusicNote as Music, Ticket, Tag, Check, Binoculars, Path as Route } from '@phosphor-icons/react';
+import { showsVerified } from '@/lib/verified';
 
 /**
  * `label` is the canonical English value (also the de-duplication key); OffersSection shows it
@@ -138,7 +139,7 @@ export function hostFor(item: any) {
     initial: name.trim().charAt(0).toUpperCase(),
     // The "Verified" chip must reflect the real KYC signal, not merely "has a provider row" -
     // isRealProvider stays in use above for the name fallback, which is a separate concern.
-    verified: !!item?.provider_verified,
+    verified: showsVerified(item),
     phone: e.host_phone || e.contact_phone || '',
     bio: e.host_bio || i18n.t('ui.listingMeta.default_host_bio'),
     languages: e.languages || ['Nepali', 'Hindi', 'English'],

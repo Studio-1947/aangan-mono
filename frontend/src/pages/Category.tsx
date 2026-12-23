@@ -24,6 +24,7 @@ import { typeMatches } from '@/components/home/HomeFilterPanel';
 import { useListingSearch } from '@/hooks/useListingSearch';
 import { useSearchLog } from '@/lib/searchLog';
 import { useAppStatus } from '@/context/AppStatus'; // TEMPORARY(legal-pause)
+import { canBeVerified } from '@/lib/verified';
 
 const TYPE_MAP = {
   spots: 'spot',
@@ -166,6 +167,10 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   // Home delivery is for cafes and shops only; a ?del=1 left on another category is ignored.
   // While delivery is paused (TEMPORARY(legal-pause), context/AppStatus.tsx) a saved ?del=1 link is ignored too.
   const [delivers, setDelivers] = useState(() => deliveryOn && (type === 'cafe' || type === 'shop') && sp.get('del') === '1');
+  // Verified only: homestays, drivers and guides with the aangan Verified badge, filtered by the server
+  // (?verified=1) so it holds across every page and the smart search. A ?ver=1 left on another category is ignored.
+  const verifiable = canBeVerified(type);
+  const [verifiedOnly, setVerifiedOnly] = useState(() => verifiable && sp.get('ver') === '1');
   // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
   const [radius, setRadius] = useState<number | null>(null);
@@ -197,7 +202,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     ...(selectedLocation !== 'All Locations' ? { place: selectedLocation } : {}),
     ...(near ? { near_lat: near.lat.toFixed(2), near_lng: near.lng.toFixed(2), ...(radius ? { within: radius } : {}) } : {}),
   } : {};
-  const listParams = { ...dayParam, ...rideParams };
+  const listParams = { ...dayParam, ...rideParams, ...(verifiedOnly ? { verified: '1' } : {}) };
   // Home's Car & Driver section then starts from where this traveller rides (lib/lastRidePoint.ts).
   useEffect(() => {
     if (type === 'driver') rememberRidePoint(near ?? placeFor(from) ?? placeFor(to));
@@ -235,13 +240,14 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
       put('entry', entryFilter !== 'all' ? entryFilter : null);
       put('kind', kind || null);
       put('del', delivers ? '1' : null);
+      put('ver', verifiedOnly ? '1' : null);
       put('sort', sortOrder !== 'recommended' ? sortOrder : null);
       put('near', near ? (prev.get('near') || 'me') : null);
       put('within', near && radius ? String(radius) : null);
       return n.toString() === prev.toString() ? prev : n;
     }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLocation, maxPrice, selectedCab, entryFilter, kind, delivers, sortOrder, near, radius]);
+  }, [selectedLocation, maxPrice, selectedCab, entryFilter, kind, delivers, verifiedOnly, sortOrder, near, radius]);
 
   // Smart search (server lib/searchIndex.ts): reads intent, budget, local spellings and typos and
   // ranks the results. Asked once typing pauses (hooks/useListingSearch: debounced, cancelled when
@@ -411,6 +417,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     setEntryFilter('all');
     setKind('');
     setDelivers(false);
+    setVerifiedOnly(false);
     setNear(null);
     setRadius(null);
     clearing.current = true;
@@ -420,7 +427,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   const searching = !!(q || routeTrip || searchQuery);
   // Any filter on: an empty list then means "nothing matches these filters", not "nothing here".
   const filtering = selectedLocation !== 'All Locations' || !!maxPrice || selectedCab !== 'all' || entryFilter !== 'all'
-    || !!kind || delivers || !!near || trip.guests > 1;
+    || !!kind || delivers || verifiedOnly || !!near || trip.guests > 1;
   // Typed words wait for the smart search; until it answers, never "nothing found": the previous
   // answer stays (dimmed) when there is one, the loading state shows when there is not.
   const smartPending = !!searchQuery.trim() && sq.enabled && !sq.fresh && !sq.failed;
@@ -642,7 +649,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           onEntryFilterChange={setEntryFilter}
           onReset={resetFilters}
           totalCount={results.length}
-          extraActive={!!near || (type === 'homestay' && trip.guests > 1) || delivers || !!kind}
+          extraActive={!!near || (type === 'homestay' && trip.guests > 1) || delivers || verifiedOnly || !!kind}
           nearOn={!!near}
           onNearOff={() => { setNear(null); setRadius(null); }}
           nearSlot={(
@@ -701,6 +708,17 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           </div>
         )}
 
+        {verifiable && (
+          <div className="ag-category-pills">
+            <button type="button" className="ag-category-svpill" aria-pressed={verifiedOnly} onClick={() => setVerifiedOnly((v) => !v)}
+              title={t('kyc.verifiedTooltip')} data-testid="category-verified">
+              {/* The same tick the cards carry, so the pill reads as "listings with this mark". */}
+              <span className="ag-category-vb" aria-hidden="true"><Icon name="check" /></span>
+              {t('category.verified_only', 'Verified only')}
+            </button>
+          </div>
+        )}
+
         {/* TEMPORARY(legal-pause) */ deliveryOn && (type === 'cafe' || type === 'shop') && (
           <div className="ag-category-pills">
             <button type="button" className="ag-category-svpill" aria-pressed={delivers} onClick={() => setDelivers((v) => !v)} data-testid="category-delivers">
@@ -720,6 +738,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
               entryFilter !== 'all' && { k: 'entry', label: entryFilter === 'free' ? t('category.free_entry', 'Free entry') : t('category.paid_entry', 'Paid entry'), off: () => setEntryFilter('all') },
               !!kind && { k: 'kind', label: kind, off: () => setKind('') },
               delivers && { k: 'del', label: t('category.delivers', 'Delivers'), off: () => setDelivers(false) },
+              verifiedOnly && { k: 'ver', label: t('category.verified_only', 'Verified only'), off: () => setVerifiedOnly(false) },
               trip.guests > 1 && { k: 'guests', label: t('widget.guest_count', { count: trip.guests }), off: () => setSp((prev) => { const n = new URLSearchParams(prev); n.delete('guests'); return n; }) },
             ].filter(Boolean).map((c: any) => (
               <Chip key={c.k} on onClick={c.off} aria-label={`${c.label}: ${t('common.remove', 'Remove')}`} data-testid={`applied-${c.k}`}>

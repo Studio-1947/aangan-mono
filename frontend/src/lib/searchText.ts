@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+
 /** What the server's smart search understood (backend lib/search.ts Interpretation). */
 export interface SearchInterpretation {
   type: string | null;
@@ -20,7 +22,7 @@ export interface SearchInterpretation {
 export function describeSearch(
   s: SearchInterpretation,
   fixedType: string | undefined,
-  t: (key: string, opts?: any) => string,
+  t: TFunction,
 ): string[] {
   const parts: string[] = [];
   if (s.type && s.type !== fixedType) parts.push(t(`categories.${s.type}`));

@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
+import { ListHeader } from '@/components/Filters';
 import api from '@/lib/api';
 
 interface PaymentsTabProps {
   payments: any[];
   /** Refetches the admin tables after a refund, so the row reflects its new state. */
   onRefunded?: () => void;
+  /** The search box for the list heading. */
+  search?: React.ReactNode;
 }
 
 /** Paise as rupees, with paise only when there are some. */
@@ -74,7 +77,7 @@ const flowLabel = (pm: any) => {
  * the platform owes and has not returned, which is why those rows are called out here rather than
  * left to look like any other paid row.
  */
-export default function PaymentsTab({ payments, onRefunded }: PaymentsTabProps) {
+export default function PaymentsTab({ payments, onRefunded, search }: PaymentsTabProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [owedOnly, setOwedOnly] = useState(false);
@@ -132,6 +135,7 @@ export default function PaymentsTab({ payments, onRefunded }: PaymentsTabProps) 
       )}
 
       <div className="mist-panel overflow-hidden border border-[var(--line)]">
+        <ListHeader title="Orders" count={payments.length}>{search}</ListHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, BarChart3, Copy, Loader2, Pause, Play, RefreshCw, Store, Ticket, UserPlus, Users, X } from 'lucide-react';
 import api from '@/lib/api';
 import StatCard from '@/components/admin/StatCard';
+import { ListSearch, matches } from '@/components/Filters';
 
 /** The public app, for the links a code is shared with (same address PushNotifications uses). */
 const PUBLIC_SITE = 'https://aanganerp.in';
@@ -59,6 +60,7 @@ const blankForm = { code: '', name: '', audience: 'any' as Audience, reward_days
  * friend-referral summary below covers the codes members share themselves.
  */
 export default function ReferralsTab() {
+  const [codeQ, setCodeQ] = useState('');
   const [show, setShow] = useState<Show>('active');
   const [data, setData] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,11 +146,12 @@ export default function ReferralsTab() {
   const hostLink = (code: string) => `${PUBLIC_SITE}/provider/onboard?ref=${encodeURIComponent(code)}`;
   const joinLink = (code: string) => `${PUBLIC_SITE}/login?ref=${encodeURIComponent(code)}`;
 
-  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
+  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
   const action = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border disabled:opacity-50';
   const badge = (s: State) => (s === 'active' ? 'bg-pine/10 text-pine' : s === 'paused' ? 'bg-ink/10 text-ink-soft' : 'bg-flag/10 text-flag');
   const input = 'mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-2 text-sm font-normal text-ink';
-  const shown = (data?.items || []).filter((c) => show === 'all' || (show === 'active' ? c.state === 'active' : c.state !== 'active'));
+  const shown = (data?.items || []).filter((c) => (show === 'all' || (show === 'active' ? c.state === 'active' : c.state !== 'active'))
+    && matches(codeQ, c.code, (c as any).name, (c as any).note));
   const byType = (counts: Record<string, number>) => TYPES.filter((t) => counts[t]).map((t) => `${TYPE_LABEL[t]} ${counts[t]}`).join(' · ');
 
   return (
@@ -207,7 +210,7 @@ export default function ReferralsTab() {
           <div className="mt-3 p-3 rounded-xl bg-flag/10 border border-flag/20 text-sm text-flag font-semibold" data-testid="referrals-form-error">{formError}</div>
         )}
         <button type="submit" disabled={saving || form.name.trim().length < 2} data-testid="referrals-create"
-          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-flag text-white text-xs font-bold btn-hover disabled:opacity-50">
+          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-primary-fg text-xs font-bold btn-hover disabled:opacity-50">
           {saving ? <Loader2 size={12} className="animate-spin" /> : <Ticket size={12} />} Make the code
         </button>
       </form>
@@ -218,7 +221,10 @@ export default function ReferralsTab() {
             {s === 'active' ? `Counting (${data?.totals.active ?? 0})` : s === 'paused' ? 'Paused or ended' : 'All'}
           </button>
         ))}
-        <button onClick={load} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
+        <div className="ml-auto flex items-center gap-2 w-full sm:w-auto">
+          <ListSearch value={codeQ} onChange={setCodeQ} placeholder="Search codes" />
+        </div>
+        <button onClick={load} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
           <RefreshCw size={12} /> Refresh
         </button>
       </div>
@@ -229,7 +235,7 @@ export default function ReferralsTab() {
       ) : error ? (
         <div className="p-10 text-center text-flag font-semibold">{error}</div>
       ) : shown.length === 0 ? (
-        <div className="mist-panel p-10 text-center text-ink-soft">No codes here yet.</div>
+        <div className="mist-panel p-10 text-center text-ink-soft">{codeQ ? 'No code matches this search.' : 'No codes here yet.'}</div>
       ) : (
         <div className="mist-panel overflow-hidden border border-[var(--line)]">
           <div className="overflow-x-auto">

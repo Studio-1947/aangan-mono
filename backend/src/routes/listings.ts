@@ -30,6 +30,7 @@ import {
   SPOT_TYPE, SPOT_FORBIDDEN_MESSAGE, canWriteSpots, parseSpotExtras,
   isSpotPublished, publicSpotVisibility, spotOrdering, SpotValidationError,
 } from '../lib/spots';
+import { isListingHidden, listingShownSql } from '../lib/listingHidden';
 
 /** The listing types the app knows how to render. Mirrors the enum in the OpenAPI blocks below. */
 const LISTING_TYPES = ['spot', 'homestay', 'driver', 'guide', 'shop', 'cafe', 'event', 'biodiversity'];
@@ -56,7 +57,7 @@ const MAX_RIDE_CANDIDATES = 2000;
  * that *is* present still has to be valid, which is what stops a spot being blanked out through
  * the generic update route.
  */
-function validateListingPayload(body: any, { partial }: { partial: boolean }): string | null {
+export function validateListingPayload(body: any, { partial }: { partial: boolean }): string | null {
   for (const field of ['title', 'description', 'location'] as const) {
     const value = body[field];
     if (value === undefined) {
@@ -287,7 +288,7 @@ router.get('/', async (req: Request, res: Response) => {
   // Draft spots must never surface on a public read  this route has no auth, so the
   // predicate is unconditional here and admins get their drafts from /admin/spots instead.
   // Nor may a lapsed host's listings: they leave the feed until the host renews (lib/hostPlan.ts).
-  const conditions = [publicSpotVisibility(), listingPlanVisibility()];
+  const conditions = [publicSpotVisibility(), listingPlanVisibility(), listingShownSql()];
   if (type) {
     conditions.push(eq(schema.listings.type, type));
   }
@@ -458,7 +459,7 @@ async function providerFlags(ids: string[]): Promise<Map<string, boolean>> {
 router.get('/count', async (_req: Request, res: Response) => {
   const [row] = await db.select({ n: sql<number>`count(*)::int` })
     .from(schema.listings)
-    .where(and(publicSpotVisibility(), listingPlanVisibility()));
+    .where(and(publicSpotVisibility(), listingPlanVisibility(), listingShownSql()));
   res.set('Cache-Control', 'public, max-age=300');
   return res.json({ count: row?.n ?? 0 });
 });
@@ -504,7 +505,8 @@ router.get('/:id', async (req: Request, res: Response) => {
   // host (or a co-owner) can still open it, so "View" on their dashboard shows their own page
   // with a "not live yet" note instead of an error.
   const viewer = await optionalUser(req);
-  const notLive = isListingPlanLapsed(item);
+  // Hidden by the team (lib/listingHidden.ts) works the same way: gone for everyone but the host.
+  const notLive = isListingPlanLapsed(item) || isListingHidden(item);
   if (notLive) {
     const own = viewer ? (await myProvider(viewer.id))?.id === item.providerId : false;
     if (!own) return res.status(404).json({ detail: 'Not found' });

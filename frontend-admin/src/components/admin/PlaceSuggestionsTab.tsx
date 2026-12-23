@@ -74,9 +74,9 @@ export default function PlaceSuggestionsTab({ onApproved }: { onApproved: () => 
     }
   };
 
-  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
+  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
   const badge = (st: Suggestion['status']) =>
-    st === 'pending' ? 'bg-gold/20 text-[#7a5d00]' : st === 'approved' ? 'bg-pine/10 text-pine' : 'bg-flag/10 text-flag';
+    st === 'pending' ? 'bg-gold/20 text-gold-dark' : st === 'approved' ? 'bg-pine/10 text-pine' : 'bg-flag/10 text-flag';
 
   return (
     <div data-testid="place-suggestions-tab">

@@ -383,17 +383,20 @@ const kycRows = (page, business) => page.locator('[data-testid="kyc-review-page"
   const rate = Number((rateRow.match(/(\d+)%/) || [])[1]);
   const flows = aPays.filter((p) => p.status === 'paid').reduce((m, p) => { m[p.flow] = (m[p.flow] || 0) + 1; return m; }, {});
   line('2 overview', rate <= 100, '"Paid Bookings Rate" is a sensible share of bookings', `shows ${rate}%: paid payments ${apiStats.payments} / bookings ${apiStats.bookings}, but paid payments by kind are ${JSON.stringify(flows)} (frontend-admin/src/components/admin/OverviewTab.tsx:22 divides every paid payment, host plans and passes included, by bookings)`);
-  // Every tab of the dashboard opens without errors.
-  for (const tab of ['Users & Businesses', 'Services (Listings)', 'Tourist Spots', 'Place suggestions', 'Bookings', 'Payments', 'Clean-up', 'Overview']) {
-    await ap.locator('[data-testid="admin-page"]').getByRole('button', { name: tab, exact: true }).click();
+  // Every section of the console opens without errors (the redesign of Dec 2026 made the old
+  // dashboard tabs into menu sections with their own addresses).
+  const SECTIONS = { 'Hosts': '/hosts', 'Travellers': '/travellers', 'Listings': '/listings', 'Booking requests': '/bookings/requests',
+    'Booking analytics': '/bookings/analytics', 'Content': '/content', 'Payments': '/payments', 'Website & App': '/system', 'Home': '/' };
+  for (const tab of Object.keys(SECTIONS)) {
+    await ap.goto(ADMIN.replace(/\/$/, '') + SECTIONS[tab], { waitUntil: 'networkidle' });
     await settle(ap, 800);
     const txt = await bodyText(ap);
     const bad = /Failed to load|Could not load|Something went wrong|Access Denied/i.exec(txt);
     await shot(ap, `2-tab-${tab.replace(/\W+/g, '-')}`, true);
     line('2 overview', !bad, `tab "${tab}" opens`, bad ? bad[0] : '');
-    if (tab === 'Users & Businesses') {
+    if (tab === 'Hosts' || tab === 'Travellers') {
       const rows = await ap.locator('tbody tr').count();
-      if (rows >= 150) note('2 overview', `Users & Businesses renders ${rows} rows at once with no paging (GET /admin/users returns every user); it will get slow as the user count grows.`);
+      if (rows >= 150) note('2 overview', `${tab} renders ${rows} rows at once with no paging (GET /admin/users returns every user); it will get slow as the user count grows.`);
     }
   }
   errsLine('2 overview', 'Dashboard and its tabs', aerr);

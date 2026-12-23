@@ -103,7 +103,7 @@ function Section({ icon: Icon, title, note, children }: {
   return (
     <section className="border-t border-[var(--line)] pt-6 first:border-t-0 first:pt-0">
       <div className="flex items-center gap-2">
-        <Icon size={15} className="text-pine" />
+        <Icon size={15} className="text-ink-soft" />
         <h3 className="font-display font-extrabold text-base text-ink">{title}</h3>
       </div>
       {note && <p className="mt-1 text-xs text-ink-soft">{note}</p>}
@@ -410,17 +410,17 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-start sm:items-center justify-center p-0 sm:p-6 bg-ink/40 backdrop-blur-sm overflow-y-auto"
+      className="modal-backdrop fixed inset-0 z-50 flex items-start sm:items-center justify-center p-0 sm:p-6 bg-black/50 backdrop-blur-sm overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="spot-form-title"
       data-testid="spot-form-modal"
       onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}
     >
-      <div className="modal-panel mist-panel w-full max-w-3xl my-0 sm:my-8 shadow-2xl border-t-4 border-pine">
+      <div className="modal-panel mist-panel w-full max-w-3xl my-0 sm:my-8 shadow-2xl">
         <div className="flex items-start justify-between gap-4 p-6 border-b border-[var(--line)]">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-flag">Tourist spots</div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-ink-soft">Tourist spots</div>
             <h2 id="spot-form-title" className="mt-1 font-display font-extrabold text-2xl text-ink">
               {isEdit ? 'Edit spot' : 'Add a tourist spot'}
             </h2>
@@ -507,7 +507,7 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
                     : <ImageIcon size={22} className="text-ink-soft" />}
                 </div>
                 <div className="flex flex-col gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pine text-white text-xs font-bold btn-hover cursor-pointer w-fit">
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-primary-fg text-xs font-bold btn-hover cursor-pointer w-fit">
                     {coverUploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                     {coverUploading ? 'Uploading…' : form.image ? 'Replace cover' : 'Upload cover'}
                     <input type="file" accept="image/*" onChange={pickCover} disabled={coverUploading} className="hidden" data-testid="spot-form-cover-input" />
@@ -536,7 +536,7 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
                     <button
                       type="button"
                       onClick={() => setGallery(gallery.filter((_, index) => index !== i))}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-ink/70 hover:bg-ink text-white"
+                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/70 hover:bg-black text-white"
                       aria-label={`Remove photo ${i + 1}`}
                     >
                       <X size={12} />
@@ -544,9 +544,9 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
                     {/* Gallery order is the display order on the public page, so it's reorderable. */}
                     <div className="absolute bottom-1.5 left-1.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button type="button" onClick={() => moveGalleryImage(i, -1)} disabled={i === 0}
-                        className="px-1.5 rounded bg-ink/70 text-white text-[11px] font-bold disabled:opacity-30" aria-label="Move photo earlier">←</button>
+                        className="px-1.5 rounded bg-black/70 text-white text-[11px] font-bold disabled:opacity-30" aria-label="Move photo earlier">←</button>
                       <button type="button" onClick={() => moveGalleryImage(i, 1)} disabled={i === gallery.length - 1}
-                        className="px-1.5 rounded bg-ink/70 text-white text-[11px] font-bold disabled:opacity-30" aria-label="Move photo later">→</button>
+                        className="px-1.5 rounded bg-black/70 text-white text-[11px] font-bold disabled:opacity-30" aria-label="Move photo later">→</button>
                     </div>
                   </div>
                 ))}
@@ -646,7 +646,7 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
                 target="_blank"
                 rel="noreferrer"
                 data-testid="spot-form-open-map"
-                className="inline-flex items-center gap-1 text-xs font-bold text-pine hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink underline underline-offset-2 hover:no-underline"
               >
                 <ExternalLink size={13} /> Open this pin in Google Maps
               </a>
@@ -712,7 +712,7 @@ export default function SpotFormModal({ open, spot, onClose, onSubmit }: {
             onClick={submit}
             disabled={busy}
             data-testid="spot-form-submit"
-            className="inline-flex items-center gap-1.5 px-6 py-2 rounded-full bg-flag text-white text-sm font-bold btn-hover disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-6 py-2 rounded-full bg-primary text-primary-fg text-sm font-bold btn-hover disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
             {isEdit ? 'Save changes' : form.published ? 'Publish spot' : 'Save draft'}

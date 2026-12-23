@@ -52,7 +52,7 @@ export default function SearchInsightsTab() {
   useEffect(() => { load(); }, [load]);
 
   // Same filter pills as the Referrals tab.
-  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
+  const pill = (on: boolean) => `px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${on ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
   const t = data?.totals;
 
   return (

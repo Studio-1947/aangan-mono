@@ -75,7 +75,7 @@ export default function CleanupPanel({ onDone }: { onDone: () => void }) {
     : [];
 
   return (
-    <div className="mist-panel border border-flag/30 p-5 space-y-3">
+    <div className="rounded-2xl border border-flag/40 bg-flag/5 p-5 space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="font-bold text-ink flex items-center gap-2">

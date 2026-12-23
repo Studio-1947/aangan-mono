@@ -29,6 +29,7 @@ import { approvalRequired, AWAITING_HOST_DETAIL, isAwaitingHost, realHostIds } f
 import { announceRequest, AWAITING_FEE, sendAwaitingRequest, sendsFree } from '../lib/bookingSend';
 import { flowBreakup, passBreakupFor } from '../lib/pricing';
 import { attributionFrom } from '../lib/attribution';
+import { isListingHidden } from '../lib/listingHidden';
 
 /** Listing types guests contact directly rather than book. */
 const CONTACT_ONLY_TYPES = new Set(['cafe', 'shop']);
@@ -220,7 +221,7 @@ router.post('/', authenticateToken, requireTravellerMode, async (req: Request, r
   }
   // A listing whose yearly plan has lapsed is not taking bookings until it is renewed. It is
   // already out of the public feed; this covers a guest holding an old link.
-  if (isListingPlanLapsed(listing)) {
+  if (isListingPlanLapsed(listing) || isListingHidden(listing)) {
     return res.status(409).json({ detail: 'This listing is not taking bookings right now' });
   }
   // A host whose free start is used up takes no new requests until they pay. Requests already
@@ -1005,9 +1006,9 @@ router.post('/:id/checkout', authenticateToken, async (req: Request, res: Respon
     if (hasStartDatePassed(booking.checkIn)) {
       return res.status(409).json({ detail: PAST_DATE_DETAIL, code: 'date_in_past' });
     }
-    const [listing] = await db.select({ providerId: schema.listings.providerId, type: schema.listings.type, planExpiresAt: schema.listings.planExpiresAt, planGrace: schema.listings.planGrace })
+    const [listing] = await db.select({ providerId: schema.listings.providerId, type: schema.listings.type, planExpiresAt: schema.listings.planExpiresAt, planGrace: schema.listings.planGrace, hiddenAt: schema.listings.hiddenAt })
       .from(schema.listings).where(eq(schema.listings.id, booking.listingId)).limit(1);
-    if (listing && isListingPlanLapsed(listing)) {
+    if (listing && (isListingPlanLapsed(listing) || isListingHidden(listing))) {
       return res.status(409).json({ detail: 'This listing is not taking bookings right now' });
     }
     // Confirming is free: the ₹1 (without the pass) was paid when the request was sent.

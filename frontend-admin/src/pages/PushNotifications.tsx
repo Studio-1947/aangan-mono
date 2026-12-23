@@ -3,6 +3,7 @@ import {
   AlertTriangle, Bell, CheckCircle2, ChevronRight, Loader2, Megaphone, RefreshCw, Send, ShieldCheck, Smartphone, Users,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { ListSearch, matchesRecord } from '@/components/Filters';
 
 /**
  * PUSH NOTIFICATIONS — the team writes one message and sends it to everyone, travellers, hosts
@@ -123,6 +124,20 @@ const errorText = (e: any) => e?.response?.data?.detail || e?.message || 'Someth
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–');
 
 export default function PushNotifications() {
+  const [sentQ, setSentQ] = useState('');
+  // Sent list filters: when it went out (a period, or one picked day) and to whom.
+  const [sentWhen, setSentWhen] = useState<'all' | 'today' | '7' | '30' | '90' | 'day'>('all');
+  const [sentDay, setSentDay] = useState('');
+  const [sentTo, setSentTo] = useState<'all' | Audience>('all');
+  const sentMatch = (b: Broadcast) => {
+    if (!matchesRecord(sentQ, b)) return false;
+    if (sentTo !== 'all' && b.audience !== sentTo) return false;
+    const t = Date.parse(b.created_at);
+    if (sentWhen === 'today') return new Date(t).toDateString() === new Date().toDateString();
+    if (sentWhen === 'day') return !sentDay || new Date(t).toLocaleDateString('en-CA') === sentDay;
+    if (sentWhen !== 'all') return t >= Date.now() - Number(sentWhen) * 86_400_000;
+    return true;
+  };
   const [audience, setAudience] = useState<Audience>('everyone');
   const [businessType, setBusinessType] = useState('');
   const [phone, setPhone] = useState('');
@@ -250,13 +265,13 @@ export default function PushNotifications() {
   const contentOk = title.trim() && body.trim() && title.trim().length <= TITLE_MAX && body.trim().length <= BODY_MAX
     && !(linkChoice === 'url' && !/^https:\/\/[^\s]+\.[^\s]+/.test(url.trim()));
 
-  const field = 'w-full rounded-xl border border-[var(--line)] bg-white px-3.5 py-2.5 text-sm text-ink outline-none focus:border-[#007C85] focus:ring-2 focus:ring-[#007C85]/15';
-  const chip = (on: boolean) => `px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${on ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
+  const field = 'w-full rounded-xl border border-[var(--line)] bg-white px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/15';
+  const chip = (on: boolean) => `px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${on ? 'bg-primary text-primary-fg border-primary' : 'bg-white text-ink border-[var(--line)] hover:border-ink'}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 py-8" data-testid="push-page">
       <div className="mb-6">
-        <div className="text-[11px] font-bold uppercase tracking-widest text-flag flex items-center gap-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-widest text-ink-soft flex items-center gap-1.5">
           <ShieldCheck size={14} /> System Administrator
         </div>
         <h1 className="mt-1 font-display font-extrabold text-4xl text-ink leading-none">Push notifications</h1>
@@ -296,7 +311,7 @@ export default function PushNotifications() {
                 <button
                   key={a.id} type="button" role="radio" aria-checked={audience === a.id}
                   onClick={() => setAudience(a.id)} data-testid={`push-audience-${a.id}`}
-                  className={`text-left rounded-xl border p-3 transition-colors cursor-pointer ${audience === a.id ? 'border-[#007C85] bg-[#007C85]/5 ring-2 ring-[#007C85]/15' : 'border-[var(--line)] bg-white hover:border-ink'}`}
+                  className={`text-left rounded-xl border p-3 transition-colors cursor-pointer ${audience === a.id ? 'border-ink bg-mist ring-2 ring-ink/15' : 'border-[var(--line)] bg-white hover:border-ink'}`}
                 >
                   <div className="text-sm font-bold text-ink">{a.label}</div>
                   <div className="text-[11px] text-ink-soft leading-snug mt-0.5">{a.hint}</div>
@@ -319,7 +334,7 @@ export default function PushNotifications() {
               />
             )}
             <div className="mt-3 flex items-center gap-2 text-xs text-ink-soft min-h-[20px]" data-testid="push-reach">
-              <Users size={14} className="text-[#007C85]" />
+              <Users size={14} className="text-ink-soft" />
               {reachLoading ? <Loader2 size={13} className="animate-spin" />
                 : reachError ? <span className="text-flag font-semibold">{reachError}</span>
                   : reach ? (
@@ -355,7 +370,7 @@ export default function PushNotifications() {
             {linkChoice === 'url' && (
               <input className={`${field} mt-2`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://aanganerp.in/events" data-testid="push-url" />
             )}
-            {linkMismatch && <p className="mt-2 text-xs text-[#7a5d00] flex items-center gap-1.5"><AlertTriangle size={13} /> {linkMismatch}</p>}
+            {linkMismatch && <p className="mt-2 text-xs text-gold-dark flex items-center gap-1.5"><AlertTriangle size={13} /> {linkMismatch}</p>}
           </Section>
 
           {/* ---- Test, then send ---- */}
@@ -381,7 +396,7 @@ export default function PushNotifications() {
                   type="button" disabled={problems.length > 0 || reachLoading}
                   // One person or a crowd, a sent message cannot be taken back: always review first.
                   onClick={() => setConfirming(true)}
-                  className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#1F6656] text-white text-sm font-bold btn-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-primary text-primary-fg text-sm font-bold btn-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   data-testid="push-review"
                 >
                   <>Review and send <ChevronRight size={16} /></>
@@ -389,7 +404,7 @@ export default function PushNotifications() {
                 {problems.length > 0 && <span className="text-xs text-ink-soft">{problems[0]}</span>}
               </div>
             ) : (
-              <div className="rounded-2xl border-2 border-[#1F6656] bg-[#1F6656]/5 p-4" data-testid="push-confirm">
+              <div className="rounded-2xl border-2 border-ink bg-mist p-4" data-testid="push-confirm">
                 <div className="text-sm font-bold text-ink">
                   Send “{title.trim()}” to {reach?.people} {reach?.people === 1 ? 'person' : 'people'} ({AUDIENCE_LABEL({ ...who, business_type: who.business_type || null, phone: who.phone || null })})?
                 </div>
@@ -398,7 +413,7 @@ export default function PushNotifications() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" onClick={send} disabled={sending}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#1F6656] text-white text-sm font-bold btn-hover disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-primary text-primary-fg text-sm font-bold btn-hover disabled:opacity-50 cursor-pointer"
                     data-testid="push-send">
                     {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Send now
                   </button>
@@ -421,9 +436,32 @@ export default function PushNotifications() {
 
       {/* ---- History ---- */}
       <div className="mt-10">
-        <div className="flex items-center gap-3 mb-3">
+        <div className="flex flex-wrap items-center gap-3 mb-3">
           <h2 className="font-display font-extrabold text-2xl text-ink">Sent</h2>
-          <button onClick={loadHistory} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <label className="sr-only" htmlFor="sent-when">When</label>
+            <select id="sent-when" data-active={sentWhen !== 'all'} value={sentWhen} onChange={(e) => setSentWhen(e.target.value as typeof sentWhen)} data-testid="push-sent-when"
+              className="h-9 rounded-lg border border-[var(--line)] bg-surface pl-3 text-sm text-ink outline-none focus:border-ink">
+              <option value="all">Any time</option>
+              <option value="today">Today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="day">On a date…</option>
+            </select>
+            {sentWhen === 'day' && (
+              <input type="date" value={sentDay} onChange={(e) => setSentDay(e.target.value)} max={new Date().toLocaleDateString('en-CA')} aria-label="Sent on"
+                className="h-9 rounded-lg border border-[var(--line)] bg-surface px-3 text-sm text-ink outline-none focus:border-ink" />
+            )}
+            <label className="sr-only" htmlFor="sent-to">To whom</label>
+            <select id="sent-to" data-active={sentTo !== 'all'} value={sentTo} onChange={(e) => setSentTo(e.target.value as typeof sentTo)} data-testid="push-sent-to"
+              className="h-9 rounded-lg border border-[var(--line)] bg-surface pl-3 text-sm text-ink outline-none focus:border-ink">
+              <option value="all">Everyone it went to</option>
+              {AUDIENCES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+            <ListSearch value={sentQ} onChange={setSentQ} placeholder="Search sent messages" />
+          </div>
+          <button onClick={loadHistory} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--line)] text-ink-soft hover:text-ink">
             <RefreshCw size={12} /> Refresh
           </button>
         </div>
@@ -435,12 +473,13 @@ export default function PushNotifications() {
           <div className="mist-panel p-10 text-center text-ink-soft">Nothing sent yet.</div>
         ) : (
           <div className="space-y-3" data-testid="push-history">
-            {history.map((b) => (
+            {history.filter(sentMatch).length === 0 && <div className="mist-panel p-10 text-center text-ink-soft">Nothing matches this search.</div>}
+            {history.filter(sentMatch).map((b) => (
               <div key={b.id} className="rounded-2xl border border-[var(--line)] bg-white p-4 md:p-5" data-testid={`push-item-${b.id}`}>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Megaphone size={15} className="text-[#007C85]" />
+                  <Megaphone size={15} className="text-ink-soft" />
                   <span className="font-bold text-ink text-sm">{b.title}</span>
-                  <span className={`ml-auto px-2.5 py-0.5 rounded-full font-bold ${b.status === 'sending' ? 'bg-gold/20 text-[#7a5d00]' : 'bg-pine/10 text-pine'}`}>
+                  <span className={`ml-auto px-2.5 py-0.5 rounded-full font-bold ${b.status === 'sending' ? 'bg-gold/20 text-gold-dark' : 'bg-pine/10 text-pine'}`}>
                     {b.status === 'sending' ? 'Sending to phones…' : 'Sent'}
                   </span>
                 </div>
@@ -469,7 +508,7 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint?
   return (
     <section>
       <div className="flex items-baseline gap-2 mb-3">
-        <span className="w-6 h-6 rounded-full bg-[#007C85]/10 text-[#007C85] text-xs font-extrabold grid place-items-center flex-shrink-0">{n}</span>
+        <span className="w-6 h-6 rounded-full bg-mist text-ink text-xs font-extrabold grid place-items-center flex-shrink-0">{n}</span>
         <div>
           <h3 className="text-sm font-extrabold text-ink">{title}</h3>
           {hint && <p className="text-[11px] text-ink-soft mt-0.5">{hint}</p>}
@@ -481,7 +520,7 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint?
 }
 
 function Counter({ n, max }: { n: number; max: number }) {
-  return <span className={`font-semibold tabular-nums ${n > max ? 'text-flag' : n > max * 0.85 ? 'text-[#7a5d00]' : 'text-ink-soft'}`}>{n}/{max}</span>;
+  return <span className={`font-semibold tabular-nums ${n > max ? 'text-flag' : n > max * 0.85 ? 'text-gold-dark' : 'text-ink-soft'}`}>{n}/{max}</span>;
 }
 
 function Stat({ label, value, warn }: { label: string; value: string | number; warn?: string }) {
@@ -501,11 +540,11 @@ function Preview({ title, body }: { title: string; body: string }) {
   return (
     <>
       <div className="text-[11px] font-bold uppercase tracking-widest text-ink-soft">Preview</div>
-      <div className="rounded-[28px] bg-gradient-to-b from-[#1d3b35] to-[#0f2420] p-4 pb-6 shadow-sm">
+      <div className="rounded-[28px] bg-gradient-to-b from-[#2a2a2a] to-[#111111] p-4 pb-6 shadow-sm">
         <div className="flex justify-between text-[11px] text-white/80 px-1 mb-3 font-semibold"><span>9:41</span><span>Lock screen</span></div>
         <div className="rounded-2xl bg-white/95 p-3 shadow" data-testid="push-preview">
           <div className="flex items-center gap-1.5 text-[11px] text-ink-soft">
-            <span className="w-4 h-4 rounded-[5px] bg-[#1F6656] grid place-items-center"><Bell size={9} className="text-white" /></span>
+            <span className="w-4 h-4 rounded-[5px] bg-[#3a3a3a] grid place-items-center"><Bell size={9} className="text-white" /></span>
             <span className="font-semibold">aangan</span><span>· now</span>
           </div>
           <div className={`mt-1 text-[13px] font-bold leading-snug line-clamp-1 ${title ? 'text-ink' : 'text-ink-soft/60'}`}>{t}</div>
@@ -514,7 +553,7 @@ function Preview({ title, body }: { title: string; body: string }) {
       </div>
       <div className="rounded-2xl border border-[var(--line)] bg-white p-3">
         <div className="text-[10px] font-bold uppercase tracking-wider text-ink-soft mb-2">In their Activity list</div>
-        <div className="flex gap-3 rounded-xl border border-l-4 border-[#1F6656]/40 border-l-[#1F6656] p-3">
+        <div className="flex gap-3 rounded-xl border border-l-4 border-[var(--line)] border-l-ink p-3">
           <span className="w-9 h-9 flex-shrink-0 rounded-full bg-mist grid place-items-center text-base">📣</span>
           <span className="min-w-0">
             <span className="block text-sm font-bold text-ink break-words">{t}</span>

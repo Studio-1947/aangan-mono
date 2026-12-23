@@ -296,6 +296,10 @@ export const listings = pgTable('listings', {
   planExpiresAt: text('plan_expires_at'),
   planGrace: boolean('plan_grace').default(false).notNull(),
   memberNo: text('member_no').unique(),
+  // Hidden by the aangan team (admin console, PATCH /admin/listings/:id), e.g. a listing that looks
+  // wrong while the host is asked about it: out of search, the feed, the host's page and bookings,
+  // as a lapsed plan is (lib/listingHidden.ts). The host still sees it. Null = shown.
+  hiddenAt: text('hidden_at'),
 }, (t) => ({
   searchStaleIdx: index('listings_search_stale_idx').on(t.id).where(sql`${t.searchStale}`),
 }));
@@ -591,6 +595,25 @@ export const appFeedback = pgTable('app_feedback', {
   createdAt: text('created_at').notNull(),
 }, (t) => ({
   userCreatedIdx: index('app_feedback_user_created_at_idx').on(t.userId, t.createdAt),
+}));
+
+/**
+ * The team's notes on a host (admin console, Host profile): a note typed by an admin, or the record
+ * of an edit made on the host's behalf (who asked, what they asked, what changed). Every admin
+ * sees them; nothing here is shown to the host or to travellers.
+ */
+export const adminHostNotes = pgTable('admin_host_notes', {
+  id: text('id').primaryKey(),
+  providerId: text('provider_id').references(() => providers.id, { onDelete: 'cascade' }).notNull(),
+  // Set when the note records an edit to one listing; cleared if that listing is deleted.
+  listingId: text('listing_id').references(() => listings.id, { onDelete: 'set null' }),
+  // The admin who wrote it (kept as text so the note outlives the account).
+  adminId: text('admin_id').notNull(),
+  adminName: text('admin_name').default('').notNull(),
+  text: text('text').notNull(),
+  createdAt: text('created_at').notNull(),
+}, (t) => ({
+  providerCreatedIdx: index('admin_host_notes_provider_created_at_idx').on(t.providerId, t.createdAt),
 }));
 
 /**

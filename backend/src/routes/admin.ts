@@ -20,8 +20,10 @@ import { deleteListingsOwnedBy, deleteKycFilesOwnedBy, deleteAccount, DELETED_AC
 import { listUnreturnedPayments, refundPayment } from '../lib/refunds';
 import { routeParam } from '../lib/routeParam';
 import { listingPlanShape, listingPlanVisibility } from '../lib/listingPlan';
-import { publicSpotVisibility } from '../lib/spots';
+import { publicSpotVisibility, SPOT_TYPE } from '../lib/spots';
 import { endPass, grantPass, passHistory, readGrantInput, REASON_MAX, REASON_MIN } from '../lib/passGrants';
+import { isListingHidden, listingShownSql } from '../lib/listingHidden';
+import { validateListingPayload } from './listings';
 
 const router = Router();
 
@@ -130,7 +132,7 @@ router.get('/admin/stats', authenticateToken, requireAdmin, async (req: Request,
   const paymentsCount = await db.select({ value: count() }).from(schema.payments).where(eq(schema.payments.status, 'paid'));
   // What travellers can book right now: the same visibility GET /listings applies, business kinds only.
   const activeServices = await db.select({ value: count() }).from(schema.listings).where(and(
-    publicSpotVisibility(), listingPlanVisibility(),
+    publicSpotVisibility(), listingPlanVisibility(), listingShownSql(),
     inArray(schema.listings.type, ['homestay', 'driver', 'guide', 'cafe', 'shop']),
   ));
   const paidBookings = await db.select({ value: count() }).from(schema.payments)
@@ -252,7 +254,178 @@ router.post('/admin/bootstrap', rateLimiter(3, 60 * 60 * 1000, 'admin_bootstrap'
 // Admin Listings List
 router.get('/admin/listings', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
   const items = await db.select().from(schema.listings);
-  res.json({ items });
+  // `hidden`: hidden by the team (PATCH below), for the console's editor and lists.
+  res.json({ items: items.map((l) => ({ ...l, hidden: isListingHidden(l) })) });
+});
+
+/** The fields the team may change on a host's behalf. Type is not one: it drives the listing's
+ * fields, plan and document rules, so the host changes it, or the listing is made again. */
+const ADMIN_EDITABLE = ['title', 'location', 'price', 'description'] as const;
+const ASKED_BY_MAX = 80;
+const REQUEST_MAX = 500;
+const NOTE_MAX = 2000;
+
+async function adminName(userId: string): Promise<string> {
+  const [u] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  return (u?.name || '').trim();
+}
+
+const noteOut = (n: typeof schema.adminHostNotes.$inferSelect) => ({
+  id: n.id, provider_id: n.providerId, listing_id: n.listingId, text: n.text,
+  admin_id: n.adminId, admin_name: n.adminName, created_at: n.createdAt,
+});
+
+/**
+ * @openapi
+ * /admin/listings/{id}:
+ *   patch:
+ *     summary: Change a listing on the host's behalf (admin console)
+ *     description: >
+ *       Only title, location, price, description and hidden. The same checks as a host's own edit
+ *       apply. Each edit is written to the host's team notes with who asked (asked_by) and what they
+ *       asked (request). hidden=true takes the listing out of search, the feed, the host's page and
+ *       bookings until it is shown again; the host still sees it. Spots are edited under /admin/spots.
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [asked_by]
+ *             properties:
+ *               title: { type: string }
+ *               location: { type: string }
+ *               price: { type: integer }
+ *               description: { type: string }
+ *               hidden: { type: boolean }
+ *               asked_by: { type: string, description: "Who asked, e.g. Host on WhatsApp" }
+ *               request: { type: string, description: What they asked, in their words }
+ *     responses:
+ *       200: { description: The listing and the note written }
+ *       400: { description: A field is not allowed or not valid }
+ *       404: { description: No such listing }
+ */
+router.patch('/admin/listings/:id', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  const id = routeParam(req, 'id');
+  const [listing] = await db.select().from(schema.listings).where(eq(schema.listings.id, id)).limit(1);
+  if (!listing) return res.status(404).json({ detail: 'Listing not found' });
+  if (listing.type === SPOT_TYPE) return res.status(400).json({ detail: 'Tourist spots are edited under Spots', code: 'use_spots' });
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const unknown = Object.keys(body).filter((k) => ![...ADMIN_EDITABLE, 'hidden', 'asked_by', 'request'].includes(k));
+  if (unknown.length) return res.status(400).json({ detail: `These cannot be changed here: ${unknown.join(', ')}`, code: 'not_editable' });
+  const askedBy = typeof body.asked_by === 'string' ? body.asked_by.trim().slice(0, ASKED_BY_MAX) : '';
+  if (!askedBy) return res.status(400).json({ detail: 'Say who asked for this change', code: 'asked_by_required' });
+  const request = typeof body.request === 'string' ? body.request.trim().slice(0, REQUEST_MAX) : '';
+  if (body.hidden !== undefined && typeof body.hidden !== 'boolean') return res.status(400).json({ detail: 'hidden must be true or false' });
+
+  const fields: Record<string, unknown> = {};
+  for (const k of ADMIN_EDITABLE) if (body[k] !== undefined) fields[k] = body[k];
+  const invalid = validateListingPayload(fields, { partial: true });
+  if (invalid) return res.status(400).json({ detail: invalid });
+  if (fields.price !== undefined) fields.price = Number(fields.price);
+
+  // Only what actually changes, for the write and for the note.
+  const update: Partial<typeof schema.listings.$inferInsert> = {};
+  const said: string[] = [];
+  const show = (v: unknown) => (typeof v === 'string' && v.length > 60 ? `${v.slice(0, 57)}...` : String(v ?? ''));
+  for (const k of ADMIN_EDITABLE) {
+    if (fields[k] === undefined) continue;
+    const before = (listing as Record<string, unknown>)[k];
+    if (fields[k] === before) continue;
+    (update as Record<string, unknown>)[k] = fields[k];
+    said.push(k === 'description' ? 'description' : `${k} ${show(before) || '(none)'} → ${show(fields[k])}`);
+  }
+  if (body.hidden !== undefined && body.hidden !== isListingHidden(listing)) {
+    update.hiddenAt = body.hidden ? new Date().toISOString() : null;
+    said.push(body.hidden ? 'hidden from travellers' : 'shown to travellers again');
+  }
+  if (!said.length) return res.status(400).json({ detail: 'Nothing changed', code: 'no_change' });
+
+  const title = (update.title as string | undefined) ?? listing.title;
+  const note = {
+    id: uuidv4(),
+    providerId: listing.providerId,
+    listingId: listing.id,
+    adminId: req.user.id,
+    adminName: await adminName(req.user.id),
+    text: `Edited "${title}": ${said.join('; ')}. Asked by: ${askedBy}${request ? ` ("${request}")` : ''}.`,
+    createdAt: new Date().toISOString(),
+  };
+  // A listing owned by a user id (legacy seed rows) has no provider to hang the note on.
+  const [owner] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.id, listing.providerId)).limit(1);
+  const [saved] = await db.transaction(async (tx) => {
+    const rows = await tx.update(schema.listings).set(update).where(eq(schema.listings.id, id)).returning();
+    if (owner) await tx.insert(schema.adminHostNotes).values(note);
+    return rows;
+  });
+  log.info(`[admin-listing-edit] admin=${req.user.id} listing=${id} fields=${Object.keys(update).join(',')}`);
+  res.json({ item: { ...saved, hidden: isListingHidden(saved) }, note: owner ? noteOut(note) : null });
+});
+
+/**
+ * @openapi
+ * /admin/providers/{id}/notes:
+ *   get:
+ *     summary: The team's notes on a host, newest first
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: "{ notes: [...] }" }
+ *   post:
+ *     summary: Add a team note to a host
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [text]
+ *             properties:
+ *               text: { type: string }
+ *     responses:
+ *       200: { description: "{ note }" }
+ *       404: { description: No such host }
+ */
+router.get('/admin/providers/:id/notes', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  const rows = await db.select().from(schema.adminHostNotes)
+    .where(eq(schema.adminHostNotes.providerId, routeParam(req, 'id')))
+    .orderBy(desc(schema.adminHostNotes.createdAt)).limit(200);
+  res.json({ notes: rows.map(noteOut) });
+});
+
+router.post('/admin/providers/:id/notes', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+  const providerId = routeParam(req, 'id');
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text) return res.status(400).json({ detail: 'Write the note first' });
+  if (text.length > NOTE_MAX) return res.status(400).json({ detail: `A note can be at most ${NOTE_MAX} characters` });
+  const [p] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.id, providerId)).limit(1);
+  if (!p) return res.status(404).json({ detail: 'Host not found' });
+  const note = {
+    id: uuidv4(), providerId, listingId: null, adminId: req.user.id, adminName: await adminName(req.user.id),
+    text, createdAt: new Date().toISOString(),
+  };
+  await db.insert(schema.adminHostNotes).values(note);
+  res.json({ note: noteOut(note) });
 });
 
 /**

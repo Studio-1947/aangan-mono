@@ -96,7 +96,7 @@ export function useSeo({ title, description, image, canonical, ogType = 'website
   const url = canonical || `${SITE_URL}${pathname}`;
   const img = image
     ? (image.startsWith('http') ? image : `${SITE_URL}${image}`)
-    : `${SITE_URL}/logo512.png`;
+    : `${SITE_URL}/og-image.png`;
 
   useEffect(() => {
     document.title = fullTitle;

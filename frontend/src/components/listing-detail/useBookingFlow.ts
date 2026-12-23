@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { readTrip } from '@/lib/tripParams';
 import { roomFit, roomNightly, roomOpen } from '@/lib/roomFit';
+import { useDateCheck } from '@/hooks/useDateCheck';
 
 export interface BookingForm {
   check_in: string;
@@ -170,6 +171,13 @@ export function useBookingFlow(item: any, id: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
+  // Said while they choose, not after they have signed in, written to the host and pressed Book now.
+  // With rooms listed it waits for one to be picked: one booked room does not fill the house.
+  const dateRoom = chosenRoom(item, form.room)?.name;
+  const { state: dates, recheck: recheckDates } = useDateCheck(
+    item?.id, form.check_in, form.check_out, dateRoom, item?.type === 'homestay' && (!!dateRoom || !roomsOf(item).length),
+  );
+
   // Moving between listings has to start a fresh form; the hook is not remounted
   // by the router, so without this the second listing would inherit the first
   // one's dates and notes.
@@ -246,6 +254,15 @@ export function useBookingFlow(item: any, id: string) {
     setMsg('');
     if (!item) return;
     if (!validate()) return;
+
+    // Asked again now: the nights may have gone, or come free, since they were picked.
+    setBusy(true);
+    const now = await recheckDates();
+    setBusy(false);
+    if (now !== 'free') {
+      requestAnimationFrame(() => document.getElementById('booking-dates-note')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
+    }
 
     if (!user) {
       // The draft is already in sessionStorage, and the query string comes along
@@ -344,6 +361,7 @@ export function useBookingFlow(item: any, id: string) {
     user,
     form, setForm, updateForm,
     errors,
+    dates,
     busy,
     msg, setMsg,
     confirm, setConfirm,

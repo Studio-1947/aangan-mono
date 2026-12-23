@@ -19,7 +19,7 @@ vi.mock('../src/lib/s3', async (importOriginal) => ({
 }));
 
 import { app } from '../src/app';
-import { originalOfResized, resetImageQueue, resizedKey } from '../src/routes/images';
+import { originalOfResized, resetImageQueue, resizedKey, warmPhoto, WARM_WIDTHS } from '../src/lib/resizedPhotos';
 
 const KEY = '0f8fad5b-d9cb-469f-a165-70867728950e.jpg';
 let photo: Buffer;
@@ -58,6 +58,31 @@ describe('GET /api/images/:width/:key', () => {
     expect(again.status).toBe(200);
     expect(Buffer.compare(again.body as Buffer, res.body as Buffer)).toBe(0);
     expect(bucket.puts).toHaveLength(1);
+  });
+
+  it('serves the imported spot photos too, and nothing else under a folder', async () => {
+    const spot = 'spots/0fed84485e1b9cde98f7883282f27244.jpg';
+    bucket.objects.set(spot, photo);
+    const res = await binary(request(app).get(`/api/images/320/${spot}`));
+    expect(res.status).toBe(200);
+    expect((await sharp(res.body as Buffer).metadata()).width).toBe(320);
+    expect(bucket.puts).toEqual([resizedKey(320, spot)]);
+    expect(originalOfResized(resizedKey(320, spot))).toBe(spot);
+    for (const bad of ['spots/x.jpg', 'videos/0fed84485e1b9cde98f7883282f27244.jpg', 'spots/..%2Fsecret.jpg']) {
+      expect((await request(app).get(`/api/images/320/${bad}`)).status).toBe(404);
+    }
+  });
+
+  it('makes the usual sizes ahead of time, so the first view is served from the stored copy', async () => {
+    await warmPhoto(KEY, photo);
+    expect(bucket.puts).toEqual(WARM_WIDTHS.map((w) => resizedKey(w, KEY)));
+    // The original is not even in the bucket: only a stored copy can answer.
+    expect((await request(app).get(`/api/images/640/${KEY}`)).status).toBe(200);
+  });
+
+  it('a photo that cannot be decoded never breaks the upload it came from', async () => {
+    await expect(warmPhoto(KEY, Buffer.from('not a photo'))).resolves.toBeUndefined();
+    expect(bucket.puts).toEqual([]);
   });
 
   it('never makes a photo bigger than it was', async () => {

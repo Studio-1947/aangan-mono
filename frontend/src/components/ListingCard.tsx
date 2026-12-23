@@ -8,6 +8,7 @@ import { Status, cx } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
 import { kmLabel } from '@/lib/places';
 import { contentFor, listingImage, listingImageBackups } from '@/lib/listingContent';
+import { sizedImage } from '@/lib/photoSize';
 import { optionLabel } from '@/lib/optionLabel';
 import { priceParts } from '@/components/home/cards';
 import { cafeForTwo } from '@/lib/cafePrice';
@@ -154,7 +155,7 @@ export function CatStayCard({ it, href, km, testId, ctaTestId, ctaLabel, fare }:
         {isCar && !hasHost(it.host) && (
           // The initial is drawn by CSS (data-initial) so the card's text still starts with its name.
           <span className="ag-category-selfie" aria-hidden="true" data-initial={avatar ? undefined : (it.title || '?').trim().charAt(0).toUpperCase()}>
-            {avatar && <img src={avatar} alt="" />}
+            {avatar && <img src={sizedImage(avatar, 120)} alt="" />}
           </span>
         )}
       </Link>

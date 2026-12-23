@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { Copy, Medal, Star } from '@phosphor-icons/react';
@@ -47,7 +48,7 @@ export function Avatar({ name, src, size }: { name?: string | null; src?: string
   const initial = (name || '').trim().charAt(0).toUpperCase();
   return (
     <span className="ag-account-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
-      {src && !broken ? <img src={src} alt={name || ''} onError={() => setBroken(true)} data-testid="account-avatar" />
+      {src && !broken ? <img src={sizedImage(src, size * 2)} alt={name || ''} onError={() => setBroken(true)} data-testid="account-avatar" />
         : initial || <Icon name="person" />}
     </span>
   );

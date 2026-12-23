@@ -9,6 +9,7 @@ import { HUBS } from '@/components/home/HomeFilterPanel';
 import { CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { Icon } from '@/components/ag/Icon';
 import { Status, cx } from '@/components/ag';
+import { sizedImage } from '@/lib/photoSize';
 
 /*
  * Suggest a place (prototype spots.js): a guest or a host proposes a spot aangan is missing. Name,
@@ -78,7 +79,7 @@ function SuggestionCard({ s }: { s: Suggestion }) {
         {s.place} · {s.entry_price ? t('sugg.ticket_n', '₹{{n}} ticket', { n: s.entry_price }) : t('sugg.free', 'Free entry')} · {date}
       </p>
       {s.photos.length > 0 && (
-        <div className="strip">{s.photos.map((p) => <span key={p} style={{ backgroundImage: `url(${p})` }} />)}</div>
+        <div className="strip">{s.photos.map((p) => <span key={p} style={{ backgroundImage: `url(${sizedImage(p, 320)})` }} />)}</div>
       )}
       <p className="ag-small m-0">{s.details}</p>
       {s.status === 'approved' && (s.live && s.listing_id ? (
@@ -267,7 +268,7 @@ export default function SuggestPlace() {
           {photos.length > 0 && (
             <div className="ag-home-sugggal">
               {photos.map((p, i) => (
-                <span key={p} className="pic" style={{ backgroundImage: `url(${p})` }}>
+                <span key={p} className="pic" style={{ backgroundImage: `url(${sizedImage(p, 320)})` }}>
                   <button type="button" onClick={() => setPhotos((all) => all.filter((_, k) => k !== i))}
                     aria-label={t('sugg.remove_photo', 'Remove photo')} data-testid={`home-suggest-rm-${i}`}><Icon name="close" /></button>
                 </span>

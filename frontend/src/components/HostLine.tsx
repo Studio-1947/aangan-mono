@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import FaceImg from '@/components/FaceImg';
-import { sizedImage } from '@/lib/listingContent';
+import { sizedImage } from '@/lib/photoSize';
 
 export type CardHost = { name?: string; avatar?: string | null } | null | undefined;
 

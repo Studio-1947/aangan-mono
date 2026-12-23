@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Seo from '@/components/Seo';
 import { PageHead, SecHead } from '@/components/ag';
 import { useCrumbTitle } from '@/components/PageBack';
+import { sizedImage } from '@/lib/photoSize';
 
 /** Old /business/<id> address: forwards to the host's page, or shows the business and its listings. */
 export default function PublicBusiness() {
@@ -23,7 +24,7 @@ export default function PublicBusiness() {
       <div className="ag-main">
         <Seo title={business.name} description={business.description} />
         {business.images?.[0] && (
-          <img src={business.images[0]} alt="" className="aspect-[16/9] w-full rounded-[var(--r-card)] border border-[var(--warmline)] object-cover" />
+          <img src={sizedImage(business.images[0], 1280)} alt="" className="aspect-[16/9] w-full rounded-[var(--r-card)] border border-[var(--warmline)] object-cover" />
         )}
         <PageHead eyebrow={t(`categories.${business.type}`, { defaultValue: business.type })} title={business.name} sub={business.description} />
         {listings.length > 0 && (
@@ -32,7 +33,7 @@ export default function PublicBusiness() {
             <div className="grid grid-cols-2 gap-2.5">
               {listings.map((listing: any) => (
                 <Link key={listing.id} to={`/listing/${listing.id}`} className="ag-card">
-                  {listing.image ? <img src={listing.image} alt="" className="img" /> : <div className="img" />}
+                  {listing.image ? <img src={sizedImage(listing.image, 640)} alt="" className="img" /> : <div className="img" />}
                   <div className="body">
                     <span className="name line-clamp-2">{listing.title}</span>
                     <span className="meta">{listing.location}{listing.price ? ` · ${t('ui.publicBusiness.from_price', { price: listing.price })}` : ''}</span>

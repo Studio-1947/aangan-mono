@@ -9,11 +9,12 @@ import { Box, Button, IconButton, Status, cx } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
 import '@/styles/screens/plans.css';
 import { apiError, askToJoin, leavePlan, planDate, rupees, setPlanSaved, type TripPlan } from '@/lib/plans';
+import { sizedImage } from '@/lib/photoSize';
 
 /** A round initial (or photo) for a person on a plan. */
 export function PlanAvatar({ name, avatar, small }: { name: string; avatar: string | null; small?: boolean }) {
   return avatar
-    ? <img src={avatar} alt="" className={cx('ag-plan-av', small && 'sm')} />
+    ? <img src={sizedImage(avatar, 120)} alt="" className={cx('ag-plan-av', small && 'sm')} />
     : <span className={cx('ag-plan-av', small && 'sm')} aria-hidden="true">{(name || 'a').trim().charAt(0).toUpperCase()}</span>;
 }
 
@@ -132,7 +133,7 @@ export default function PlanCard({
         {!preview && <Icon name="arrowne" className="ag-feed-pgo" />}
       </Link>
 
-      {plan.cover && <img src={plan.cover} alt="" loading="lazy" className="ag-plan-cover" />}
+      {plan.cover && <img src={sizedImage(plan.cover, 800)} alt="" loading="lazy" className="ag-plan-cover" />}
       <h2 className="ag-plan-title">{plan.title}</h2>
       <p className="ag-plan-route" aria-label={t('plans.route', 'Your route')}>
         {plan.stops.map((s, i) => (

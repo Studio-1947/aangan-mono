@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * Circular category avatar in the header rail.
@@ -40,7 +41,7 @@ export default function StoryCircle({ to, label, image, icon: Icon, active, onDa
     >
       <div className={`${size} shrink-0 rounded-full overflow-hidden grid place-items-center transition-colors ${plate}`}>
         {image ? (
-          <img src={image} alt="" className="w-full h-full object-cover" />
+          <img src={sizedImage(image, 240)} alt="" className="w-full h-full object-cover" />
         ) : Icon ? (
           // Always dark on phones - the shared pill behind it is white.
           <Icon className={`w-6 h-6 sm:w-[18px] sm:h-[18px] lg:w-5 lg:h-5 ${highlight ? 'text-white' : `text-pine ${onDark ? 'sm:text-white' : ''}`}`} />

@@ -25,7 +25,7 @@ import { findPlaceholderContent } from '../lib/placeholderContent';
 import { applyPhotoRepairs, findPhotoRepairs } from '../lib/photoRepair';
 import { findReferencedKeys } from '../lib/storageRefs';
 import { STORAGE_BUCKETS, deleteStoredObject, listBucketKeys } from '../lib/s3';
-import { originalOfResized } from './images';
+import { originalOfResized } from '../lib/resizedPhotos';
 
 const router = Router();
 const admin = [authenticateToken, requireAdmin];

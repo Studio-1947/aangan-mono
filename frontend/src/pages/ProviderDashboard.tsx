@@ -25,6 +25,7 @@ import { Icon } from '@/components/ag/Icon';
 import { themeVars, useMode } from '@/lib/theme';
 import { isFreeHostType } from '@/lib/prices';
 import FeedbackSent from '@/components/FeedbackSent';
+import { sizedImage } from '@/lib/photoSize';
 
 type View = 'main' | 'bookings' | 'documents';
 
@@ -550,7 +551,7 @@ function ProviderDashboardPage() {
               const on = l.extras?.available !== false;
               return (
                 <div key={l.id} className="ag-host-lcard" data-testid={`host-listing-${l.id}`}>
-                  <button type="button" className="ag-host-lphoto" style={l.image ? { backgroundImage: `url(${l.image})` } : undefined}
+                  <button type="button" className="ag-host-lphoto" style={l.image ? { backgroundImage: `url(${sizedImage(l.image, 480)})` } : undefined}
                     aria-label={l.title} onClick={() => nav(`/provider/listings/${l.id}`)} data-testid={`edit-listing-${l.id}`}>
                     {!l.image && <Icon name={BAND_ICON[l.type] || 'home'} />}
                   </button>

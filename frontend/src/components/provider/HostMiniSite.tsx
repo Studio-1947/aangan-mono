@@ -1,4 +1,5 @@
 import React from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, ShareNetwork, SealCheck, Star, Globe, CrownSimple, Info, Megaphone } from '@phosphor-icons/react';
 import { Box, SecHead, Status, cx } from '@/components/ag';
@@ -140,7 +141,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
           <div className="grid grid-cols-2 gap-2.5">
             {data.items.map((it, i) => (
               <div key={i} className="ag-card">
-                {(it.photo || data.gallery[i]) ? <SmartImg src={it.photo || data.gallery[i]} alt="" className="img" /> : <div className="img" />}
+                {(it.photo || data.gallery[i]) ? <SmartImg src={sizedImage(it.photo || data.gallery[i], 640)} alt="" className="img" /> : <div className="img" />}
                 <div className="body">
                   <span className="name truncate">{it.name}</span>
                   {it.price > 0 && (
@@ -176,7 +177,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
             {data.gallery.slice(0, 12).map((src, i) => (
               <button key={i} type="button" onClick={() => openPicture(src)} data-testid={`mini-site-photo-${i}`}
                 aria-label={t('miniSite.view_photo')} className="flex-none snap-start cursor-zoom-in p-0">
-                <SmartImg src={src} alt="" className="aspect-[4/3] w-44 rounded-[18px] border border-[var(--warmline)] bg-[var(--creme2)] object-cover" />
+                <SmartImg src={sizedImage(src, 480)} alt="" className="aspect-[4/3] w-44 rounded-[18px] border border-[var(--warmline)] bg-[var(--creme2)] object-cover" />
               </button>
             ))}
           </div>
@@ -223,7 +224,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
         {data.cover && (
           <button type="button" onClick={() => openPicture(data.cover!)} data-testid="mini-site-cover"
             aria-label={t('miniSite.view_photo')} title={t('miniSite.view_photo')} className="absolute inset-0 cursor-zoom-in p-0">
-            <SmartImg src={data.cover} alt="" className="h-full w-full object-cover" />
+            <SmartImg src={sizedImage(data.cover, 1280)} alt="" className="h-full w-full object-cover" />
           </button>
         )}
         {!data.available && <Status className="absolute right-3 top-3">{t('miniSite.not_taking')}</Status>}
@@ -235,7 +236,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
           // Tap the photo to see it full screen.
           <button type="button" onClick={() => setZoom({ photos: [{ src: data.avatar!, alt: data.hostName || data.name }], index: 0 })} aria-label={t('miniSite.view_photo')} title={t('miniSite.view_photo')}
             data-testid="host-avatar" className={cx(avatarCls, 'cursor-zoom-in p-0 transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--r)]')}>
-            <FaceImg src={data.avatar} initial={initial} className="h-full w-full object-cover" />
+            <FaceImg src={sizedImage(data.avatar, 320)} initial={initial} className="h-full w-full object-cover" />
           </button>
         ) : (
           <div className={avatarCls}>{initial}</div>

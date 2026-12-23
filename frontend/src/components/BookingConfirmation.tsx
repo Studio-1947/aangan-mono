@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ag/Icon';
 import { Box, Button, ButtonA, ButtonLink } from '@/components/ag';
 import Sheet from '@/components/listing-detail/Sheet';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * Booking / provider registration confirmation modal.
@@ -45,7 +46,7 @@ export default function BookingConfirmation({ open, onClose, mode = 'booking', d
           {/* Listing summary */}
           <div className="flex gap-3">
             <div className="w-16 h-16 rounded-[14px] overflow-hidden bg-[var(--creme2)] flex-none">
-              {listing.image && <img src={listing.image} alt="" className="w-full h-full object-cover" />}
+              {listing.image && <img src={sizedImage(listing.image, 640)} alt="" className="w-full h-full object-cover" />}
             </div>
             <div className="flex-1 min-w-0 flex flex-col gap-0.5">
               <span className="ag-lead truncate">{listing.title}</span>

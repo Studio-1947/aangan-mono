@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { Icon, type IconName } from '@/components/ag/Icon';
 import api from '@/lib/api';
+import { sizedImage } from '@/lib/photoSize';
 
 /** The Bookings badge's last count and when it was read (shared across page changes, as the bell's). */
 let lastWaiting = 0;
@@ -86,7 +87,7 @@ export default function BottomNav() {
             <Link key={tab.key} to={tab.to} className="ag-tab" data-testid={`bottom-nav-${tab.key}`} aria-current={active ? 'page' : undefined}>
               <span className="ind">
                 {isAccount && avatar && !avatarError ? (
-                  <img src={avatar} alt="" className="av" onError={() => setAvatarError(true)} data-testid="bottom-nav-avatar" />
+                  <img src={sizedImage(avatar, 120)} alt="" className="av" onError={() => setAvatarError(true)} data-testid="bottom-nav-avatar" />
                 ) : isAccount && user && initialName?.trim() ? (
                   <span className="av" data-testid="bottom-nav-initial">{initialName.trim().charAt(0).toUpperCase()}</span>
                 ) : (

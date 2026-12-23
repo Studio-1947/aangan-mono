@@ -15,6 +15,7 @@ import MultiChips from '@/components/provider/MultiChips';
 import Fold from '@/components/provider/Fold';
 import { useSeo } from '@/components/Seo';
 import { Box, Button, ButtonLink, Chip, Chips, SelectField, TextArea, TextField } from '@/components/ag';
+import { sizedImage } from '@/lib/photoSize';
 
 /**
  * The host's business profile, kept to the basics (user decision 2026-11-26): what is the same for
@@ -433,7 +434,7 @@ export default function ProviderProfile() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative">
                 {form.cover
-                  ? <img src={form.cover} alt="" className="aspect-[16/9] w-44 rounded-[18px] border border-[var(--warmline)] object-cover" />
+                  ? <img src={sizedImage(form.cover, 480)} alt="" className="aspect-[16/9] w-44 rounded-[18px] border border-[var(--warmline)] object-cover" />
                   : <div className="aspect-[16/9] w-44 rounded-[18px] border-2 border-dashed border-[var(--outline)]" />}
                 {uploading === 'cover' && (
                   <div className="absolute inset-0 grid place-items-center rounded-[18px] bg-black/45 text-white" data-testid="profile-cover-uploading">
@@ -511,7 +512,7 @@ export default function ProviderProfile() {
                   // The card opens the listing's page; its Taking bookings switch sits beside it, not inside the link.
                   <div key={l.id} className="ag-host-listing" data-testid="profile-listing">
                     <Link to={listingPath(l)} className="main">
-                      {l.image ? <img src={l.image} alt="" className="pic" /> : <span className="pic" aria-hidden="true" />}
+                      {l.image ? <img src={sizedImage(l.image, 320)} alt="" className="pic" /> : <span className="pic" aria-hidden="true" />}
                       <span className="txt">
                         <b>{l.title}</b>
                         <span className="ag-small">{l.location}{Number(l.price) > 0 ? ` · ${t('host.from', 'From')} ₹${Number(l.price).toLocaleString('en-IN')}` : ''}</span>

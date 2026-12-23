@@ -14,7 +14,8 @@ import { ArrowUpRight, MapPin, SealCheck, House, Car, Mountains, ForkKnife, Pers
 import { Icon } from '@/components/ag/Icon';
 import SmartImg from '@/components/SmartImg';
 import { cx } from '@/components/ag';
-import { listingImage, sizedImage } from '@/lib/listingContent';
+import { listingImage } from '@/lib/listingContent';
+import { sizedImage } from '@/lib/photoSize';
 import { kmLabel } from '@/lib/places';
 import { cardCtaKey } from '@/lib/cardCta';
 import { useFavorites } from '@/context/FavoritesContext';

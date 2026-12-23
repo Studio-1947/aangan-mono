@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import sharp from 'sharp';
 import { log } from '../config';
+import { warmPhoto } from './resizedPhotos';
 import { uploadToMinIO } from './s3';
 
 // Hard cap on an uploaded image, enforced on the decoded bytes. Kept in sync with the
@@ -110,7 +111,11 @@ export async function storeBase64Image(file: unknown, filename: unknown): Promis
   // so it can't steer the stored object's extension.
   const uniqueKey = `${uuidv4()}${ext}`;
 
-  return uploadToMinIO(await shrinkLargePhoto(buffer, contentType), uniqueKey, contentType);
+  const stored = await shrinkLargePhoto(buffer, contentType);
+  const url = await uploadToMinIO(stored, uniqueKey, contentType);
+  // The smaller copies are made in the background; the uploader does not wait for them.
+  void warmPhoto(uniqueKey, stored);
+  return url;
 }
 
 /** The longest side a stored photo keeps. Bigger than any screen shows it, a quarter of a 12 MP camera. */

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sizedImage } from '@/lib/photoSize';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PencilSimple, SealCheck, Trash, EyeSlash } from '@phosphor-icons/react';
@@ -105,7 +106,7 @@ export default function PostCard({
       {photos.length > 0 && (
         <div className={`grid gap-1.5 rounded-xl overflow-hidden ${photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
           {photos.map((src, i) => (
-            <img key={src + i} src={src} alt={t('feed.photo_alt', { name: post.host.name })} loading="lazy"
+            <img key={src + i} src={sizedImage(src, photos.length === 1 ? 960 : 640)} alt={t('feed.photo_alt', { name: post.host.name })} loading="lazy"
               className={`block w-full object-cover bg-[var(--creme2)] ${photos.length === 1 ? 'aspect-video max-h-[420px]' : 'aspect-square'}`} />
           ))}
         </div>

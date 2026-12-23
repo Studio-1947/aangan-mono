@@ -7,6 +7,8 @@
 // Anything not found here falls back to type-level defaults, so user-created
 // listings still render - just with less editorial depth.
 
+import { sizedImage } from './photoSize';
+export { sizedImage };
 import { normalizeRoutes, RouteFare } from './routeFares';
 
 // The five images the seeded listings ship with (see backend/src/seed_data.ts).
@@ -34,22 +36,6 @@ export const FALLBACK = {
 export function stockPhoto(query: string, w = 1600, h = 1000, seed = 1): string {
   const tags = query.trim().split(/\s+/).map(encodeURIComponent).join(',');
   return `https://loremflickr.com/${w}/${h}/${tags}?lock=${seed}`;
-}
-
-/**
- * Bare Unsplash/Pexels URLs (as stored in seed data) serve the full-resolution
- * original - several MB per photo, which janks scrolling while cards decode.
- * Both CDNs resize on the fly via query params; other hosts pass through as-is.
- */
-export function sizedImage(url: string, w = 800): string {
-  if (!url) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  if (url.includes('images.unsplash.com')) return `${url}${sep}auto=format&fit=crop&w=${w}&q=75`;
-  if (url.includes('images.pexels.com')) return `${url}${sep}auto=compress&cs=tinysrgb&w=${w}`;
-  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !/\/upload\/[^/]*[wqf]_/.test(url)) {
-    return url.replace('/image/upload/', `/image/upload/w_${w},c_limit,q_auto/`);
-  }
-  return url;
 }
 
 // The five shared seed images (see backend/src/seed_data.ts). A listing whose

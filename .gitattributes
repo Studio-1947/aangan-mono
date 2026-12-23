@@ -1,3 +1,5 @@
 # The OSRM data script runs under sh on Windows (Git Bash) and Linux alike: keep it LF.
 # Scoped to that folder so committed scripts elsewhere (deploy/backup) keep their bytes.
 deploy/osrm/*.sh text eol=lf
+# Run with bash on the VPS: a CRLF copy would not start.
+deploy/redeploy.sh text eol=lf

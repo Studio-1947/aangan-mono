@@ -8,6 +8,7 @@ import PlaceSuggestionsTab from '@/components/admin/PlaceSuggestionsTab';
 import ReferralsTab from '@/components/admin/ReferralsTab';
 import SearchInsightsTab from '@/components/admin/SearchInsightsTab';
 import { Page, PageHeader, RefreshButton, ActionMessage, DataGate, GhostButton } from '@/components/layout/Page';
+import ActiveMark from '@/components/ActiveMark';
 
 type Tab = 'spots' | 'suggestions' | 'referrals' | 'search';
 const TABS: { id: Tab; label: string }[] = [
@@ -105,11 +106,12 @@ export default function Content() {
         />
         <ActionMessage />
 
-        <div className="flex border-b border-[var(--line)] overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Content">
+        <div className="relative flex border-b border-[var(--line)] overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Content">
+          <ActiveMark dep={tab} />
           {TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
               onClick={() => { setTab(t.id); setActionMsg(''); }}
-              className={`px-5 py-3 text-sm border-b-2 -mb-px transition-colors ${tab === t.id ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+              className={`px-5 py-3 text-sm transition-colors ${tab === t.id ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}>
               {t.label}
             </button>
           ))}

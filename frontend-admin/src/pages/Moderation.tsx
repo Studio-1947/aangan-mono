@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Flag, Loader2, MessageSquare, Newspaper, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import api from '@/lib/api';
 import { ListSearch, matchesRecord } from '@/components/Filters';
+import ActiveMark from '@/components/ActiveMark';
 
 /**
  * MODERATION — reports from travellers and hosts, and the host feed.
@@ -84,7 +85,8 @@ export default function Moderation() {
         <h1 className="mt-1 font-display font-extrabold text-4xl text-ink leading-none">Moderation</h1>
       </div>
 
-      <div className="flex gap-2 border-b border-[var(--line)] mb-6" role="tablist">
+      <div className="relative flex gap-2 border-b border-[var(--line)] mb-6" role="tablist">
+        <ActiveMark dep={tab} />
         {[
           { id: 'reports' as const, label: 'Reports', Icon: Flag },
           { id: 'posts' as const, label: 'Feed posts', Icon: Newspaper },
@@ -95,8 +97,8 @@ export default function Moderation() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-1.5 px-5 py-3 font-bold text-sm border-b-2 transition-all ${
-              tab === id ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'
+            className={`inline-flex items-center gap-1.5 px-5 py-3 font-bold text-sm transition-colors ${
+              tab === id ? 'text-ink' : 'text-ink-soft hover:text-ink'
             }`}
           >
             <Icon size={14} /> {label}

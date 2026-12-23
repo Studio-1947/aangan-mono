@@ -362,7 +362,7 @@ export default function HostProfile() {
                     {limit > 0 && (
                       <div>
                         <div className="flex justify-between text-xs text-ink-soft"><span>Free start bookings used</span><span className="tabular-nums">{used} of {limit}</span></div>
-                        <div className="h-2 rounded-full bg-mist mt-1"><div className="h-2 rounded-full bg-chart-1" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} /></div>
+                        <div className="h-2 rounded-full bg-mist mt-1"><div className="grow-x h-2 rounded-full bg-chart-1" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} /></div>
                       </div>
                     )}
                     {p.expires_at && <div className="text-xs text-ink-soft">Renews {new Date(p.expires_at).toLocaleDateString('en-IN')}</div>}

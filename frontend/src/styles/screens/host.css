@@ -179,6 +179,8 @@
 .ag-host-tbtns .ag-btn { height: 44px; min-height: 44px; padding: 0 16px; gap: 8px; font-size: 14px; }
 .ag-host-tbtns .ag-btn.primary { height: 44px; min-height: 44px; padding: 0 18px; font-size: 14px; }
 .ag-host-tbtns .ag-btn > svg, .ag-host-tbtns .ag-btn > svg.i { width: 16px; height: 16px; }
+/* What to do with the booking: smaller, so each pair stays on one row on a 360 wide phone. */
+.ag-host-tbtns.pair .ag-btn { height: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; }
 .ag-host-tbtns .ag-btn.primary > svg { color: var(--on-r); }
 .ag-host-empty { align-items: center; text-align: center; padding: 28px 12px !important; }
 .ag-host-empty > svg.i { width: 32px; height: 32px; color: var(--r); }

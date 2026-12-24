@@ -114,7 +114,6 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
 .ag-account-trip h2 a { color: inherit; text-decoration: none; }
 .ag-account-trip h2 a:hover { color: var(--r); }
 .ag-account-trip .line { margin: 0; color: var(--ink7); }
-.ag-account-trip .line .ag-price { font-weight: 500; color: var(--ink-strong); }
 .ag-account-journey { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; }
 .ag-account-journey li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; font: 500 14px/20px var(--font); color: var(--ink-strong); }
 .ag-account-journey .jdot { position: relative; z-index: 1; width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--hairline); background: var(--surface); color: var(--on-r); }
@@ -184,6 +183,19 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
 .ag-cxban.no { background: var(--fail-bg); color: var(--ink7); border: 1px solid var(--fail-line); }
 .ag-cxban.no > svg.i { color: var(--fail); }
 .ag-cxban .ag-err { flex-basis: 100%; }
+/* The amount and the ride, on the traveller's trip card and the host's booking card. */
+.ag-account-trip .line .ag-trip-amount, .ag-host-trip .line .ag-trip-amount { display: block; margin-top: 2px; font: 600 20px/26px var(--font); letter-spacing: 0; color: var(--r); }
+.ag-host-trip .line .ag-trip-amount.off { color: var(--ink-muted); }
+.ag-ride { margin: 0; display: flex; flex-direction: column; }
+.ag-ride > div { position: relative; padding-left: 32px; }
+.ag-ride > div + div { padding-top: 12px; }
+.ag-ride dt { font: 400 14px/20px var(--font); color: var(--ink-muted); }
+.ag-ride dd { margin: 0; font: 500 16px/24px var(--font); color: var(--ink-strong); overflow-wrap: anywhere; }
+.ag-ride .start { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--r); background: var(--surface); }
+/* The dotted trail: from under the ring to the pin, as long as the place name beside it. */
+.ag-ride > div:first-child::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: -11px; border-left: 2px dotted var(--r); }
+.ag-ride svg.i { position: absolute; left: 0; top: 12px; width: 20px; height: 20px; color: var(--r); }
+.ag-ride-facts { margin: 0; padding-top: 10px; border-top: 1px solid var(--blush2); font: 500 14px/20px var(--font); color: var(--ink-strong); }
 .ag-account-tripmore { display: flex; flex-direction: column; gap: 2px; }
 .ag-account-tripmore span { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .ag-account-tripmore svg.i { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--r); }

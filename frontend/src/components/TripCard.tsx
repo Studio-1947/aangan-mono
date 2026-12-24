@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Bell, CircleNotch as Loader2, MapPin, X } from '@phosphor-icons/react';
 import { Button, ButtonA, FieldError, Status, TextArea } from '@/components/ag';
 import CancelSheet, { reasonLine, type CancelMode } from '@/components/CancelSheet';
-import { niceTime } from '@/lib/tripTime';
+import RideRoute, { hasRoute, useRideFacts } from '@/components/RideRoute';
 import FeedbackSent from '@/components/FeedbackSent';
 
 const IconCheck = () => <AgIcon name="check" />;
@@ -121,12 +121,10 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
     : b.cancelled_by === 'host' ? t('cancel.by_host', 'Cancelled by the host')
     : b.cancelled_by === 'admin' ? t('cancel.by_team', 'Cancelled by the aangan team')
     : b.cancelled_by === 'guest' ? t('cancel.by_you', 'Cancelled by you') : '';
-  // A ride: when and where (pickup time, from → to, days); a stay: the room.
-  const rideBits = [
-    b.pickup_time ? t('trips.pickup_at', 'Pickup {{time}}', { time: niceTime(b.pickup_time, i18n.language) }) : null,
-    b.pickup_place || b.drop_place ? [b.pickup_place, b.drop_place].map((x: string | null) => x || '…').join(' → ') : null,
-    b.days ? (Number(b.days) === 1 ? t('listing.db_day1', '1 day') : t('listing.db_ndays_n', '{{n}} days', { n: b.days })) : null,
-  ].filter(Boolean);
+  // With a place named, the ride is drawn as From / To; without one, its time and days stay a line.
+  const route = hasRoute(b);
+  const rideFacts = useRideFacts(b);
+  const ride = route ? '' : rideFacts;
   const contact = b.status === 'confirmed' && !isPast && (b.host_contact || b.amount_due);
 
   // The journey, each step with whether it has happened: Request sent, Host accepted (only when
@@ -160,19 +158,21 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       )}
 
       <p className="line" data-testid="trip-details">
-        {[b.check_in ? formatTripDates(b.check_in, b.check_out, i18n.language) : null, b.guests ? (Number(b.guests) === 1 ? t('ui.trips.one_person', '1 person') : t('ui.trips.n_people', '{{n}} people', { n: b.guests })) : null].filter(Boolean).join(', ')}.
+        {[b.check_in ? formatTripDates(b.check_in, b.check_out, i18n.language) : null, b.guests ? (Number(b.guests) === 1 ? t('ui.trips.one_person', '1 person') : t('ui.trips.n_people', '{{n}} people', { n: b.guests })) : null].filter(Boolean).join(', ')}
+        {/* The money on its own line, as on the host's booking card. */}
         {!cancelled && (b.amount ?? b.amount_due) ? (
-          <> <b className="ag-price" data-testid={`trip-amount-${b.id}`}>₹{Number(b.amount ?? b.amount_due).toLocaleString('en-IN')}</b></>
+          <b className="ag-trip-amount" data-testid={`trip-amount-${b.id}`}>₹{Number(b.amount ?? b.amount_due).toLocaleString('en-IN')}</b>
         ) : null}
       </p>
-      {(b.room_name || rideBits.length > 0 || b.route_name) && (
+      {(b.room_name || ride || b.route_name) && (
         <p className="ag-small -mt-2 ag-account-tripmore" data-testid={`trip-more-${b.id}`}>
           {b.room_name && <span><AgIcon name="home" /> {b.room_name}</span>}
           {b.route_name && <span><AgIcon name="car" /> {b.route_name}</span>}
-          {rideBits.length > 0 && <span><AgIcon name="pin" /> {rideBits.join(' · ')}</span>}
+          {ride && <span><AgIcon name="pin" /> {ride}</span>}
         </p>
       )}
-      <p className="ag-small -mt-2">{t('dashboard.booked_on')} {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+      {route && <RideRoute b={b} testId={`trip-ride-${b.id}`} />}
+      <p className={route ? 'ag-small' : 'ag-small -mt-2'}>{t('dashboard.booked_on')} {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
 
       {!cancelled && (
         <ol className="ag-account-journey" aria-label={t('ui.trips.status', 'Status')}>

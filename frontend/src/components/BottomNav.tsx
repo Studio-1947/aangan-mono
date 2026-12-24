@@ -15,8 +15,8 @@ type Tab = { key: string; to: string; match: string[]; label: string; icon: Icon
 
 /**
  * Bottom tab bar (red /7), on every screen size, drawn with the prototype's own tab icons
- * (t_home, t_feed, t_trip, t_saved, t_me). The open tab is a filled pill with its icon and name;
- * the others show only their icon, with the name kept for screen readers and on hover.
+ * (t_home, t_feed, t_trip, t_saved, t_me). The open tab is a filled pill with
+ * its icon over its name; the others show only their icon, named for screen readers and on hover.
  * Traveller: Home, Feed, My trip, Saved, Account. Hosts: Home (dashboard), Feed, Bookings, Saved, Account.
  * Signed out, My trip and Saved still open their screens (an empty box and a way to log in), as the
  * prototype does, instead of the sign-in page.

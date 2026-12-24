@@ -339,6 +339,10 @@ const CACHE_MS = 3 * 60 * 60 * 1000;
 
 type Hit = { name: string; lat: number; lng: number; sub?: string };
 
+/** Slides the page until this is just under the header (its scroll-margin); no slide for Reduce motion. */
+const slideTo = (el: HTMLElement | null) =>
+  el?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
 /**
  * Five days for each hill town, in one Open-Meteo call. "Search location" finds any place through
  * the backend's geocoder and "My location" uses the phone's position; either adds a chip up front.
@@ -357,6 +361,8 @@ export function HillWeather() {
   const [hits, setHits] = useState<Hit[]>([]);
   const [searching, setSearching] = useState(false);
   const qRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const placesRef = useRef<HTMLDivElement>(null);
   const myName = t('ob.wz.myloc', 'My location');
 
   const load = useCallback(async () => {
@@ -397,10 +403,24 @@ export function HillWeather() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [q, finding]);
 
+  // Search opens under the places, often behind the bottom bar: slide it into view (the page does not
+  // jump by itself, preventScroll).
+  useEffect(() => {
+    if (!finding) return;
+    qRef.current?.focus({ preventScroll: true });
+    slideTo(placesRef.current);
+  }, [finding]);
+  /** A place was picked in the search: close it and slide back to that place's weather. */
+  const picked = () => {
+    if (!finding) return;
+    setFinding(false);
+    slideTo(cardRef.current);
+  };
+
   /** Forecast one more place and put its chip first, selected. */
   const addPlace = async (place: Town, key: string) => {
     const at = towns.findIndex((x) => x.name.toLowerCase() === place.name.toLowerCase());
-    if (at >= 0 && data?.[at]?.length) { setSel(at); setFinding(false); return; }
+    if (at >= 0 && data?.[at]?.length) { setSel(at); picked(); return; }
     setBusy(key);
     setOneFailed(false);
     try {
@@ -410,7 +430,7 @@ export function HillWeather() {
       setTowns([{ ...place, custom: true }, ...keep.map(([x]) => x)]);
       setData([fc, ...keep.map(([, d]) => d)]);
       setSel(0);
-      setFinding(false);
+      picked();
       setQ('');
     } catch {
       setOneFailed(true);
@@ -448,14 +468,13 @@ export function HillWeather() {
     setFinding((v) => !v);
     setQ('');
     setHits([]);
-    setTimeout(() => qRef.current?.focus(), 0);
   };
 
   const days = data?.[sel] || [];
   const needle = q.trim().toLowerCase();
   const townHits = TOWNS.filter((x) => !needle || x.name.toLowerCase().includes(needle));
   return (
-    <section className="flex flex-col" data-testid="feed-weather" aria-label={t('feed.kind_weather', 'Weather')}>
+    <section ref={cardRef} className="ag-feed-wxsec flex flex-col" data-testid="feed-weather" aria-label={t('feed.kind_weather', 'Weather')}>
       {days.length > 0 ? (
         <ForecastView place={towns[sel].place ? `${towns[sel].name} · ${towns[sel].place}` : towns[sel].name} days={days} peak={seesPeak(towns[sel].lat, towns[sel].lng)} testId="weather-forecast" />
       ) : (
@@ -471,7 +490,7 @@ export function HillWeather() {
         </SkyMessage>
       )}
 
-      <div className="ag-feed-wxpills" role="group" aria-label={t('weather.places', 'Places')}>
+      <div ref={placesRef} className="ag-feed-wxpills" role="group" aria-label={t('weather.places', 'Places')}>
         <button type="button" className="ag-feed-wxpill act" onClick={toggleFind} aria-pressed={finding} aria-expanded={finding}
           data-testid="weather-search">
           <Icon name="search" /><span>{t('weather.search', 'Search location')}</span>

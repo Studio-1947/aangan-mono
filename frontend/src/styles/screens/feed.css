@@ -108,6 +108,7 @@
 .ag-feed-wxopt .grow { flex: 1; min-width: 0; }
 .ag-feed-wxopt svg { width: 18px; height: 18px; color: var(--r); flex: none; }
 .ag-feed-wxopt > svg:last-child { color: var(--ink-faint); }
+.ag-feed-wxsec, .ag-feed-wxpills { scroll-margin-top: 76px; }
 .ag-feed-wxsrc { margin: 22px 0 4px; font: 400 11px/20px var(--font); letter-spacing: .25px; color: var(--ink-muted); }
 
 /* ---------- business websites ---------- */

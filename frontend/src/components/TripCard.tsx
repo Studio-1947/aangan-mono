@@ -44,17 +44,16 @@ function StatusPill({ status, isPast, awaitingHost, noShow }: { status: string; 
 export default function TripCard({ booking: b, testId, onReviewed }: {
   booking: any;
   testId?: string;
-  /** Reload after the guest rates, confirms, cancels or asks to cancel. */
+  /** Reload after the guest rates, confirms, or cancels. */
   onReviewed?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
   const [undoErr, setUndoErr] = useState('');
-  const cancelMode: CancelMode = b.status === 'confirmed' ? 'guest_request' : b.status === 'accepted' ? 'guest_cancel' : 'guest_withdraw';
+  const cancelMode: CancelMode = b.status === 'confirmed' ? 'guest_confirmed' : b.status === 'accepted' ? 'guest_cancel' : 'guest_withdraw';
   const submitCancel = async (reason: string, note: string) => {
-    if (cancelMode === 'guest_request') await api.post(`/bookings/${b.id}/cancel-request`, { reason, note });
-    else await api.patch(`/bookings/${b.id}/cancel`, { reason, note });
+    await api.patch(`/bookings/${b.id}/cancel`, { reason, note });
     setCancelOpen(false);
     onReviewed?.();
   };
@@ -113,7 +112,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
   const bandIcon = BAND_ICON[b.listing_type] || 'pin';
   const Icon = (p: { size?: number; 'aria-hidden'?: boolean | 'true' }) => <AgIcon name={bandIcon} {...p} />;
   const typeLabel = t(`ui.inviteHostLink.type.${b.listing_type}`, { defaultValue: String(b.listing_type || '').replace(/^./, (c: string) => c.toUpperCase()) });
-  const canCancel = !cancelled && !isPast && !b.cancel_request;
+  const canCancel = !cancelled && !isPast;
   const noShow = cancelled && b.cancel_reason === 'no_show';
   const cancelledTitle = noShow ? t('cancel.no_show_you', 'The host says you did not come')
     : b.declined ? t('cancel.declined', 'Declined by the host')
@@ -198,7 +197,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
           </span>
         </div>
       )}
-      {/* Asked the host to cancel: waiting for them, and the way back (prototype cxban.warn). Not once the trip is over: the host can no longer accept. */}
+      {/* A request from before cancellations took effect at once: waiting for the host, and the way back (prototype cxban.warn). Not once the trip is over: the host can no longer accept. */}
       {!cancelled && !isPast && b.cancel_request && (
         <div className="ag-cxban warn" data-testid={`trip-cancel-request-${b.id}`}>
           <AgIcon name="bell" />
@@ -277,7 +276,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       {/* Cancel: a reason first, in a sheet (prototype cancel.js). */}
       {cancelOpen && (
         <CancelSheet booking={b} mode={cancelMode} onSubmit={submitCancel} onClose={() => setCancelOpen(false)}
-          submitTestId={`confirm-cancel-${b.id}`} infoTestId={cancelMode === 'guest_request' ? `cancel-info-${b.id}` : `cancel-free-${b.id}`} />
+          submitTestId={`confirm-cancel-${b.id}`} infoTestId={cancelMode === 'guest_confirmed' ? `cancel-info-${b.id}` : `cancel-free-${b.id}`} />
       )}
 
       {/* A no-show the guest disputes is reported the same way. */}
@@ -306,7 +305,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
 
       {canCancel && (
         <Button variant="stop" size="sm" icon={<X />} className="self-start" onClick={() => setCancelOpen(true)} data-testid={`cancel-booking-${b.id}`}>
-          {b.status === 'confirmed' ? t('cancel.ask', 'Ask to cancel') : t('common.cancel')}
+          {t('common.cancel')}
         </Button>
       )}
     </article>

@@ -136,10 +136,31 @@ describe('a guest withdrawing a request', () => {
   });
 });
 
-describe('cancel requests on a confirmed booking', () => {
-  it('guest asks, takes it back, asks again; host keeps; guest asks again; host accepts', async () => {
-    const { hostToken, listingId } = await hostWithHomestay('Answering Host');
-    const { token, user } = await registerUser({ name: 'Asking Guest' });
+/** A request left open from before cancellations took effect at once: no route opens one any more. */
+const openRequest = (id: string, reason: string, note: string | null = null) => db.update(schema.bookings)
+  .set({ cancelRequestedAt: new Date().toISOString(), cancelRequestReason: reason, cancelRequestNote: note })
+  .where(eq(schema.bookings.id, id));
+
+describe('a guest cancelling a confirmed booking', () => {
+  it('takes effect at once, tells the host and frees the dates', async () => {
+    const { hostToken, listingId } = await hostWithHomestay('Told Host');
+    const { token } = await registerUser({ name: 'Going Guest' });
+    const { token: next } = await registerUser({ name: 'Next Guest' });
+    const id = await createConfirmedBooking({ token, listingId, listingType: 'homestay', checkIn: inDays(20), checkOut: inDays(22) });
+    const res = await request(app).patch(`/api/bookings/${id}/cancel`).set(auth(token)).send({ reason: 'plans_changed', note: 'Flight moved' });
+    expect(res.status).toBe(200);
+    expect(res.body.booking).toMatchObject({
+      status: 'cancelled', cancelled_by: 'guest', cancel_reason: 'plans_changed', cancel_note: 'Flight moved', cancel_late: false, cancel_request: null,
+    });
+    const told = (await notes(hostToken)).filter((n) => n.ref_id === id && n.kind === 'booking_cancelled');
+    expect(told).toHaveLength(1);
+    expect(told[0].msg).toMatchObject({ key: 'cancelled_by_guest' });
+    await createConfirmedBooking({ token: next, listingId, listingType: 'homestay', checkIn: inDays(20), checkOut: inDays(22) });
+  });
+
+  it('also cancels at once through the request route older apps call', async () => {
+    const { hostToken, listingId } = await hostWithHomestay('Older App Host');
+    const { token } = await registerUser({ name: 'Older App Guest' });
     const id = await createConfirmedBooking({ token, listingId, listingType: 'homestay', checkIn: inDays(20), checkOut: inDays(22) });
 
     // Only with a known guest reason.
@@ -148,14 +169,26 @@ describe('cancel requests on a confirmed booking', () => {
     // Only the guest.
     expect((await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(hostToken)).send({ reason: 'other' })).status).toBe(403);
 
-    const asked = await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(token)).send({ reason: 'plans_changed', note: 'Flight moved' });
-    expect(asked.status).toBe(200);
-    expect(asked.body.booking.status).toBe('confirmed');
-    expect(asked.body.booking.cancel_request).toMatchObject({ reason: 'plans_changed', note: 'Flight moved', late: false });
+    const res = await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(token)).send({ reason: 'weather_road', note: 'Landslide' });
+    expect(res.status).toBe(200);
+    expect(res.body.booking).toMatchObject({
+      status: 'cancelled', cancelled_by: 'guest', cancel_reason: 'weather_road', cancel_note: 'Landslide', cancel_request: null,
+    });
+    const feed = (await notes(hostToken)).filter((n) => n.ref_id === id);
+    expect(feed.some((n) => n.kind === 'booking_cancelled')).toBe(true);
+    expect(feed.some((n) => n.kind === 'cancel_request')).toBe(false);
+  });
+});
 
+describe('cancel requests still open from before', () => {
+  it('guest takes one back; host keeps one; host accepts one', async () => {
+    const { hostToken, listingId } = await hostWithHomestay('Answering Host');
+    const { token, user } = await registerUser({ name: 'Asking Guest' });
+    const id = await createConfirmedBooking({ token, listingId, listingType: 'homestay', checkIn: inDays(20), checkOut: inDays(22) });
+
+    await openRequest(id, 'plans_changed', 'Flight moved');
     const hostView = await request(app).get('/api/bookings/provider').set(auth(hostToken));
-    expect(hostView.body.items[0].cancel_request).toMatchObject({ reason: 'plans_changed' });
-    expect((await notes(hostToken)).some((n) => n.kind === 'cancel_request' && n.msg?.key === 'cancel_request_host')).toBe(true);
+    expect(hostView.body.items[0].cancel_request).toMatchObject({ reason: 'plans_changed', note: 'Flight moved', late: false });
 
     // The guest takes it back.
     const undo = await request(app).delete(`/api/bookings/${id}/cancel-request`).set(auth(token));
@@ -166,16 +199,16 @@ describe('cancel requests on a confirmed booking', () => {
     expect((await request(app).post(`/api/bookings/${id}/cancel-request/keep`).set(auth(hostToken))).body.code).toBe('no_request');
     expect((await request(app).post(`/api/bookings/${id}/cancel-request/accept`).set(auth(hostToken))).body.code).toBe('no_request');
 
-    // Asks again; the host keeps the booking.
-    await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(token)).send({ reason: 'found_other' });
+    // The host keeps the booking.
+    await openRequest(id, 'found_other');
     expect((await request(app).post(`/api/bookings/${id}/cancel-request/keep`).set(auth(token))).status).toBe(403);
     const kept = await request(app).post(`/api/bookings/${id}/cancel-request/keep`).set(auth(hostToken));
     expect(kept.status).toBe(200);
     expect(kept.body.booking).toMatchObject({ status: 'confirmed', cancel_request: null, cancel_request_kept: true });
     expect((await notes(token)).some((n) => n.kind === 'cancel_request_kept')).toBe(true);
 
-    // Asks once more; the host accepts the cancellation.
-    await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(token)).send({ reason: 'weather_road', note: 'Landslide' });
+    // The host accepts the cancellation.
+    await openRequest(id, 'weather_road', 'Landslide');
     const accepted = await request(app).post(`/api/bookings/${id}/cancel-request/accept`).set(auth(hostToken));
     expect(accepted.status).toBe(200);
     expect(accepted.body.booking).toMatchObject({
@@ -187,6 +220,15 @@ describe('cancel requests on a confirmed booking', () => {
     expect(guestFeed.some((n) => (n.msg as any)?.key === 'cancel_request_accepted')).toBe(true);
     // Answering again is harmless.
     expect((await request(app).post(`/api/bookings/${id}/cancel-request/accept`).set(auth(hostToken))).status).toBe(200);
+  });
+
+  it('the guest can cancel one outright instead of waiting', async () => {
+    const { listingId } = await hostWithHomestay('Silent Host');
+    const { token } = await registerUser({ name: 'Waiting Guest' });
+    const id = await createConfirmedBooking({ token, listingId, listingType: 'homestay', checkIn: inDays(20), checkOut: inDays(22) });
+    await openRequest(id, 'plans_changed');
+    const res = await request(app).patch(`/api/bookings/${id}/cancel`).set(auth(token)).send({ reason: 'plans_changed' });
+    expect(res.body.booking).toMatchObject({ status: 'cancelled', cancelled_by: 'guest', cancel_request: null });
   });
 
   it('is only for confirmed bookings that are still ahead', async () => {
@@ -204,12 +246,11 @@ describe('cancel requests on a confirmed booking', () => {
     expect(over.body.code).toBe('trip_over');
   });
 
-  it('marks a request made under 24 hours ahead late, and the accepted cancel late too', async () => {
+  it('accepting one made under 24 hours ahead is a late cancellation', async () => {
     const { hostToken, listingId } = await hostWithHomestay('Tomorrow Host');
     const { token } = await registerUser({ name: 'Tomorrow Guest' });
     const id = await createConfirmedBooking({ token, listingId, listingType: 'homestay', checkIn: inDays(0), checkOut: inDays(1) });
-    const asked = await request(app).post(`/api/bookings/${id}/cancel-request`).set(auth(token)).send({ reason: 'other' });
-    expect(asked.body.booking.cancel_request.late).toBe(true);
+    await openRequest(id, 'other');
     const accepted = await request(app).post(`/api/bookings/${id}/cancel-request/accept`).set(auth(hostToken));
     expect(accepted.body.booking.cancel_late).toBe(true);
   });

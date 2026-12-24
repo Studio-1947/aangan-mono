@@ -24,18 +24,14 @@
 .ag-feed-ttshare { color: var(--r); }
 .ag-feed-ttshare svg { width: 22px; height: 22px; }
 
-.ag-feed-bar { display: flex; align-items: center; gap: 8px; }
+/* Wraps: a label that does not fit goes to the next line, never cut. */
+.ag-feed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ag-feed-fbtn { border-color: var(--hairline); color: var(--r); }
 .ag-feed-fbtn[aria-pressed="true"] { background: var(--r-tint); border-color: var(--r); }
 .ag-feed-fdot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--r); }
 .ag-feed-barbtn { min-width: 0; padding-left: 12px; gap: 8px; font-size: 13px; }
 .ag-feed-barbtn.hasgo { gap: 8px; }
 .ag-feed-barbtn .ag-go { width: 30px; height: 30px; }
-/* A business sees Create a post and Plan a trip side by side: on a phone the arrows go so both labels fit. */
-@media (max-width: 480px) {
-  .ag-feed-bar:has(.ag-feed-barbtn + .ag-feed-barbtn) .ag-feed-barbtn .ag-go { display: none; }
-  .ag-feed-bar:has(.ag-feed-barbtn + .ag-feed-barbtn) .ag-feed-barbtn { padding-right: 14px; }
-}
 
 .ag-feed-pop { position: absolute; left: 0; right: 0; top: 158px; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 20px; box-shadow: 0 18px 40px rgb(0 0 0 / .35); }
 .ag-feed-poph { font: 600 16px/22px var(--font); color: var(--ink-strong); }

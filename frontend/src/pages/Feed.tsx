@@ -200,13 +200,13 @@ export default function Feed() {
               {!all && <span className="ag-feed-fdot" aria-hidden="true" />}
             </IconButton>
             {user && business && (
-              <Button size="sm" go className="ag-feed-barbtn" icon={<Icon name="news" />} aria-expanded={canPost ? composing : postGate}
+              <Button size="sm" className="ag-feed-barbtn" icon={<Icon name="plus" />} aria-expanded={canPost ? composing : postGate}
                 onClick={() => {
                   if (!canPost) { setPostGate((v) => !v); return; }
                   if (composing) setEditing(null);
                   setComposing((v) => !v);
                 }} data-testid="feed-create-post">
-                {t('feed.create_post', 'Create a post')}
+                {t('feed.create_post', 'Post')}
               </Button>
             )}
             {/* Anyone plans a trip, on either side; posting it in the Feed needs a verified person. */}

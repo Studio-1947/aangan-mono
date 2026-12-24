@@ -116,9 +116,9 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
 .ag-account-trip .line { margin: 0; color: var(--ink7); }
 .ag-account-journey { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; }
 .ag-account-journey li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; font: 500 14px/20px var(--font); color: var(--ink-strong); }
-.ag-account-journey .jdot { position: relative; z-index: 1; width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--hairline); background: var(--surface); color: var(--on-r); }
-.ag-account-journey .jdot svg.i { width: 14px; height: 14px; stroke-width: 3; }
-.ag-account-journey li.past .jdot, .ag-account-journey li.here .jdot { background: var(--r); border-color: var(--r); }
+.ag-account-journey .jdot { position: relative; z-index: 1; width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--hairline); background: var(--surface); color: var(--ink-muted); }
+.ag-account-journey .jdot svg.i { width: 14px; height: 14px; stroke-width: 2; }
+.ag-account-journey li.past .jdot, .ag-account-journey li.here .jdot { background: var(--r); border-color: var(--r); color: var(--on-r); }
 .ag-account-journey li + li::before { content: ""; position: absolute; left: 12px; top: -13px; height: 26px; border-left: 2px dotted var(--hairline); z-index: 0; }
 .ag-account-journey li.past + li::before, .ag-account-journey li.past + li.here::before { border-left-color: var(--r); }
 .ag-account-journey li:not(.past):not(.here) { color: var(--ink-muted); }

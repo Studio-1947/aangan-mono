@@ -115,14 +115,14 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
   const request = s >= 0 && s < 3 && b.cancel_request ? b.cancel_request : null;
   // The journey, each step with whether it has happened: Request sent, You accepted (only when the
   // booking needed your yes), Guest confirmed, a cancel request and you keeping the booking when
-  // there was one, and Completed, always the last step.
+  // there was one, and Completed, always the last step. Each has its own icon.
   const kept = s >= 2 && !request && !!b.cancel_request_kept;
-  const steps: Array<[boolean, string]> = [[true, t('host.st_sent', 'Request sent')]];
-  if (s >= 1 || b.accepted_at || b.awaiting_host) steps.push([s >= 1, t('host.st_acc', 'You accepted')]);
-  steps.push([s >= 2, t('host.st_guest_conf', 'Guest confirmed')]);
-  if (request || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel')]);
-  if (kept) steps.push([true, t('host.st_kept', 'You kept the booking')]);
-  steps.push([s === 3, t('host.st_done', 'Completed')]);
+  const steps: Array<[boolean, string, IconName]> = [[true, t('host.st_sent', 'Request sent'), 'mail']];
+  if (s >= 1 || b.accepted_at || b.awaiting_host) steps.push([s >= 1, t('host.st_acc', 'You accepted'), 'check']);
+  steps.push([s >= 2, t('host.st_guest_conf', 'Guest confirmed'), 't_trip']);
+  if (request || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel'), 'bell']);
+  if (kept) steps.push([true, t('host.st_kept', 'You kept the booking'), 'check']);
+  steps.push([s === 3, t('host.st_done', 'Completed'), 'flag']);
   const at = steps.map((x) => x[0]).lastIndexOf(true);
   const cancelledTitle = noShow ? t('cancel.no_show_host', 'You marked that the guest did not come')
     : b.declined ? t('cancel.you_declined', 'You declined this request')
@@ -163,10 +163,10 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
       </p>
       {s >= 0 && (
         <ol className="ag-host-journey" aria-label={t('host.journey', 'Booking status')}>
-          {steps.map(([, label], j) => (
+          {steps.map(([, label, icon], j) => (
             <li key={j} className={j < at ? 'past' : j === at ? 'here' : undefined}>
               {j > 0 && <i className={`ln${j <= at ? ' on' : ''}`} />}
-              <span className="dot">{j === at && <Icon name="check" />}</span>
+              <span className="dot"><Icon name={icon} /></span>
               <span>{label}</span>
             </li>
           ))}

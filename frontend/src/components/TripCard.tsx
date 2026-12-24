@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon as AgIcon } from '@/components/ag/Icon';
+import { Icon as AgIcon, type IconName } from '@/components/ag/Icon';
 import { RateTripButton, ShareStoryButton } from '@/components/AfterTrip';
 import api from '@/lib/api';
 import { formatTripDates } from '@/lib/dates';
@@ -12,7 +12,6 @@ import CancelSheet, { reasonLine, type CancelMode } from '@/components/CancelShe
 import RideRoute, { hasRoute, useRideFacts } from '@/components/RideRoute';
 import FeedbackSent from '@/components/FeedbackSent';
 
-const IconCheck = () => <AgIcon name="check" />;
 
 const digits = (p: string) => p.replace(/\D/g, '');
 /** wa.me needs the country code; numbers saved as 10 digits are Indian. */
@@ -129,16 +128,16 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
 
   // The journey, each step with whether it has happened: Request sent, Host accepted (only when
   // the host had to say yes), Booking confirmed (the traveller confirms), a cancel request and the
-  // host keeping the booking when there was one, and Completed, always the last step.
+  // host keeping the booking when there was one, and Completed, always the last step. Each has its own icon.
   const confirmed = b.status === 'confirmed';
   const kept = !b.cancel_request && !!b.cancel_request_kept && confirmed;
-  const steps: [string, string, boolean][] = [['ui.trips.j_sent', 'Request sent', true]];
-  if (b.status === 'accepted' || b.accepted_at || b.awaiting_host) steps.push(['ui.trips.j_acc', 'Host accepted', b.status === 'accepted' || confirmed]);
-  steps.push(['ui.trips.j_booked', 'Booking confirmed', confirmed]);
+  const steps: [string, string, boolean, IconName][] = [['ui.trips.j_sent', 'Request sent', true, 'mail']];
+  if (b.status === 'accepted' || b.accepted_at || b.awaiting_host) steps.push(['ui.trips.j_acc', 'Host accepted', b.status === 'accepted' || confirmed, 'check']);
+  steps.push(['ui.trips.j_booked', 'Booking confirmed', confirmed, 't_trip']);
   // A request left unanswered past the trip no longer matters: the trip simply completed.
-  if ((b.cancel_request && !isPast) || kept) steps.push(['ui.trips.j_cxreq', 'You asked to cancel', true]);
-  if (kept) steps.push(['ui.trips.j_kept', 'Host kept the booking', true]);
-  steps.push(['trips.completed', 'Completed', confirmed && isPast]);
+  if ((b.cancel_request && !isPast) || kept) steps.push(['ui.trips.j_cxreq', 'You asked to cancel', true, 'bell']);
+  if (kept) steps.push(['ui.trips.j_kept', 'Host kept the booking', true, 'check']);
+  steps.push(['trips.completed', 'Completed', confirmed && isPast, 'flag']);
   const stage = steps.map((x) => x[2]).lastIndexOf(true);
 
   return (
@@ -176,11 +175,11 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
 
       {!cancelled && (
         <ol className="ag-account-journey" aria-label={t('ui.trips.status', 'Status')}>
-          {steps.map(([k, fb], j) => {
+          {steps.map(([k, fb, , icon], j) => {
             const cls = j < stage ? 'past' : j === stage ? 'here' : '';
             return (
               <li key={k} className={cls}>
-                <span className="jdot" aria-hidden="true">{j <= stage && <IconCheck />}</span>
+                <span className="jdot" aria-hidden="true"><AgIcon name={icon} /></span>
                 <span>{t(k, fb)}</span>
               </li>
             );

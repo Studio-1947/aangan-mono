@@ -199,8 +199,8 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
           </span>
         </div>
       )}
-      {/* Asked the host to cancel: waiting for them, and the way back (prototype cxban.warn). */}
-      {!cancelled && b.cancel_request && (
+      {/* Asked the host to cancel: waiting for them, and the way back (prototype cxban.warn). Not once the trip is over: the host can no longer accept. */}
+      {!cancelled && !isPast && b.cancel_request && (
         <div className="ag-cxban warn" data-testid={`trip-cancel-request-${b.id}`}>
           <AgIcon name="bell" />
           <span>

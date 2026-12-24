@@ -111,7 +111,8 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
   const phone = b.customer?.phone || '';
   const digits = phone.replace(/\D/g, '');
   const amount = Number(b.amount) || 0;
-  const request = s >= 0 && b.cancel_request ? b.cancel_request : null;
+  // Only while the trip is ahead: once it is over the server refuses to accept a cancellation.
+  const request = s >= 0 && s < 3 && b.cancel_request ? b.cancel_request : null;
   // The journey, each step with whether it has happened: Request sent, You accepted (only when the
   // booking needed your yes), Guest confirmed, a cancel request and you keeping the booking when
   // there was one, and Completed, always the last step.
@@ -119,8 +120,7 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
   const steps: Array<[boolean, string]> = [[true, t('host.st_sent', 'Request sent')]];
   if (s >= 1 || b.accepted_at || b.awaiting_host) steps.push([s >= 1, t('host.st_acc', 'You accepted')]);
   steps.push([s >= 2, t('host.st_guest_conf', 'Guest confirmed')]);
-  // A request left unanswered past the trip no longer matters: the trip simply completed.
-  if ((request && s < 3) || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel')]);
+  if (request || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel')]);
   if (kept) steps.push([true, t('host.st_kept', 'You kept the booking')]);
   steps.push([s === 3, t('host.st_done', 'Completed')]);
   const at = steps.map((x) => x[0]).lastIndexOf(true);

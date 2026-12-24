@@ -141,7 +141,7 @@ const j = async (m, p, body, token) => { const r = await fetch(API + p, { method
       const missing = (me.profile_missing || []).map((m) => m.label);
       line(type, true, 'profile items still needed after sign-up', missing.join(', ') || 'none');
       if (missing.length) {
-        await p.goto(WEB + '/provider/profile', { waitUntil: 'networkidle' });
+        await p.goto(WEB + '/provider/profile/edit', { waitUntil: 'networkidle' });
         // Wait for the form itself, not a fixed time: the loading splash holds a fresh page a moment.
         await p.locator('[data-testid="profile-save"]').first().waitFor({ timeout: 20000 }).catch(() => {});
         await p.waitForTimeout(500);

@@ -78,7 +78,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.p
   await p.click('[data-testid=wz-dashboard]');
   await p.locator('a[href="/provider/profile"]').first().waitFor({ timeout: 20000 }).catch(() => {});
   await p.locator('a[href="/provider/profile"]').first().click().catch(() => {});
-  ok(await p.locator('[data-testid=profile-save]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), 'profile page loads in the same session as sign-up');
+  ok(await p.locator('[data-testid=profile-edit]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), 'profile page loads in the same session as sign-up');
   await shot(p, '7-profile-same-session');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   console.log(fails.length ? `${fails.length} PROBLEMS` : 'SIGNED-OUT ONBOARDING WORKS');

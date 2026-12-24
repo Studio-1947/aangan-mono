@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Box, Button, Chip, Chips, FieldError, Option, SelectField, StepBar, TextField } from '@/components/ag';
-import { Icon } from '@/components/ag/Icon';
+import { ArrowText, Icon } from '@/components/ag/Icon';
 import { BookingFlow, bookingTotal, chosenRoom, chosenRoute, roomsOf, routesOf } from './useBookingFlow';
 import { todayStr, addDays, isBadRange, parseDate } from '@/lib/dates';
 import api from '@/lib/api';
@@ -322,7 +322,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
           </div>
           {nights > 0 && (
             <p className="ag-small ag-listing-nightline">
-              {niceDay(form.check_in, lang)} → {niceDay(form.check_out, lang)} · {t('booking.nights', { count: nights })}
+              <ArrowText>{`${niceDay(form.check_in, lang)} → ${niceDay(form.check_out, lang)} · ${t('booking.nights', { count: nights })}`}</ArrowText>
             </p>
           )}
           {/* Always in the page, so a screen reader hears the note when it appears. */}
@@ -397,7 +397,7 @@ export function BookingScreen({ item, unit, step, booking, onNext }: {
                 minusLabel={t('listing.db_day_minus', 'One day less')} plusLabel={t('listing.db_day_plus', 'One more day')}
                 onChange={(n) => updateForm({ days: n })} />
               {form.check_in && days > 1 && (
-                <p className="ag-small ag-listing-nightline">{niceDay(form.check_in, lang)} → {niceDay(addDays(form.check_in, days - 1), lang)}</p>
+                <p className="ag-small ag-listing-nightline"><ArrowText>{`${niceDay(form.check_in, lang)} → ${niceDay(addDays(form.check_in, days - 1), lang)}`}</ArrowText></p>
               )}
             </>
           )}

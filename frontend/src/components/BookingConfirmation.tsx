@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/components/ag/Icon';
+import { ArrowText, Icon } from '@/components/ag/Icon';
 import { Box, Button, ButtonA, ButtonLink } from '@/components/ag';
 import Sheet from '@/components/listing-detail/Sheet';
 import { sizedImage } from '@/lib/photoSize';
@@ -53,7 +53,7 @@ export default function BookingConfirmation({ open, onClose, mode = 'booking', d
               <span className="ag-small !text-[13px] inline-flex items-center gap-1"><Icon name="pin" size={14} className="text-[var(--r)]" /> {listing.location}</span>
               {booking.check_in && (
                 <span className="ag-small !text-[13px] inline-flex items-center gap-1">
-                  <Icon name="t_trip" size={14} className="text-[var(--r)]" /> {booking.check_in}{booking.check_out ? ` → ${booking.check_out}` : ''}
+                  <Icon name="t_trip" size={14} className="text-[var(--r)]" /> <span><ArrowText>{`${booking.check_in}${booking.check_out ? ` → ${booking.check_out}` : ''}`}</ArrowText></span>
                 </span>
               )}
               <span className="ag-small !text-[13px] inline-flex items-center gap-1"><Icon name="person" size={14} className="text-[var(--r)]" /> {t('bc.guests', { count: booking.guests || 1 })}</span>

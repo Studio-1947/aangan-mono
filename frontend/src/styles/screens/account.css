@@ -129,8 +129,7 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
 .ag-account-tripbtns .ag-btn.tonal { background: var(--blush2); border-color: var(--blush2); }
 
 /* ---- Saved: category pills (prototype .svpills) ---- */
-.ag-account-pills .ag-chip .n { margin-left: 2px; font-size: 12px; color: var(--ink-muted); }
-.ag-account-pills .ag-chip[aria-pressed="true"] .n { color: inherit; opacity: .85; }
+.ag-account-pills .ag-chip .n { margin-left: 2px; }
 .ag-account-savesec { display: flex; flex-direction: column; gap: 10px; }
 .ag-account-savesec h2 { margin: 6px 0 0; font: 500 18px/24px var(--font); color: var(--ink-strong); }
 .ag-account-savesec h2 .ag-small { margin-left: 4px; }

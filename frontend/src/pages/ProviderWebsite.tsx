@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUp, ArrowDown } from '@phosphor-icons/react';
+import { ArrowUp, ArrowDown, ArrowUpRight } from '@phosphor-icons/react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import Fold from '@/components/provider/Fold';
 import { useSeo } from '@/components/Seo';
-import { Button, ButtonLink, IconButton, SelectField, TextArea, TextField } from '@/components/ag';
+import { Box, Button, ButtonLink, IconButton, MenuIcon, SelectField, TextArea, TextField } from '@/components/ag';
+import { Icon } from '@/components/ag/Icon';
 import { HIDEABLE_SECTIONS, SITE_SECTIONS, type SiteSection } from '@/components/provider/HostMiniSite';
 
 /** Kept in step with backend lib/hostProfile.ts MAX_TAGLINE / MAX_NOTICE. */
@@ -15,12 +16,12 @@ const MAX_NOTICE = 200;
 
 /**
  * Customise your page (/provider/website): how the host's public mini-site (HostPage, HostMiniSite)
- * looks to travellers, beyond what the business profile says. A headline under the name, a notice
- * at the top ("Closed 1-5 Jan"), which parts show and in what order, and which listing Ask to book
- * opens. Saved as `profile.site` through PATCH /providers/me (backend lib/hostProfile.ts siteRule).
+ * looks to travellers. Kept simple, most wanted first, as the app's app/provider/website.tsx: links to
+ * the photos and story (business profile form) and the colour (theme page), two short texts, and a
+ * switch for each part. The order of the parts, and which listing Ask to book opens, sit in a closed
+ * More options. Saved as `profile.site` through PATCH /providers/me (backend lib/hostProfile.ts siteRule).
  *
- * The colour, cover, photo and story already have their own pages; this one links to them.
- * Reviews can be moved but never hidden: travellers must always be able to read them.
+ * Reviews have no switch: they can be moved but never hidden, so travellers can always read them.
  */
 export default function ProviderWebsite() {
   const { t } = useTranslation();
@@ -143,8 +144,6 @@ export default function ProviderWebsite() {
   }
 
   const type: string = provider?.business_type || '';
-  const shownCount = form.order.filter((k) => !form.hidden.includes(k)).length;
-  const featured = own.find((l) => l.id === form.featured);
 
   return (
     <div className="ag-wrap">
@@ -152,74 +151,76 @@ export default function ProviderWebsite() {
         <div>
           <p className="ag-host-typeline">{t(`ob.wz.t_${type}`, { defaultValue: type })}</p>
           <h1 className="ag-host-tabh">{t('site.title', 'Customise your page')}</h1>
-          <p className="ag-small mt-3">{t('site.subtitle', 'Choose what travellers see first on your page, and in what order.')}</p>
+          <p className="ag-small mt-3">{t('site.subtitle')}</p>
         </div>
 
-        {/* Words at the top of the page: a headline under the name, and a notice above the cover. */}
-        <Fold title={t('site.words', 'Headline and notice')} open
-          summary={form.tagline || form.notice ? [form.tagline, form.notice].filter(Boolean).join(' · ') : undefined} testid="site-words">
-          <TextField label={t('site.tagline', 'Headline')} value={form.tagline} maxLength={MAX_TAGLINE}
-            hint={t('site.tagline_hint', 'One line under your name, e.g. "Family homestay with a Kanchenjunga view".')}
-            onChange={(e) => set({ tagline: e.target.value })} data-testid="site-tagline" />
-          <TextArea label={t('site.notice', 'Notice')} rows={2} value={form.notice} maxLength={MAX_NOTICE}
-            hint={t('site.notice_hint', 'Shown at the top of your page, e.g. "Closed 1-5 January". Leave empty for none.')}
-            onChange={(e) => set({ notice: e.target.value })} data-testid="site-notice" />
-        </Fold>
+        {/* The look: photos, story and colour are set on their own pages. */}
+        <Box data-testid="site-look">
+          <h2>{t('site.look')}</h2>
+          <nav className="ag-menu" aria-label={t('site.look')}>
+            <Link to="/provider/profile/edit" data-testid="site-to-profile">
+              <MenuIcon><Icon name="person" /></MenuIcon>
+              <span className="ag-mlab">{t('site.to_photos')}<span className="ag-small">{t('site.to_photos_sub')}</span></span>
+              <ArrowUpRight size={18} className="flex-none text-[var(--r)]" aria-hidden="true" />
+            </Link>
+            <Link to="/theme?for=business" data-testid="site-to-theme">
+              <MenuIcon><Icon name="sun" /></MenuIcon>
+              <span className="ag-mlab">{t('site.to_colour')}<span className="ag-small">{t('site.to_colour_sub')}</span></span>
+              <ArrowUpRight size={18} className="flex-none text-[var(--r)]" aria-hidden="true" />
+            </Link>
+          </nav>
+        </Box>
 
-        {/* Which parts show, and in what order. */}
-        <Fold title={t('site.sections', 'Sections')} open summary={t('site.sections_shown', { count: shownCount, defaultValue: '{{count}} shown' })} testid="site-sections">
-          <p className="ag-small">{t('site.sections_note', 'Move a section up or down. Reviews always show.')}</p>
+        {/* Words at the top of the page: one line under the name, and a notice above the cover. */}
+        <Box data-testid="site-words">
+          <h2>{t('site.words')}</h2>
+          <TextField label={t('site.tagline')} value={form.tagline} maxLength={MAX_TAGLINE} hint={t('site.tagline_hint')}
+            onChange={(e) => set({ tagline: e.target.value })} data-testid="site-tagline" />
+          <TextArea label={t('site.notice')} rows={2} value={form.notice} maxLength={MAX_NOTICE} hint={t('site.notice_hint')}
+            onChange={(e) => set({ notice: e.target.value })} data-testid="site-notice" />
+        </Box>
+
+        {/* Which parts show. Always in the same order here, so a switch never jumps. */}
+        <Box data-testid="site-sections">
+          <h2>{t('site.sections')}</h2>
+          <p className="ag-small">{t('site.sections_note')}</p>
+          {HIDEABLE_SECTIONS.map((k) => (
+            <label key={k} className="ag-host-switch">
+              <span><b>{t(`site.sec_${k}`)}</b></span>
+              <input type="checkbox" role="switch" checked={!form.hidden.includes(k)}
+                onChange={(e) => toggleShown(k, e.target.checked)} data-testid={`site-show-${k}`} />
+            </label>
+          ))}
+        </Box>
+
+        {/* Rarely needed, so closed: the order of the parts, and which listing Ask to book opens. */}
+        <Fold title={t('site.more')} summary={t('site.more_sub')} testid="site-more">
+          <div>
+            <b className="font-medium text-[var(--ink-strong)]">{t('site.order')}</b>
+            <p className="ag-small">{t('site.order_note')}</p>
+          </div>
           <ol className="grid gap-2" data-testid="site-section-list">
             {form.order.map((k, i) => {
-              const hideable = HIDEABLE_SECTIONS.includes(k);
-              const on = !form.hidden.includes(k);
               const name = t(`site.sec_${k}`);
               return (
                 <li key={k} className="flex items-center gap-2" data-testid={`site-section-${k}`}>
-                  <span className="flex flex-none gap-1">
-                    <IconButton small className="disabled:cursor-default disabled:opacity-40" label={t('site.move_up', { name, defaultValue: 'Move {{name}} up' })} disabled={i === 0}
-                      onClick={() => move(k, -1)} data-testid={`site-up-${k}`}><ArrowUp aria-hidden="true" /></IconButton>
-                    <IconButton small className="disabled:cursor-default disabled:opacity-40" label={t('site.move_down', { name, defaultValue: 'Move {{name}} down' })} disabled={i === form.order.length - 1}
-                      onClick={() => move(k, 1)} data-testid={`site-down-${k}`}><ArrowDown aria-hidden="true" /></IconButton>
-                  </span>
-                  <label className={`ag-host-switch min-w-0 flex-1${hideable ? '' : ' cursor-default'}`}>
-                    <span>
-                      <b>{name}</b>
-                      <span className="ag-small">{hideable ? (on ? t('site.shown', 'Shown') : t('site.hidden', 'Hidden')) : t('site.always', 'Always shown')}</span>
-                    </span>
-                    <input type="checkbox" role="switch" checked={on} disabled={!hideable}
-                      onChange={(e) => toggleShown(k, e.target.checked)} data-testid={`site-show-${k}`} />
-                  </label>
+                  <span className={`min-w-0 flex-1 font-medium ${form.hidden.includes(k) ? 'text-[var(--ink-muted)]' : 'text-[var(--ink-strong)]'}`}>{i + 1}. {name}</span>
+                  <IconButton small className="disabled:cursor-default disabled:opacity-40" label={t('site.move_up', { name })} disabled={i === 0}
+                    onClick={() => move(k, -1)} data-testid={`site-up-${k}`}><ArrowUp aria-hidden="true" /></IconButton>
+                  <IconButton small className="disabled:cursor-default disabled:opacity-40" label={t('site.move_down', { name })} disabled={i === form.order.length - 1}
+                    onClick={() => move(k, 1)} data-testid={`site-down-${k}`}><ArrowDown aria-hidden="true" /></IconButton>
                 </li>
               );
             })}
           </ol>
-        </Fold>
-
-        {listingsFailed && (
-          <p className="ag-small" role="status" data-testid="site-listings-failed">
-            {t('site.listings_failed', 'Could not load your listings, so the Ask to book choice is not shown. Reload to try again.')}
-          </p>
-        )}
-
-        {/* Which listing the page's Ask to book (and Save) opens. */}
-        {own.length > 1 && (
-          <Fold title={t('site.featured', 'Ask to book opens')} summary={featured?.title || t('site.featured_first', 'Your first listing')} testid="site-featured">
-            <SelectField label={t('site.featured_label', 'Listing for Ask to book')} value={form.featured}
+          {listingsFailed && <p className="ag-small" role="status" data-testid="site-listings-failed">{t('site.listings_failed')}</p>}
+          {own.length > 1 && (
+            <SelectField label={t('site.featured')} hint={t('site.featured_label')} value={form.featured}
               onChange={(e) => set({ featured: e.target.value })} data-testid="site-featured-select">
-              <option value="">{t('site.featured_first', 'Your first listing')}</option>
+              <option value="">{t('site.featured_first')}</option>
               {own.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
             </SelectField>
-          </Fold>
-        )}
-
-        {/* The look: colour, cover, photo and story are set on their own pages. */}
-        <Fold title={t('site.look', 'Colour, cover and story')} testid="site-look">
-          <p className="ag-small">{t('site.look_note', 'Your colour, cover photo, your photo and your story are set on their own pages.')}</p>
-          <div className="ag-row">
-            <ButtonLink size="sm" go to="/theme?for=business" data-testid="site-to-theme">{t('theme.title', 'Theme colour')}</ButtonLink>
-            <ButtonLink size="sm" go to="/provider/profile" data-testid="site-to-profile">{t('hostProfile.title', 'Business profile')}</ButtonLink>
-          </div>
+          )}
         </Fold>
       </div>
 

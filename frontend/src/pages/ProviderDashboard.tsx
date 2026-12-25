@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { CaretDown } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { missingLabel } from '@/lib/serverText';
 import { toast } from 'sonner';
 import api from '@/lib/api';
@@ -309,7 +309,7 @@ function ProviderDashboardPage() {
 
   // Documents the team still needs (a missing or bounced document gets the "!" on the cards).
   const kycItems = kycProfile?.checklist.filter((c) => c.kind === 'kyc') || [];
-  const docsDue = kycItems.some((c) => c.required && (c.state === 'missing' || c.state === 'rejected'));
+  const docsLeft = kycItems.filter((c) => c.required && (c.state === 'missing' || c.state === 'rejected')).length;
   // Before the list loads (or before the plan is paid), count what this type is asked for: homestays and
   // drivers send 3 papers, guides, cafés and shops 2 (backend lib/kycRequirements).
   const docsLabel = t('host.docs_n', 'Verification: {{count}} things', {
@@ -565,38 +565,54 @@ function ProviderDashboardPage() {
                     {l.plan
                       ? <ListingMembershipCard listing={l} typeLabel={typeLabel(l.type)} provider={provider} user={user} onPaid={async () => { await refresh(); await loadDashboard(); }} />
                       : i === 0 && <HostPassLine provider={provider} user={user} onRenewed={async () => { await refresh(); await loadDashboard(); }} />}
-                    <div className="ag-host-lacts">
-                      {provider.page_path && (
-                        <ButtonLink to={provider.page_path} go icon={<Icon name="globe" />} data-testid={i === 0 ? 'host-page-open' : undefined}>{t('host.site', 'Website')}</ButtonLink>
-                      )}
+                    {/* Only what belongs to this listing: its switch, Edit, Menu and Bookings. The page and the
+                        verification are the whole business's, so they sit once under the cards. */}
+                    <label className="ag-host-switch ag-host-ltaking">
+                      <span>
+                        <b>{t('host.taking', 'Taking bookings')}</b>
+                        {!on ? <span className="ag-small">{t('host.paused_note')}</span>
+                          : live && taking && listingState(l) === 'on' ? <span className="ag-small">{t('host.avail_on')}</span> : null}
+                      </span>
+                      <input type="checkbox" role="switch" checked={on} disabled={switching === l.id}
+                        aria-label={`${t('host.taking', 'Taking bookings')}: ${l.title}`}
+                        onChange={(e) => setListingTaking(l, e.target.checked)} data-testid={`listing-taking-${l.id}`} />
+                    </label>
+                    <div className="ag-host-lacts even">
                       {/* Edit and Menu open this listing's own page (its menu or goods are its own, 2026-11-24). */}
-                      <ButtonLink to={`/provider/listings/${l.id}`} go icon={<Icon name="person" />}>{t('common.edit')}</ButtonLink>
+                      <ButtonLink to={`/provider/listings/${l.id}`} icon={<Icon name="person" />} data-testid={`host-edit-${l.id}`}>{t('common.edit')}</ButtonLink>
                       {(l.type === 'cafe' || l.type === 'shop') && (
-                        <ButtonLink to={`/provider/listings/${l.id}#menu`} go icon={<Icon name="cup" />} data-testid={i === 0 ? 'host-menu-open' : undefined}>
+                        <ButtonLink to={`/provider/listings/${l.id}#menu`} icon={<Icon name="cup" />} data-testid={i === 0 ? 'host-menu-open' : undefined}>
                           {t('host.menu_n', 'Menu · {{count}}', { count: (Array.isArray(l.extras?.[l.type === 'cafe' ? 'menu' : 'goods']) ? l.extras[l.type === 'cafe' ? 'menu' : 'goods'].length : 0) })}
                         </ButtonLink>
                       )}
                       <Button icon={<Icon name="t_trip" />} onClick={() => open('bookings')} data-testid={i === 0 ? 'tab-bookings' : undefined}>
                         {t('host.bookings', 'Bookings')}{nAsk > 0 && <span className="ag-host-badge">{nAsk}</span>}
                       </Button>
-                      <Button icon={<Icon name="check" />} onClick={() => open('documents')} data-testid={i === 0 ? 'tab-profile' : undefined}>
-                        {docsLabel}{docsDue && <span className="ag-host-badge warn">!</span>}
-                      </Button>
-                      <span className="ag-host-tgrow">
-                      <label className="ag-host-ltoggle" title={t('host.tg_what', 'What does this toggle mean?')}>
-                        <input type="checkbox" role="switch" checked={on} disabled={switching === l.id}
-                          aria-label={`${t('host.taking', 'Taking bookings')}: ${l.title}`}
-                          onChange={(e) => setListingTaking(l, e.target.checked)} data-testid={`listing-taking-${l.id}`} />
-                      </label>
-                      <button type="button" className="ag-host-tginfo" aria-label={t('host.tg_what', 'What does this toggle mean?')} onClick={() => setTgPop(true)}>
-                        <Icon name="bell" />
-                      </button>
-                      </span>
                     </div>
                   </div>
                 </div>
               );
             })}
+            <Box className="col-span-2 !py-1" data-testid="host-business-rows">
+              <div className="ag-menu">
+                {provider.page_path && (
+                  <Link to={provider.page_path} data-testid="host-page-open">
+                    <MenuIcon><Icon name="globe" /></MenuIcon>
+                    <span className="ag-mlab">{t('host.view_page')}<span className="ag-small">{t('host.view_page_sub')}</span></span>
+                    <span className="flex-none text-[var(--r)]"><Icon name="arrowne" size={18} /></span>
+                  </Link>
+                )}
+                <button type="button" onClick={() => open('documents')} data-testid="tab-profile">
+                  <MenuIcon><Icon name="check" /></MenuIcon>
+                  <span className="ag-mlab">
+                    {t('host.verification')}
+                    {kycProfile && <span className="ag-small">{docsLeft ? t('host.docs_left', { count: docsLeft }) : t('host.docs_none')}</span>}
+                  </span>
+                  {docsLeft > 0 && <span className="ag-host-badge warn">{docsLeft}</span>}
+                  <span className="flex-none text-[var(--r)]"><Icon name="arrowne" size={18} /></span>
+                </button>
+              </div>
+            </Box>
             {listings.length === 0 && (
               <div className="col-span-2"><HostPassLine provider={provider} user={user} onRenewed={async () => { await refresh(); await loadDashboard(); }} /></div>
             )}

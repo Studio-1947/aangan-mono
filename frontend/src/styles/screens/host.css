@@ -30,6 +30,9 @@
 .ag-host-lacts .ag-btn.hasgo { padding-right: 5px; }
 .ag-host-lacts .ag-btn .ag-go { width: 28px; height: 28px; }
 .ag-host-lacts .ag-btn > svg.i { width: 16px; height: 16px; color: var(--r); }
+/* The dashboard's card: the switch with its name, then buttons sharing the row evenly. */
+.ag-host-lacts.even .ag-btn { flex: 1 1 40%; min-width: 0; height: 44px; justify-content: center; font-size: 14px; }
+.ag-host-ltaking { margin-top: 8px; }
 .ag-host-badge { margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--r); color: var(--on-r); font: 600 11px/1 var(--font); }
 .ag-host-badge.warn { background: #F2994A; color: #1b1b1b; }
 .ag-host-tgrow { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }

@@ -233,8 +233,10 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
         {!data.available && <Status className="absolute right-3 top-3">{t('miniSite.not_taking')}</Status>}
       </div>
 
-      {/* Identity: photo, name with the two marks, type and joining date, stars, place */}
-      <div className="flex items-start gap-4">
+      {/* Identity: photo, name with the two marks, type and joining date, stars, place.
+          Beside the photo a narrow phone leaves about 200px for the name, so the name, the badges and
+          the experience all wrapped. Under 400px the text goes below the photo, full width (as in the app). */}
+      <div className="flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:gap-4" data-testid="mini-site-identity">
         {data.avatar ? (
           // Tap the photo to see it full screen.
           <button type="button" onClick={() => setZoom({ photos: [{ src: data.avatar!, alt: data.hostName || data.name }], index: 0 })} aria-label={t('miniSite.view_photo')} title={t('miniSite.view_photo')}
@@ -244,25 +246,28 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
         ) : (
           <div className={avatarCls}>{initial}</div>
         )}
-        <div className="grid min-w-0 flex-1 gap-1">
+        <div className="grid w-full min-w-0 gap-1 min-[400px]:w-auto min-[400px]:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="m-0 text-[28px] font-medium leading-[34px] tracking-[-.02em] text-[var(--ink7)]">{data.name || t('miniSite.your_business')}</h1>
-            {/* A blue tick once aangan has checked the documents, and Member while the paid plan is live. */}
-            {verified && (
-              <span title={t('miniSite.verified_title')} data-testid="badge-verified" className="inline-flex items-center text-sky-500">
-                <SealCheck size={24} weight="fill" aria-hidden="true" />
-                <span className="sr-only">{t('kyc.aangan_verified', 'aangan Verified')}</span>
-              </span>
-            )}
-            {data.member && (
-              <Status tone="info" data-testid="badge-member"><CrownSimple size={14} weight="fill" aria-hidden="true" /> {t('miniSite.member')}</Status>
-            )}
+            {/* A blue tick once aangan has checked the documents, and Member while the paid plan is live.
+                They move to the next line together, never the (i) alone. */}
             {(verified || data.member) && (
-              <button type="button" onClick={() => setBadgeInfo(true)} aria-haspopup="dialog"
-                aria-label={t('miniSite.badges_info')} title={t('miniSite.badges_info')} data-testid="badge-info"
-                className="grid h-8 w-8 place-items-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink-strong)]">
-                <Info size={18} aria-hidden="true" />
-              </button>
+              <span className="inline-flex items-center gap-2">
+                {verified && (
+                  <span title={t('miniSite.verified_title')} data-testid="badge-verified" className="inline-flex items-center text-sky-500">
+                    <SealCheck size={24} weight="fill" aria-hidden="true" />
+                    <span className="sr-only">{t('kyc.aangan_verified', 'aangan Verified')}</span>
+                  </span>
+                )}
+                {data.member && (
+                  <Status tone="info" data-testid="badge-member"><CrownSimple size={14} weight="fill" aria-hidden="true" /> {t('miniSite.member')}</Status>
+                )}
+                <button type="button" onClick={() => setBadgeInfo(true)} aria-haspopup="dialog"
+                  aria-label={t('miniSite.badges_info')} title={t('miniSite.badges_info')} data-testid="badge-info"
+                  className="grid h-8 w-8 place-items-center rounded-full border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink-strong)]">
+                  <Info size={18} aria-hidden="true" />
+                </button>
+              </span>
             )}
           </div>
           {data.site?.tagline && <p className="m-0 text-[15px] leading-[22px] text-[var(--ink7)]" data-testid="mini-site-tagline">{data.site.tagline}</p>}

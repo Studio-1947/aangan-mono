@@ -196,7 +196,7 @@ async function onboardHost(type, opts = {}) {
         await p.click('[data-testid="listing-save"]').catch(() => {});
         await p.waitForTimeout(2500);
       }
-      await p.goto(WEB + '/provider/profile', { waitUntil: 'networkidle' });
+      await p.goto(WEB + '/provider/profile/edit', { waitUntil: 'networkidle' });
       await p.locator('[data-testid="profile-save"]').first().waitFor({ timeout: 20000 }).catch(() => {});
       await p.waitForTimeout(500);
       const hn = p.locator('[data-testid="profile-host-name"]');

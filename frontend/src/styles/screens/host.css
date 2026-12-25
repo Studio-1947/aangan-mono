@@ -235,9 +235,6 @@
 .ag-host-lbox .acts .ag-btn.text.ag-host-del { color: var(--fail); }
 
 /* ---------- business profile ---------- */
-.ag-host-need ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ag-host-need li { display: flex; align-items: center; gap: 10px; font: 400 16px/24px var(--font); color: var(--ink7); }
-.ag-host-need li .d { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--blush2); color: var(--r); font: 700 12px/1 var(--font); }
 .ag-host-switches { gap: 12px !important; }
 .ag-host-props .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ag-host-props .row b { display: block; font: 400 16px/24px var(--font); color: var(--ink-strong); }
@@ -284,6 +281,14 @@
 /* After a save: "Keep editing" stays a text button; only the dashboard link keeps the bar's button size. */
 .ag-host-savebar .ag-host-saverow .ag-btn { margin-left: 0; min-width: 0; height: auto; min-height: 44px; }
 .ag-host-savebar .ag-host-saverow .ag-btn:last-child { margin-left: auto; }
+/* Save with Cancel beside it (the business profile's form): on a phone the hint takes its own row, then
+   Save at the left edge and Cancel at the right. */
+.ag-host-savebar.pair .ag-wrap > .ag-btn { margin-left: 0; }
+.ag-host-savebar.pair .ag-wrap > .ag-btn.text { min-width: 0; }
+@media (max-width: 639px) {
+  .ag-host-savebar.pair .ag-wrap > .msg { flex-basis: 100%; }
+  .ag-host-savebar.pair .ag-wrap > .ag-btn.text { margin-left: auto; }
+}
 
 /* Verification checklist: an unticked item links to where it is fixed; the dot sits on the first line. */
 .ag-host-dots li { align-items: flex-start; }

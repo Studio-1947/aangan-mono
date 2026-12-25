@@ -43,10 +43,13 @@ export default function Footer() {
             aria-label={t('ui.footer.call_us', { phone: '+91 90932 77919' })}>{t('ui.footer.call')}</ButtonA>
           <ButtonA size="sm" href={`mailto:${COMPANY.email}`} icon={<Mail aria-hidden="true" />}
             aria-label={t('ui.footer.email_us', { email: COMPANY.email })}>{t('ui.footer.email')}</ButtonA>
-          <a href="https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D" target="_blank" rel="noreferrer"
-            aria-label={t('ui.footer.follow_instagram')} className="ag-iconbtn"><InstagramLogo aria-hidden="true" /></a>
-          <a href="https://www.facebook.com/profile.php?id=61594349938326" target="_blank" rel="noreferrer"
-            aria-label={t('ui.footer.follow_facebook')} className="ag-iconbtn"><FacebookLogo aria-hidden="true" /></a>
+          {/* Together, so a narrow phone never leaves one logo alone on a line. */}
+          <div className="flex gap-2">
+            <a href="https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D" target="_blank" rel="noreferrer"
+              aria-label={t('ui.footer.follow_instagram')} className="ag-iconbtn"><InstagramLogo aria-hidden="true" /></a>
+            <a href="https://www.facebook.com/profile.php?id=61594349938326" target="_blank" rel="noreferrer"
+              aria-label={t('ui.footer.follow_facebook')} className="ag-iconbtn"><FacebookLogo aria-hidden="true" /></a>
+          </div>
         </div>
         <nav aria-label={t('footer.links')}>
           <ul className="flex flex-wrap gap-x-5 gap-y-1">

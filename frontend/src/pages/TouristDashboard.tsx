@@ -61,15 +61,20 @@ function AccountFoot() {
         <span className="hrs"><Icon name="bell" /> {t('ui.account.callhrs', 'Calls: Monday to Friday, 9 am to 6 pm')}</span><br />
         {t('ui.account.help2', 'or email:')} <a href={`mailto:${COMPANY.email}`} data-testid="account-help-email"><b>{COMPANY.email}</b></a>
       </p>
-      <div className="ag-account-contact">
-        <ButtonA href="tel:+919093277919" icon={<Icon name="phone" />} data-testid="account-help"
-          aria-label={t('ui.footer.call_us', { phone: '+91 90932 77919' })}>{t('ui.footer.call')}</ButtonA>
-        <ButtonA href={`mailto:${COMPANY.email}`} icon={<Icon name="mail" />}
-          aria-label={t('ui.footer.email_us', { email: COMPANY.email })}>{t('ui.footer.email')}</ButtonA>
-        <a className="ag-iconbtn" href="https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D" target="_blank" rel="noreferrer"
-          aria-label={t('ui.footer.follow_instagram')}><Icon name="insta" /></a>
-        <a className="ag-iconbtn" href="https://www.facebook.com/profile.php?id=61594349938326" target="_blank" rel="noreferrer"
-          aria-label={t('ui.footer.follow_facebook')}><Icon name="fb" /></a>
+      {/* On a narrow phone the two logos drop to the next line together, never one alone. */}
+      <div className="ag-account-contact" data-testid="account-contact">
+        <div className="main">
+          <ButtonA href="tel:+919093277919" icon={<Icon name="phone" />} data-testid="account-help"
+            aria-label={t('ui.footer.call_us', { phone: '+91 90932 77919' })}>{t('ui.footer.call')}</ButtonA>
+          <ButtonA href={`mailto:${COMPANY.email}`} icon={<Icon name="mail" />}
+            aria-label={t('ui.footer.email_us', { email: COMPANY.email })}>{t('ui.footer.email')}</ButtonA>
+        </div>
+        <div className="logos">
+          <a className="ag-iconbtn" href="https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D" target="_blank" rel="noreferrer"
+            aria-label={t('ui.footer.follow_instagram')}><Icon name="insta" /></a>
+          <a className="ag-iconbtn" href="https://www.facebook.com/profile.php?id=61594349938326" target="_blank" rel="noreferrer"
+            aria-label={t('ui.footer.follow_facebook')}><Icon name="fb" /></a>
+        </div>
       </div>
     </footer>
   );

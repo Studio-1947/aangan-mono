@@ -28,6 +28,9 @@ export type ListingPlan =
 const RENEW_SOON_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Keeps "₹499/year" on one line: browsers and Android may break after the slash. */
+const keepRate = (text: string) => text.replace(/\//g, '/\u2060');
+
 /**
  * Each listing's membership card on the dashboard (user decision 2026-11-25: one yearly membership
  * per listing). Paid: "aangan member", the type, valid until, the card number. On the free start
@@ -55,8 +58,11 @@ export default function ListingMembershipCard({ listing, typeLabel, provider, us
   if (plan.needed === false) {
     return (plan as { free: boolean }).free ? (
       <div className="ag-host-mcard free" data-testid={`membership-${listing.id}`}>
-        <div className="row"><span className="brand"><Icon name="badge" />{t('host.shop_free', 'Local shops list free')}</span></div>
-        <p className="line">{t('host.shop_free_s', 'No yearly pass and no commission. Keep taking orders.')}</p>
+        <Icon name="badge" />
+        <div className="text">
+          <span className="brand">{t('host.shop_free', 'Local shops list free')}</span>
+          <p className="line">{t('host.shop_free_s', 'No yearly pass and no commission. Keep taking orders.')}</p>
+        </div>
       </div>
     ) : null;
   }
@@ -74,7 +80,7 @@ export default function ListingMembershipCard({ listing, typeLabel, provider, us
   const title = firstYear ? t('host.mcard_pay_title', 'Membership for {{name}}', { name: listing.title }) : t('pd.plan_renew_title');
   const total = rupees(plan.price.total);
   // The yearly price as hosts know it (₹499 / ₹99); GST is shown in the pay sheet.
-  const yearly = t('host.mcard_yearly', 'Yearly pass {{price}}/year', { price: rupees(plan.price.base) });
+  const yearly = keepRate(t('host.mcard_yearly', 'Yearly pass {{price}}/year', { price: rupees(plan.price.base) }));
 
   let state: string;
   let line: React.ReactNode;
@@ -91,10 +97,10 @@ export default function ListingMembershipCard({ listing, typeLabel, provider, us
     const price = rupees(plan.price.base);
     if (plan.grace.paused) {
       state = t('host.mcard_cheer_done', 'Well done, your first {{limit}} bookings are complete', { limit });
-      line = <>{t('host.mcard_cheer_done_s', 'Keep the bookings coming with the yearly pass: {{price}}/year.', { price })}</>;
+      line = <>{keepRate(t('host.mcard_cheer_done_s', 'Keep the bookings coming with the yearly pass: {{price}}/year.', { price }))}</>;
     } else {
       state = t('host.mcard_cheer', 'Your listing is up. Your first {{limit}} bookings are free', { limit });
-      line = <>{t('host.mcard_cheer_s', '{{used}} of {{limit}} done. After that, the yearly pass is {{price}}/year. Pay any time.', { used, limit, price })}</>;
+      line = <>{keepRate(t('host.mcard_cheer_s', '{{used}} of {{limit}} done. After that, the yearly pass is {{price}}/year. Pay any time.', { used, limit, price }))}</>;
     }
   } else {
     state = yearly;
@@ -141,20 +147,24 @@ export default function ListingMembershipCard({ listing, typeLabel, provider, us
   };
 
   return (
-    <div className={cx('ag-host-mcard', plan.member && 'member', due && 'due')} data-testid={`membership-${listing.id}`}>
-      <div className="row">
-        <span className={plan.member || plan.lapsed ? 'brand' : 'title'}><Icon name="badge" />{state}</span>
-        {plan.member_no && <span className="no" data-testid={`membership-no-${listing.id}`}>{plan.member_no}</span>}
+    <div className={cx('ag-host-mcard', !plan.member && !plan.lapsed && 'plain', plan.member && 'member', due && 'due')} data-testid={`membership-${listing.id}`}>
+      {/* The icon keeps its own column, so the heading, the line and the button share one left edge. */}
+      <Icon name="badge" />
+      <div className="text">
+        <div className="row">
+          <span className={plan.member || plan.lapsed ? 'brand' : 'title'}>{state}</span>
+          {plan.member_no && <span className="no" data-testid={`membership-no-${listing.id}`}>{plan.member_no}</span>}
+        </div>
+        <p className="line">{line}</p>
+        {canPay && (
+          <Button size="sm" variant={due || soon || firstYear ? 'primary' : 'std'} className="self-start" onClick={open} disabled={busy}
+            data-testid={`membership-pay-${listing.id}`}>
+            {busy ? t('pd.plan_renewing') : firstYear ? t('host.pay_now', 'Pay now') : t('host.mcard_renew', 'Renew · {{total}}', { total })}
+          </Button>
+        )}
+        {coOwner && (firstYear || plan.lapsed || soon) && <span className="ag-small">{t('owners.plan_main_owner')}</span>}
+        {err && <FieldError>{err}</FieldError>}
       </div>
-      <p className="line">{line}</p>
-      {canPay && (
-        <Button size="sm" variant={due || soon || firstYear ? 'primary' : 'std'} className="self-start" onClick={open} disabled={busy}
-          data-testid={`membership-pay-${listing.id}`}>
-          {busy ? t('pd.plan_renewing') : firstYear ? t('host.pay_now', 'Pay now') : t('host.mcard_renew', 'Renew · {{total}}', { total })}
-        </Button>
-      )}
-      {coOwner && (firstYear || plan.lapsed || soon) && <span className="ag-small">{t('owners.plan_main_owner')}</span>}
-      {err && <FieldError>{err}</FieldError>}
 
       {confirming && (
         <Sheet onClose={() => { if (!busy) setConfirming(false); }} labelledBy={`mcard-${listing.id}-title`} testid="host-plan-confirm" closeTestid="host-plan-confirm-close">

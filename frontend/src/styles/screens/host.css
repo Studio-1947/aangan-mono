@@ -168,9 +168,9 @@
 .ag-host-journey { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; }
 .ag-host-journey li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; font: 500 14px/20px var(--font); color: var(--ink-muted); }
 .ag-host-journey li.past, .ag-host-journey li.here { color: var(--ink-strong); }
-.ag-host-journey .dot { z-index: 1; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--hairline); background: var(--surface); color: var(--on-r); }
-.ag-host-journey .dot svg.i { width: 14px; height: 14px; stroke-width: 3; }
-.ag-host-journey li.past .dot, .ag-host-journey li.here .dot { background: var(--r); border-color: var(--r); }
+.ag-host-journey .dot { z-index: 1; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--hairline); background: var(--surface); color: var(--ink-muted); }
+.ag-host-journey .dot svg.i { width: 14px; height: 14px; stroke-width: 2; }
+.ag-host-journey li.past .dot, .ag-host-journey li.here .dot { background: var(--r); border-color: var(--r); color: var(--on-r); }
 .ag-host-journey .ln { position: absolute; left: 12px; top: -22px; height: 26px; width: 0; border-left: 2px dotted var(--outline); }
 .ag-host-journey .ln.on { border-left-color: var(--r); }
 .ag-host-guest { margin: 0; font: 400 14px/20px var(--font); color: var(--ink-muted); }
@@ -179,6 +179,8 @@
 .ag-host-tbtns .ag-btn { height: 44px; min-height: 44px; padding: 0 16px; gap: 8px; font-size: 14px; }
 .ag-host-tbtns .ag-btn.primary { height: 44px; min-height: 44px; padding: 0 18px; font-size: 14px; }
 .ag-host-tbtns .ag-btn > svg, .ag-host-tbtns .ag-btn > svg.i { width: 16px; height: 16px; }
+/* What to do with the booking: smaller, so each pair stays on one row on a 360 wide phone. */
+.ag-host-tbtns.pair .ag-btn { height: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; }
 .ag-host-tbtns .ag-btn.primary > svg { color: var(--on-r); }
 .ag-host-empty { align-items: center; text-align: center; padding: 28px 12px !important; }
 .ag-host-empty > svg.i { width: 32px; height: 32px; color: var(--r); }

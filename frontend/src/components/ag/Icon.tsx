@@ -43,6 +43,7 @@ export const ICONS = {
   "wa": "M3 21l1.6-4.7A8.5 8.5 0 1 1 7.9 19.5zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4.5 4.5 0 0 1-2.5-2.5l1-1-1-2z",
   "google": "M20 12a8 8 0 1 1-2.3-5.6M20 12h-8",
   "arrowne": "M7 17L17 7M8 7h9v9",
+  "arrowr": "M4 12h16M14 6l6 6-6 6",
   "filter": "M4 6h16M7 12h10M10 18h4",
   "x": "M6 6l12 12M18 6L6 18",
   "t_home": "M4 11l8-6 8 6v8h-5v-5h-6v5H4z",
@@ -77,6 +78,28 @@ export function Icon({ name, size, className, title, ...rest }: Props) {
       {title ? <title>{title}</title> : null}
       <path d={ICONS[name]} />
     </svg>
+  );
+}
+
+/**
+ * Text with each "→" drawn as the arrow icon, centred on the words: the font's own arrow sits low.
+ * The character stays in the page, unseen, for screen readers and copying.
+ */
+export function ArrowText({ children }: { children: string }) {
+  return (
+    <>
+      {children.split(/\s*→\s*/).map((part, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && (
+            <>
+              <span className="sr-only"> → </span>
+              <Icon name="arrowr" style={{ display: 'inline-block', width: '1em', height: '1em', margin: '0 .35em', verticalAlign: '-.14em' }} />
+            </>
+          )}
+          {part}
+        </React.Fragment>
+      ))}
+    </>
   );
 }
 

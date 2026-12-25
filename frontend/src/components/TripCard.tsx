@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon as AgIcon } from '@/components/ag/Icon';
+import { Icon as AgIcon, type IconName } from '@/components/ag/Icon';
 import { RateTripButton, ShareStoryButton } from '@/components/AfterTrip';
 import api from '@/lib/api';
 import { formatTripDates } from '@/lib/dates';
@@ -9,10 +9,9 @@ import { useTranslation } from 'react-i18next';
 import { Bell, CircleNotch as Loader2, MapPin, X } from '@phosphor-icons/react';
 import { Button, ButtonA, FieldError, Status, TextArea } from '@/components/ag';
 import CancelSheet, { reasonLine, type CancelMode } from '@/components/CancelSheet';
-import { niceTime } from '@/lib/tripTime';
+import RideRoute, { hasRoute, useRideFacts } from '@/components/RideRoute';
 import FeedbackSent from '@/components/FeedbackSent';
 
-const IconCheck = () => <AgIcon name="check" />;
 
 const digits = (p: string) => p.replace(/\D/g, '');
 /** wa.me needs the country code; numbers saved as 10 digits are Indian. */
@@ -45,17 +44,16 @@ function StatusPill({ status, isPast, awaitingHost, noShow }: { status: string; 
 export default function TripCard({ booking: b, testId, onReviewed }: {
   booking: any;
   testId?: string;
-  /** Reload after the guest rates, confirms, cancels or asks to cancel. */
+  /** Reload after the guest rates, confirms, or cancels. */
   onReviewed?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
   const [undoErr, setUndoErr] = useState('');
-  const cancelMode: CancelMode = b.status === 'confirmed' ? 'guest_request' : b.status === 'accepted' ? 'guest_cancel' : 'guest_withdraw';
+  const cancelMode: CancelMode = b.status === 'confirmed' ? 'guest_confirmed' : b.status === 'accepted' ? 'guest_cancel' : 'guest_withdraw';
   const submitCancel = async (reason: string, note: string) => {
-    if (cancelMode === 'guest_request') await api.post(`/bookings/${b.id}/cancel-request`, { reason, note });
-    else await api.patch(`/bookings/${b.id}/cancel`, { reason, note });
+    await api.patch(`/bookings/${b.id}/cancel`, { reason, note });
     setCancelOpen(false);
     onReviewed?.();
   };
@@ -114,33 +112,31 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
   const bandIcon = BAND_ICON[b.listing_type] || 'pin';
   const Icon = (p: { size?: number; 'aria-hidden'?: boolean | 'true' }) => <AgIcon name={bandIcon} {...p} />;
   const typeLabel = t(`ui.inviteHostLink.type.${b.listing_type}`, { defaultValue: String(b.listing_type || '').replace(/^./, (c: string) => c.toUpperCase()) });
-  const canCancel = !cancelled && !isPast && !b.cancel_request;
+  const canCancel = !cancelled && !isPast;
   const noShow = cancelled && b.cancel_reason === 'no_show';
   const cancelledTitle = noShow ? t('cancel.no_show_you', 'The host says you did not come')
     : b.declined ? t('cancel.declined', 'Declined by the host')
     : b.cancelled_by === 'host' ? t('cancel.by_host', 'Cancelled by the host')
     : b.cancelled_by === 'admin' ? t('cancel.by_team', 'Cancelled by the aangan team')
     : b.cancelled_by === 'guest' ? t('cancel.by_you', 'Cancelled by you') : '';
-  // A ride: when and where (pickup time, from → to, days); a stay: the room.
-  const rideBits = [
-    b.pickup_time ? t('trips.pickup_at', 'Pickup {{time}}', { time: niceTime(b.pickup_time, i18n.language) }) : null,
-    b.pickup_place || b.drop_place ? [b.pickup_place, b.drop_place].map((x: string | null) => x || '…').join(' → ') : null,
-    b.days ? (Number(b.days) === 1 ? t('listing.db_day1', '1 day') : t('listing.db_ndays_n', '{{n}} days', { n: b.days })) : null,
-  ].filter(Boolean);
+  // With a place named, the ride is drawn as From / To; without one, its time and days stay a line.
+  const route = hasRoute(b);
+  const rideFacts = useRideFacts(b);
+  const ride = route ? '' : rideFacts;
   const contact = b.status === 'confirmed' && !isPast && (b.host_contact || b.amount_due);
 
   // The journey, each step with whether it has happened: Request sent, Host accepted (only when
   // the host had to say yes), Booking confirmed (the traveller confirms), a cancel request and the
-  // host keeping the booking when there was one, and Completed, always the last step.
+  // host keeping the booking when there was one, and Completed, always the last step. Each has its own icon.
   const confirmed = b.status === 'confirmed';
   const kept = !b.cancel_request && !!b.cancel_request_kept && confirmed;
-  const steps: [string, string, boolean][] = [['ui.trips.j_sent', 'Request sent', true]];
-  if (b.status === 'accepted' || b.accepted_at || b.awaiting_host) steps.push(['ui.trips.j_acc', 'Host accepted', b.status === 'accepted' || confirmed]);
-  steps.push(['ui.trips.j_booked', 'Booking confirmed', confirmed]);
+  const steps: [string, string, boolean, IconName][] = [['ui.trips.j_sent', 'Request sent', true, 'mail']];
+  if (b.status === 'accepted' || b.accepted_at || b.awaiting_host) steps.push(['ui.trips.j_acc', 'Host accepted', b.status === 'accepted' || confirmed, 'check']);
+  steps.push(['ui.trips.j_booked', 'Booking confirmed', confirmed, 't_trip']);
   // A request left unanswered past the trip no longer matters: the trip simply completed.
-  if ((b.cancel_request && !isPast) || kept) steps.push(['ui.trips.j_cxreq', 'You asked to cancel', true]);
-  if (kept) steps.push(['ui.trips.j_kept', 'Host kept the booking', true]);
-  steps.push(['trips.completed', 'Completed', confirmed && isPast]);
+  if ((b.cancel_request && !isPast) || kept) steps.push(['ui.trips.j_cxreq', 'You asked to cancel', true, 'bell']);
+  if (kept) steps.push(['ui.trips.j_kept', 'Host kept the booking', true, 'check']);
+  steps.push(['trips.completed', 'Completed', confirmed && isPast, 'flag']);
   const stage = steps.map((x) => x[2]).lastIndexOf(true);
 
   return (
@@ -160,27 +156,29 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       )}
 
       <p className="line" data-testid="trip-details">
-        {[b.check_in ? formatTripDates(b.check_in, b.check_out, i18n.language) : null, b.guests ? (Number(b.guests) === 1 ? t('ui.trips.one_person', '1 person') : t('ui.trips.n_people', '{{n}} people', { n: b.guests })) : null].filter(Boolean).join(', ')}.
+        {[b.check_in ? formatTripDates(b.check_in, b.check_out, i18n.language) : null, b.guests ? (Number(b.guests) === 1 ? t('ui.trips.one_person', '1 person') : t('ui.trips.n_people', '{{n}} people', { n: b.guests })) : null].filter(Boolean).join(', ')}
+        {/* The money on its own line, as on the host's booking card. */}
         {!cancelled && (b.amount ?? b.amount_due) ? (
-          <> <b className="ag-price" data-testid={`trip-amount-${b.id}`}>₹{Number(b.amount ?? b.amount_due).toLocaleString('en-IN')}</b></>
+          <b className="ag-trip-amount" data-testid={`trip-amount-${b.id}`}>₹{Number(b.amount ?? b.amount_due).toLocaleString('en-IN')}</b>
         ) : null}
       </p>
-      {(b.room_name || rideBits.length > 0 || b.route_name) && (
+      {(b.room_name || ride || b.route_name) && (
         <p className="ag-small -mt-2 ag-account-tripmore" data-testid={`trip-more-${b.id}`}>
           {b.room_name && <span><AgIcon name="home" /> {b.room_name}</span>}
           {b.route_name && <span><AgIcon name="car" /> {b.route_name}</span>}
-          {rideBits.length > 0 && <span><AgIcon name="pin" /> {rideBits.join(' · ')}</span>}
+          {ride && <span><AgIcon name="pin" /> {ride}</span>}
         </p>
       )}
-      <p className="ag-small -mt-2">{t('dashboard.booked_on')} {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+      {route && <RideRoute b={b} testId={`trip-ride-${b.id}`} />}
+      <p className={route ? 'ag-small' : 'ag-small -mt-2'}>{t('dashboard.booked_on')} {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
 
       {!cancelled && (
         <ol className="ag-account-journey" aria-label={t('ui.trips.status', 'Status')}>
-          {steps.map(([k, fb], j) => {
+          {steps.map(([k, fb, , icon], j) => {
             const cls = j < stage ? 'past' : j === stage ? 'here' : '';
             return (
               <li key={k} className={cls}>
-                <span className="jdot" aria-hidden="true">{j <= stage && <IconCheck />}</span>
+                <span className="jdot" aria-hidden="true"><AgIcon name={icon} /></span>
                 <span>{t(k, fb)}</span>
               </li>
             );
@@ -199,8 +197,8 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
           </span>
         </div>
       )}
-      {/* Asked the host to cancel: waiting for them, and the way back (prototype cxban.warn). */}
-      {!cancelled && b.cancel_request && (
+      {/* A request from before cancellations took effect at once: waiting for the host, and the way back (prototype cxban.warn). Not once the trip is over: the host can no longer accept. */}
+      {!cancelled && !isPast && b.cancel_request && (
         <div className="ag-cxban warn" data-testid={`trip-cancel-request-${b.id}`}>
           <AgIcon name="bell" />
           <span>
@@ -278,7 +276,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       {/* Cancel: a reason first, in a sheet (prototype cancel.js). */}
       {cancelOpen && (
         <CancelSheet booking={b} mode={cancelMode} onSubmit={submitCancel} onClose={() => setCancelOpen(false)}
-          submitTestId={`confirm-cancel-${b.id}`} infoTestId={cancelMode === 'guest_request' ? `cancel-info-${b.id}` : `cancel-free-${b.id}`} />
+          submitTestId={`confirm-cancel-${b.id}`} infoTestId={cancelMode === 'guest_confirmed' ? `cancel-info-${b.id}` : `cancel-free-${b.id}`} />
       )}
 
       {/* A no-show the guest disputes is reported the same way. */}
@@ -307,7 +305,7 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
 
       {canCancel && (
         <Button variant="stop" size="sm" icon={<X />} className="self-start" onClick={() => setCancelOpen(true)} data-testid={`cancel-booking-${b.id}`}>
-          {b.status === 'confirmed' ? t('cancel.ask', 'Ask to cancel') : t('common.cancel')}
+          {t('common.cancel')}
         </Button>
       )}
     </article>

@@ -717,8 +717,7 @@ router.get('/provider', authenticateToken, async (req: Request, res: Response) =
  *     description: >
  *       Cancels at once. The ₹1 app convenience fee that sent the request is not refunded. Records who cancelled, the reason and
  *       note, whether it was late (a guest, under 24 h before the trip, on a booking the host had
- *       accepted) and whether it was a host declining a request. The web asks a guest with a
- *       confirmed booking to use POST /bookings/{id}/cancel-request instead.
+ *       accepted) and whether it was a host declining a request.
  *     tags: [Bookings]
  *     security: [{ bearerAuth: [] }]
  *     parameters:
@@ -1043,7 +1042,17 @@ router.patch('/:id/cancel', authenticateToken, async (req: Request, res: Respons
   // here only because older app versions cancel without one; when given it must be a known code.
   const why = checkCancelReason(side, req.body || {}, false);
   if (!why.ok) return res.status(400).json({ detail: why.detail, code: why.code });
+  return cancelAndTell(res, booking, side, why);
+});
 
+/** Cancels a booking for one side, tells whoever did not press the button, and sends the answer. */
+async function cancelAndTell(
+  res: Response,
+  booking: BookingRow,
+  side: CancelSide,
+  why: { reason: string | null; note: string | null },
+) {
+  const isGuest = side === 'guest';
   const shape = bookingShape;
 
   // Locked, so an accept or confirm landing at the same moment cannot overwrite the cancel, and
@@ -1143,12 +1152,13 @@ router.patch('/:id/cancel', authenticateToken, async (req: Request, res: Respons
   }
 
   res.json({ booking: shape(updated), refunded });
-});
+}
 
 // ============ CANCEL REQUESTS ============
-// Prototype cancel.js: once a booking is confirmed the host has kept it for the guest, so the
-// guest asks to cancel and the host accepts (the booking is cancelled) or keeps it. The guest can
-// take the request back while it is open.
+// A guest's cancellation takes effect at once, confirmed or not (decision 2026-12-24). It used to
+// ask the host first, who accepted or kept the booking. No new request is ever opened: POST here is
+// what older app versions still call, and it cancels. Accept, keep and take back stay for the
+// requests that were already open.
 
 /** The booking a cancel-request route acts on, or the error answer already sent. */
 async function bookingFor(req: Request, res: Response): Promise<BookingRow | null> {
@@ -1170,11 +1180,10 @@ async function listingProviderId(booking: BookingRow): Promise<string | null> {
  * @openapi
  * /bookings/{id}/cancel-request:
  *   post:
- *     summary: Ask the host to cancel a confirmed booking (the guest who made it)
+ *     summary: Cancel a confirmed booking (the guest who made it; for older app versions)
  *     description: >
- *       A confirmed booking is not cancelled at once: the host is asked to accept the cancellation
- *       or keep the booking. Asking again while a request is open updates its reason and note.
- *       Under 24 hours before the trip the request is marked late.
+ *       Cancels at once and tells the host, as PATCH /bookings/{id}/cancel does, which newer
+ *       clients call instead. Under 24 hours before the trip the cancellation is late.
  *     tags: [Bookings]
  *     security: [{ bearerAuth: [] }]
  *     parameters:
@@ -1193,7 +1202,7 @@ async function listingProviderId(booking: BookingRow): Promise<string | null> {
  *               reason: { type: string, enum: [plans_changed, found_other, price_details, host_not_responding, weather_road, other] }
  *               note: { type: string, maxLength: 200 }
  *     responses:
- *       200: { description: "The booking, with `cancel_request` set" }
+ *       200: { description: "The cancelled booking, plus `refunded`" }
  *       400: { description: "Missing or unknown reason (`reason_required`, `bad_reason`), or a bad note" }
  *       403: { description: Not the guest who made this booking }
  *       404: { description: Booking not found }
@@ -1215,47 +1224,14 @@ async function listingProviderId(booking: BookingRow): Promise<string | null> {
 router.post('/:id/cancel-request', authenticateToken, async (req: Request, res: Response) => {
   const booking = await bookingFor(req, res);
   if (!booking) return;
-  if (booking.userId !== req.user.id) return res.status(403).json({ detail: 'Only the guest who made this booking can ask to cancel it' });
+  if (booking.userId !== req.user.id) return res.status(403).json({ detail: 'Only the guest who made this booking can cancel it here' });
   const why = checkCancelReason('guest', req.body || {}, true);
   if (!why.ok) return res.status(400).json({ detail: why.detail, code: why.code });
 
-  const outcome = await db.transaction(async (tx) => {
-    const now = await lockBookingForChange(tx, booking.id);
-    if (!now) return null;
-    if (now.status !== 'confirmed') return { bad: 'not_confirmed' as const };
-    if (isTripOver(now)) return { bad: 'trip_over' as const };
-    const fresh = !now.cancelRequestedAt;
-    const [updated] = await tx.update(schema.bookings)
-      .set({
-        cancelRequestedAt: now.cancelRequestedAt ?? new Date().toISOString(),
-        cancelRequestReason: why.reason,
-        cancelRequestNote: why.note,
-      })
-      .where(eq(schema.bookings.id, booking.id))
-      .returning();
-    return { updated, fresh };
-  });
-  if (!outcome) return res.status(404).json({ detail: 'Booking not found' });
-  if ('bad' in outcome) {
-    return outcome.bad === 'trip_over'
-      ? res.status(409).json({ detail: 'This trip is over and can no longer be cancelled', code: 'trip_over' })
-      : res.status(409).json({
-        detail: 'Only a confirmed booking needs the host to agree. Cancel this one directly.',
-        code: 'not_confirmed',
-      });
+  if (booking.status !== 'confirmed') {
+    return res.status(409).json({ detail: 'This booking is not confirmed. Cancel it directly.', code: 'not_confirmed' });
   }
-
-  if (outcome.fresh) {
-    const late = isLateCancel(outcome.updated, new Date(outcome.updated.cancelRequestedAt as string));
-    await addHostNotification(await listingProviderId(booking), {
-      kind: 'cancel_request',
-      title: 'Guest asked to cancel',
-      body: `${req.user.name || 'A guest'} asked to cancel their booking for ${booking.listingTitle}${late ? ' (late, under 24 hours before the trip)' : ''}. Reason: ${CANCEL_REASON_TEXT[why.reason as string]}${why.note ? ` (${why.note})` : ''}. Accept the cancellation or keep the booking on your dashboard.`,
-      msg: { key: 'cancel_request_host', params: { guest: req.user.name || '', place: booking.listingTitle, reason: why.reason as string } },
-      refId: booking.id,
-    });
-  }
-  res.json({ booking: bookingShape(outcome.updated) });
+  return cancelAndTell(res, booking, 'guest', why);
 });
 
 router.delete('/:id/cancel-request', authenticateToken, async (req: Request, res: Response) => {

@@ -9,7 +9,7 @@ import { writeTrip } from '@/lib/tripParams';
 import WeatherForecast from '@/components/WeatherForecast';
 import { isKnownPlace } from '@/lib/places';
 import { Box, Button, Chip, Chips, IconButton, Seg, TextField, cx } from '@/components/ag';
-import { Icon } from '@/components/ag/Icon';
+import { ArrowText, Icon } from '@/components/ag/Icon';
 
 /**
  * The search field's resting placeholder: "Search homestays", then cafes, drivers, viewpoints,
@@ -441,7 +441,7 @@ export default function BookingWidget() {
       {activeField !== 'from' && suggestions}
 
       {!panelOpen && summary && (
-        <p className="ag-small m-0" data-testid="booking-widget-summary">{activeTab.label}  ·  {summary}</p>
+        <p className="ag-small m-0" data-testid="booking-widget-summary">{activeTab.label}  ·  <ArrowText>{summary}</ArrowText></p>
       )}
 
       {panelOpen && <HomeFilterPanel query={q} onDone={() => setPanelOpen(false)} />}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Box, Button, ButtonA, FieldError, Status } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
 import { formatTripDates } from '@/lib/dates';
-import { niceTime } from '@/lib/tripTime';
+import RideRoute, { hasRoute, useRideFacts } from '@/components/RideRoute';
 import CancelSheet, { reasonLine } from '@/components/CancelSheet';
 
 /** The icon of each business type, as the prototype's booking band and type tag draw it. */
@@ -43,6 +43,7 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
   host?: { name: string; business: string; phone?: string; location?: string };
 }) {
   const { t, i18n } = useTranslation();
+  const rideFacts = useRideFacts(b);
   const [confirming, setConfirming] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [acceptErr, setAcceptErr] = useState('');
@@ -110,40 +111,39 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
   const phone = b.customer?.phone || '';
   const digits = phone.replace(/\D/g, '');
   const amount = Number(b.amount) || 0;
-  const request = s >= 0 && b.cancel_request ? b.cancel_request : null;
+  // Only while the trip is ahead: once it is over the server refuses to accept a cancellation.
+  const request = s >= 0 && s < 3 && b.cancel_request ? b.cancel_request : null;
   // The journey, each step with whether it has happened: Request sent, You accepted (only when the
   // booking needed your yes), Guest confirmed, a cancel request and you keeping the booking when
-  // there was one, and Completed, always the last step.
+  // there was one, and Completed, always the last step. Each has its own icon.
   const kept = s >= 2 && !request && !!b.cancel_request_kept;
-  const steps: Array<[boolean, string]> = [[true, t('host.st_sent', 'Request sent')]];
-  if (s >= 1 || b.accepted_at || b.awaiting_host) steps.push([s >= 1, t('host.st_acc', 'You accepted')]);
-  steps.push([s >= 2, t('host.st_guest_conf', 'Guest confirmed')]);
-  // A request left unanswered past the trip no longer matters: the trip simply completed.
-  if ((request && s < 3) || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel')]);
-  if (kept) steps.push([true, t('host.st_kept', 'You kept the booking')]);
-  steps.push([s === 3, t('host.st_done', 'Completed')]);
+  const steps: Array<[boolean, string, IconName]> = [[true, t('host.st_sent', 'Request sent'), 'mail']];
+  if (s >= 1 || b.accepted_at || b.awaiting_host) steps.push([s >= 1, t('host.st_acc', 'You accepted'), 'check']);
+  steps.push([s >= 2, t('host.st_guest_conf', 'Guest confirmed'), 't_trip']);
+  if (request || kept) steps.push([true, t('cancel.hreq', 'Guest asked to cancel'), 'bell']);
+  if (kept) steps.push([true, t('host.st_kept', 'You kept the booking'), 'check']);
+  steps.push([s === 3, t('host.st_done', 'Completed'), 'flag']);
   const at = steps.map((x) => x[0]).lastIndexOf(true);
   const cancelledTitle = noShow ? t('cancel.no_show_host', 'You marked that the guest did not come')
     : b.declined ? t('cancel.you_declined', 'You declined this request')
     : b.cancelled_by === 'host' ? t('cancel.you_cancelled', 'You cancelled this booking')
     : b.cancelled_by === 'guest' ? t('cancel.by_guest', 'Cancelled by the guest')
     : b.cancelled_by === 'admin' ? t('cancel.by_team', 'Cancelled by the aangan team') : '';
-  // A ride: pickup time, from → to and days; the fare quoted is the amount above.
-  const ride = [
-    b.pickup_time ? t('trips.pickup_at', 'Pickup {{time}}', { time: niceTime(b.pickup_time, i18n.language) }) : null,
-    b.pickup_place || b.drop_place ? [b.pickup_place, b.drop_place].map((x: string | null) => x || '…').join(' → ') : null,
-    b.days ? (Number(b.days) === 1 ? t('listing.db_day1', '1 day') : t('listing.db_ndays_n', '{{n}} days', { n: b.days })) : null,
-  ].filter(Boolean).join(' · ');
+  // With a place named, the ride is drawn as From / To; without one, its time and days stay a line.
+  const route = hasRoute(b);
+  const ride = route ? '' : rideFacts;
+  // Reaching the guest gets one row; what to do with the booking the next.
+  const canContact = request ? !!digits : !(b.awaiting_host && onAccept) && s >= 0 && s < 3 && !!(digits || guideDetails);
 
   // From the trip's first day to a week after it, the host can say the guest never came.
   const noShowBtn = onNoShow && b.no_show_open && !request && !noShowAsk && (
-    <Button onClick={() => setNoShowAsk(true)} icon={<Icon name="close" />} data-testid={`booking-noshow-${b.id}`}>
+    <Button onClick={() => setNoShowAsk(true)} data-testid={`booking-noshow-${b.id}`}>
       {t('cancel.no_show_btn', 'Guest did not come')}
     </Button>
   );
 
   const decline = onCancel && b.status !== 'cancelled' && !b.completed && !confirming && !request && (
-    <Button variant="stop" onClick={() => setConfirming(true)} icon={<Icon name="close" />} data-testid={`booking-cancel-${b.id}`}>
+    <Button variant="stop" onClick={() => setConfirming(true)} data-testid={`booking-cancel-${b.id}`}>
       {b.status === 'confirmed' || b.status === 'accepted' ? t('ui.trips.cx_go', 'Cancel booking') : t('pd.decline')}
     </Button>
   );
@@ -157,14 +157,16 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
       </div>
       <p className="line">
         {b.check_in ? formatTripDates(b.check_in, b.check_out, i18n.language) : new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-        , {Number(b.guests) === 1 ? t('host.person1', '1 person') : t('host.people', '{{n}} people', { n: b.guests })}.{amount > 0 && <> <b>₹{amount.toLocaleString('en-IN')}</b></>}
+        , {Number(b.guests) === 1 ? t('host.person1', '1 person') : t('host.people', '{{n}} people', { n: b.guests })}
+        {/* The money on its own line, so it is the first thing seen after the name; grey once cancelled. */}
+        {amount > 0 && <b className={`ag-trip-amount${s < 0 ? ' off' : ''}`} data-testid={`booking-amount-${b.id}`}>₹{amount.toLocaleString('en-IN')}</b>}
       </p>
       {s >= 0 && (
         <ol className="ag-host-journey" aria-label={t('host.journey', 'Booking status')}>
-          {steps.map(([, label], j) => (
+          {steps.map(([, label, icon], j) => (
             <li key={j} className={j < at ? 'past' : j === at ? 'here' : undefined}>
               {j > 0 && <i className={`ln${j <= at ? ' on' : ''}`} />}
-              <span className="dot">{j === at && <Icon name="check" />}</span>
+              <span className="dot"><Icon name={icon} /></span>
               <span>{label}</span>
             </li>
           ))}
@@ -179,6 +181,7 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
           {ride && <p data-testid={`booking-ride-${b.id}`}>{t('ui.bookingCard.ride', 'Ride')}: <b>{ride}</b></p>}
         </div>
       )}
+      {route && <RideRoute b={b} testId={`booking-ride-${b.id}`} />}
       {s < 0 && cancelledTitle && (
         <div className="ag-cxban no" data-testid={`booking-cancelled-${b.id}`}>
           <Icon name="close" />
@@ -206,21 +209,37 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
       )}
       <p className="ag-host-guest">
         {t('host.guest', 'Guest')}: <b>{b.customer?.name || t('pd.guest_fallback')}</b>{phone ? ` · ${phone}` : ''}
-        {' · '}{t('pd.placed')}: {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+        {' · '}<span className="whitespace-nowrap">{t('pd.placed')}: {new Date(b.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
       </p>
       {b.awaiting_host && <p className="ag-small" data-testid={`booking-request-note-${b.id}`}>{t('approval.host_request_note')}</p>}
       {b.status === 'accepted' && <p className="ag-small">{t('approval.host_accepted_note')}</p>}
       <FieldError>{acceptErr}</FieldError>
 
-      {request ? (
+      {canContact && (
         <div className="ag-host-tbtns">
+          {digits && <ButtonA variant="tonal" href={`tel:${phone}`} icon={<Icon name="phone" />} data-testid={`booking-call-${b.id}`}>{t('pd.call')}</ButtonA>}
+          {digits && !request && (
+            <ButtonA variant="tonal" target="_blank" rel="noreferrer" icon={<Icon name="wa" />} data-testid={`booking-wa-${b.id}`}
+              href={`https://wa.me/${digits}?text=${encodeURIComponent(t('pd.wa_guest_message', { name: b.customer?.name || '', listing: b.listing?.title || '' }))}`}>
+              {t('contact.whatsapp')}
+            </ButtonA>
+          )}
+          {/* Board, Guide: confirm, then one long WhatsApp message with all the details. */}
+          {guideDetails && !request && (
+            <ButtonA variant="tonal" href={guideDetails} target="_blank" rel="noreferrer" icon={<Icon name="news" />} data-testid={`booking-guide-details-${b.id}`}>
+              {t('ui.bookingCard.send_trip_details')}
+            </ButtonA>
+          )}
+        </div>
+      )}
+      {request ? (
+        <div className="ag-host-tbtns pair">
           <Button variant="stop" onClick={() => answer('accept')} disabled={!!answering} data-testid={`booking-cxaccept-${b.id}`}>
             {answering === 'accept' ? t('common.loading') : t('cancel.accept', 'Accept cancellation')}
           </Button>
           <Button onClick={() => answer('keep')} disabled={!!answering} data-testid={`booking-cxkeep-${b.id}`}>
             {answering === 'keep' ? t('common.loading') : t('ui.trips.cx_keep', 'Keep booking')}
           </Button>
-          {digits && <ButtonA variant="tonal" href={`tel:${phone}`} icon={<Icon name="phone" />} data-testid={`booking-call-${b.id}`}>{t('pd.call')}</ButtonA>}
         </div>
       ) : b.awaiting_host && onAccept ? (
         <div className="ag-host-tbtns">
@@ -229,31 +248,16 @@ export default function BookingCard({ b, onCancel, onAccept, onCancelRequest, on
           </Button>
           {decline}
         </div>
-      ) : s >= 0 && s < 3 ? (
-        <div className="ag-host-tbtns">
-          {digits && <ButtonA variant="tonal" href={`tel:${phone}`} icon={<Icon name="phone" />} data-testid={`booking-call-${b.id}`}>{t('pd.call')}</ButtonA>}
-          {digits && (
-            <ButtonA variant="tonal" target="_blank" rel="noreferrer" icon={<Icon name="wa" />} data-testid={`booking-wa-${b.id}`}
-              href={`https://wa.me/${digits}?text=${encodeURIComponent(t('pd.wa_guest_message', { name: b.customer?.name || '', listing: b.listing?.title || '' }))}`}>
-              {t('contact.whatsapp')}
-            </ButtonA>
-          )}
-          {/* Board, Guide: confirm, then one long WhatsApp message with all the details. */}
-          {guideDetails && (
-            <ButtonA variant="tonal" href={guideDetails} target="_blank" rel="noreferrer" icon={<Icon name="news" />} data-testid={`booking-guide-details-${b.id}`}>
-              {t('ui.bookingCard.send_trip_details')}
-            </ButtonA>
-          )}
+      ) : s >= 0 && (noShowBtn || decline) ? (
+        <div className="ag-host-tbtns pair">
           {noShowBtn}
           {decline}
         </div>
-      ) : s === 3 && noShowBtn ? (
-        <div className="ag-host-tbtns">{noShowBtn}</div>
       ) : null}
       {noShowAsk && (
         <Box tone="blush" flat data-testid={`booking-noshow-confirm-${b.id}`}>
           <p className="text-sm text-[var(--ink-strong)]">{t('cancel.no_show_q', 'Use this only if the guest never came. The booking closes and does not count as a completed trip. The guest is told, and can report a problem if it is wrong.')}</p>
-          <div className="ag-row">
+          <div className="ag-host-tbtns pair">
             <Button variant="stop" size="sm" disabled={noShowBusy} onClick={markNoShow} data-testid={`booking-noshow-yes-${b.id}`}>
               {noShowBusy ? t('common.loading') : t('cancel.no_show_yes', 'Yes, they did not come')}
             </Button>

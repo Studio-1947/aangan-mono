@@ -30,9 +30,9 @@ a.ag-plan-row:hover { border-color: var(--r); }
 .ag-plan-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ag-plan-act .ag-btn { height: 44px; min-height: 44px; }
 .ag-plan-ics { display: flex; gap: 8px; margin-left: auto; }
-.ag-plan-ics .ag-iconbtn { width: 44px; height: 44px; border: 1.5px solid var(--outline); color: var(--r); }
+.ag-plan-ics .ag-iconbtn { width: 44px; height: 44px; border: 1.5px solid var(--r); background: transparent; color: var(--r); }
 .ag-plan-ics .ag-iconbtn svg { width: 18px; height: 18px; }
-.ag-plan-save.on { background: var(--r-tint); border-color: var(--r); }
+.ag-plan-ics .ag-plan-save.on { background: var(--r-tint); }
 .ag-plan-save.on svg { fill: currentColor; }
 .ag-plan-stat { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--pending-bg); color: var(--pending); font: 600 13px/18px var(--font); text-decoration: none; }
 .ag-plan-stat svg.i { width: 16px; height: 16px; flex: none; }

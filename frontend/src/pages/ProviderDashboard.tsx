@@ -83,7 +83,7 @@ function ProviderDashboardPage() {
   const sParam = params.get('s');
   const view: View = sParam === 'bookings' || sParam === 'documents' ? sParam : 'main';
   const setView = (v: View) => setParams(v === 'main' ? {} : { s: v });
-  const [activeListingId, setActiveListingId] = useState<string | null>(null);
+  const [pickedType, setPickedType] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [kycProfile, setKycProfile] = useState<KycProfile | null>(null);
@@ -150,7 +150,7 @@ function ProviderDashboardPage() {
   const visit = useLocation().key;
   useEffect(() => {
     if (!focusBooking || loading || view !== 'bookings') return undefined;
-    setActiveListingId(null);
+    setPickedType(null);
     const timer = window.setTimeout(() => {
       const card = document.querySelector<HTMLElement>(`[data-testid="booking-${CSS.escape(focusBooking)}"]`);
       if (!card) return;
@@ -292,8 +292,6 @@ function ProviderDashboardPage() {
   const active = provider.status === 'active';
   const type: string = provider.business_type;
   const typeLabel = (ty: string) => t(`ob.wz.t_${ty}`, { defaultValue: t(`categories.${ty}`, { defaultValue: ty }) });
-  const isDriver = type === 'driver';
-  const isGuide = type === 'guide';
   // Like the prototype, a listing is public as soon as it is put up; the documents earn the
   // Verified tick (provider.approval_pending now means "not verified yet").
   const live = active;
@@ -353,8 +351,15 @@ function ProviderDashboardPage() {
 
   /* ---------- Bookings screen ---------- */
   if (view === 'bookings') {
-    const activeListing = listings.find((l) => l.id === activeListingId) || null;
-    const scoped = activeListing ? bookings.filter((b) => b.listing_id === activeListing.id) : bookings;
+    // One pill per business type (All, Driver, Homestay), for the types listed or booked; a removed
+    // listing's bookings keep their pill. The figures below follow the type picked.
+    const typeOf = (b: any): string => b.listing_type || b.listing?.type || 'homestay';
+    const has = new Set([...listings.map((l) => l.type), ...bookings.map(typeOf)]);
+    const pills = ['driver', 'homestay', 'guide', 'cafe', 'shop'].filter((ty) => has.has(ty));
+    const activeType = pills.length > 1 && pickedType && pills.includes(pickedType) ? pickedType : null;
+    const scoped = activeType ? bookings.filter((b) => typeOf(b) === activeType) : bookings;
+    const isDriver = (activeType ?? type) === 'driver';
+    const isGuide = (activeType ?? type) === 'guide';
     const finishedList = scoped.filter((b) => isFinished(b));
     const ongoingList = scoped.filter((b) => isOngoing(b));
     const upcomingList = scoped.filter((b) => isUpcoming(b));
@@ -365,17 +370,14 @@ function ProviderDashboardPage() {
         <div className="ag-main">
           <h1 className="ag-host-tabh">{t('host.bookings', 'Bookings')}</h1>
           <p className="ag-small">{t('host.bookings_s', 'Requests from travellers for your listings. Answer within 48 hours.')}</p>
-          {listings.length > 1 && (
+          {pills.length > 1 && (
             <Chips scroll aria-label={t('ui.providerDashboard.choose_listing')}>
-              <Chip on={!activeListingId} onClick={() => setActiveListingId(null)}>{t('ui.providerDashboard.all_listings')}</Chip>
-              {/* Type first (icon + "Homestay · Rabi"), sorted by type then name, so two listings with the host's name tell apart. */}
-              {[...listings]
-                .sort((a, b) => typeLabel(a.type).localeCompare(typeLabel(b.type)) || (a.title || '').localeCompare(b.title || ''))
-                .map((l) => (
-                  <Chip key={l.id} on={activeListingId === l.id} onClick={() => setActiveListingId(l.id)} data-testid={`bookings-listing-${l.id}`}>
-                    <Icon name={BAND_ICON[l.type] || 'home'} />{typeLabel(l.type)} · {l.title}
-                  </Chip>
-                ))}
+              <Chip on={!activeType} onClick={() => setPickedType(null)} data-testid="bookings-type-all">{t('home.filter_all')}</Chip>
+              {pills.map((ty) => (
+                <Chip key={ty} on={activeType === ty} onClick={() => setPickedType(ty)} data-testid={`bookings-type-${ty}`}>
+                  <Icon name={BAND_ICON[ty]} />{t(`ui.inviteHostLink.type.${ty}`)}
+                </Chip>
+              ))}
             </Chips>
           )}
           {scoped.length === 0 ? (
@@ -405,9 +407,9 @@ function ProviderDashboardPage() {
                   {fig(isDriver ? t('ui.providerDashboard.passengers_covered') : t('ui.providerDashboard.guests_served'), sumGuests(finishedList))}
                 </>
               )}
-              {isDriver && fig(t('ui.providerDashboard.km_covered'), activeListing ? '–' : (hostStats?.km_covered ?? 0).toLocaleString('en-IN'))}
-              {isDriver && fig(t('ui.providerDashboard.locations_covered'), activeListing ? '–' : (hostStats?.locations_covered?.length ?? 0))}
-              {fig(isGuide ? t('ui.providerDashboard.confirmed_value') : t('ui.providerDashboard.confirmed_booking_value'), `₹${(activeListing ? scopedRevenue : stats.revenue || 0).toLocaleString('en-IN')}`)}
+              {isDriver && fig(t('ui.providerDashboard.km_covered'), activeType ? '–' : (hostStats?.km_covered ?? 0).toLocaleString('en-IN'))}
+              {isDriver && fig(t('ui.providerDashboard.locations_covered'), activeType ? '–' : (hostStats?.locations_covered?.length ?? 0))}
+              {fig(isGuide ? t('ui.providerDashboard.confirmed_value') : t('ui.providerDashboard.confirmed_booking_value'), `₹${(activeType ? scopedRevenue : stats.revenue || 0).toLocaleString('en-IN')}`)}
             </div>
             {/* Points get the same highlighted card as the traveller dashboard, with the rules inside it. */}
             <div className="ag-account-pts mt-2" data-testid="host-points">
@@ -415,10 +417,10 @@ function ProviderDashboardPage() {
               <b><Icon name="star" /> {(hostStats?.points ?? 0).toLocaleString('en-IN')}</b>
               <PointsRules rows={hostPointsRows(hostStats?.points_rules, hostStats?.points_breakdown)} tone="dark" testId="host-points-rules" />
             </div>
-            {isDriver && !activeListing && hostStats?.locations_covered?.length > 0 && (
+            {isDriver && !activeType && hostStats?.locations_covered?.length > 0 && (
               <p className="ag-small mt-2" data-testid="host-locations">{t('ui.providerDashboard.places_covered', { places: hostStats.locations_covered.join(', ') })}</p>
             )}
-            {isDriver && !activeListing && hostStats?.unknown_route_trips > 0 && (
+            {isDriver && !activeType && hostStats?.unknown_route_trips > 0 && (
               <p className="ag-small mt-2">{t('ui.providerDashboard.unknown_route_trips', { count: hostStats.unknown_route_trips })}</p>
             )}
           </section>

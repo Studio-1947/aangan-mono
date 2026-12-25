@@ -42,11 +42,11 @@ export function isLate(b: { check_in?: string | null; pickup_time?: string | nul
   return !Number.isNaN(start) && start - now.getTime() < 86_400_000;
 }
 
-export type CancelMode = 'guest_withdraw' | 'guest_cancel' | 'guest_request' | 'host_decline' | 'host_cancel';
+export type CancelMode = 'guest_withdraw' | 'guest_cancel' | 'guest_confirmed' | 'host_decline' | 'host_cancel';
 
 /**
  * The cancel sheet (prototype cancel.js cxSheet): pick a reason, add a note, read what happens
- * next, then cancel, decline or send the request. `onSubmit` does the call; its error shows here.
+ * next, then cancel or decline. `onSubmit` does the call; its error shows here.
  */
 export default function CancelSheet({ booking: b, mode, onSubmit, onClose, submitTestId, infoTestId }: {
   booking: any;
@@ -64,7 +64,7 @@ export default function CancelSheet({ booking: b, mode, onSubmit, onClose, submi
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const late = (mode === 'guest_request' || mode === 'guest_cancel') && isLate(b);
+  const late = (mode === 'guest_confirmed' || mode === 'guest_cancel') && isLate(b);
 
   const title = mode === 'host_decline' ? t('cancel.h_decline', 'Why are you declining?')
     : mode === 'host_cancel' ? t('cancel.h_host', 'Why are you cancelling this booking?')
@@ -73,9 +73,8 @@ export default function CancelSheet({ booking: b, mode, onSubmit, onClose, submi
     : mode === 'host_cancel' ? t('cancel.i_host', 'The traveller will be told your reason.')
     : mode === 'guest_withdraw' ? t('cancel.i_pre', 'The host has not said yes yet, so your request is simply withdrawn. Nothing is charged.')
     : mode === 'guest_cancel' ? t('cancel.i_accepted', 'Nothing is paid yet, so this cancels at once at no charge. The host will be told.')
-    : t('cancel.i_post', 'The host has already kept this for you. They will be asked to accept the cancellation. Talk to them first if you can.');
+    : t('cancel.i_post', 'The host has already kept this for you. It cancels at once and the host will be told. Talk to them first if you can.');
   const go = mode === 'host_decline' ? t('cancel.do_decline', 'Decline request')
-    : mode === 'guest_request' ? t('cancel.do_send', 'Send cancellation request')
     : t('ui.trips.cx_go', 'Cancel booking');
 
   const submit = async () => {

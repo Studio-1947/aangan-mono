@@ -17,7 +17,7 @@ import { formatDay, formatRange } from '@/lib/dates';
 import SearchUnderstood, { type SearchInterpretation } from '@/components/SearchUnderstood';
 import { Box, Button, ButtonLink, Chip, Chips, PageHead, SecHead, Status, cx } from '@/components/ag';
 import { CATEGORY_TITLE } from '@/lib/categoryNames';
-import { Icon } from '@/components/ag/Icon';
+import { ArrowText, Icon } from '@/components/ag/Icon';
 import { ListRow } from '@/components/home/cards';
 import { CatSpotCard, CatStayCard } from '@/components/ListingCard';
 import { typeMatches } from '@/components/home/HomeFilterPanel';
@@ -777,7 +777,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
               <Box className="ag-category-empty">
                 <p className="m-0">
                   {type
-                    ? t('category.none_in_category', { category: t(`categories.${type}`), query: routeTrip || q || searchQuery })
+                    ? <ArrowText>{t('category.none_in_category', { category: t(`categories.${type}`), query: routeTrip || q || searchQuery })}</ArrowText>
                     : t('category.none', 'Nothing found. Try another place or word.')}
                 </p>
                 {type && (routeTrip || q || searchQuery) && (
@@ -792,7 +792,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
 
             {elsewhere.length > 0 && (
               <section data-testid="results-elsewhere" aria-labelledby="elsewhere-h">
-                <SecHead id="elsewhere-h" title={t('category.found_elsewhere', { count: elsewhere.length, query: routeTrip || q || searchQuery })} />
+                <SecHead id="elsewhere-h" title={<ArrowText>{t('category.found_elsewhere', { count: elsewhere.length, query: routeTrip || q || searchQuery })}</ArrowText>} />
                 <p className="ag-small -mt-1 mb-3">{t('category.found_elsewhere_note')}</p>
                 <div className="flex flex-col gap-2.5">
                   {elsewhere.map((it: any) => <ListRow key={it.id} it={it} href={listingHref(it.id)} testId={`grid-tile-${it.id}`} />)}

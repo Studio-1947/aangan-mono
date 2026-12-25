@@ -550,12 +550,10 @@ export default function ProviderListingEdit() {
 
         {/* Co-owners run the whole business, so they are the same on every listing's page. */}
         <OwnersSection onLeft={async () => { await refreshProvider(); nav('/'); }} />
-
-        {/* Removing the listing (it used to be on My Listings). The server refuses while guests have open bookings on it. */}
-        <Button variant="stop" className="self-start" onClick={remove} disabled={busy || switching} data-testid="listing-delete">{t('common.delete')}</Button>
       </div>
 
-      {/* Save, in the same bar as the profile's, above the tab bar. */}
+      {/* Save at the left and Delete at the right, in the same bar as the profile's, above the tab bar.
+          The server refuses a delete while guests have open bookings on the listing. */}
       <div ref={saveBarRef} className="ag-bookbar ag-host-savebar" data-testid="listing-savebar">
         <div className="ag-wrap">
           {msg?.ok ? (
@@ -565,7 +563,7 @@ export default function ProviderListingEdit() {
               <ButtonLink to="/provider/profile" go>{t('hostProfile.title')}</ButtonLink>
             </div>
           ) : (
-            <>
+            <div className="ag-host-saverow">
               {/* While photos upload, the line says why Save is held, and is read out when it changes. */}
               <p className={`msg ${msg ? 'text-[var(--fail)]' : 'text-[var(--ink-muted)]'}`} role={msg ? 'alert' : 'status'} aria-live={msg ? undefined : 'polite'} data-testid="listing-msg">
                 {msg ? msg.text : photosUploading ? t('listing.photos_uploading_hint', 'Your photos are still uploading. Save turns on when they finish.') : t('hostProfile.save_hint')}
@@ -573,7 +571,8 @@ export default function ProviderListingEdit() {
               <Button variant="primary" go onClick={save} disabled={busy || switching || photosUploading} data-testid="listing-save">
                 {busy ? t('common.loading') : photosUploading ? t('listing.photos_uploading', 'Uploading photos…') : t('listing.save', 'Save')}
               </Button>
-            </>
+              <Button variant="stop" onClick={remove} disabled={busy || switching} data-testid="listing-delete">{t('common.delete')}</Button>
+            </div>
           )}
         </div>
       </div>

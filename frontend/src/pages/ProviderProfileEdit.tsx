@@ -9,6 +9,7 @@ import AvatarUploader from '@/components/provider/AvatarUploader';
 import { useAppStatus } from '@/context/AppStatus'; // TEMPORARY(legal-pause)
 import MultiChips from '@/components/provider/MultiChips';
 import Fold from '@/components/provider/Fold';
+import InviteHostLink from '@/components/provider/InviteHostLink';
 import { useSeo } from '@/components/Seo';
 import { Box, Button, Chip, Chips, SelectField, TextArea, TextField } from '@/components/ag';
 import { sizedImage } from '@/lib/photoSize';
@@ -348,16 +349,16 @@ export default function ProviderProfileEdit() {
           <TextArea label={t('hostProfile.bio')} rows={4} value={form.host_bio} onChange={(e) => set({ host_bio: e.target.value })} />
         </Fold>
 
-        {/* The rest, folded away: who drives guests on (homestays, cafes, shops). */}
+        {/* Who drives guests on (homestays, cafes, shops): always open, in its own card. */}
         {recommendsDrivers && (
-          <Fold title={t('hostProfile.more', 'More settings')} testid="profile-more">
-            <div data-testid="profile-recommended">
-              <Group label={t('hostProfile.recommended_drivers')}>
-                <DriverPicker selected={form.recommended_drivers} onChange={(recommended_drivers) => set({ recommended_drivers })} />
-              </Group>
-            </div>
-          </Fold>
+          <Box as="section" data-testid="profile-drivers">
+            <h2>{t('hostProfile.recommended_drivers')}</h2>
+            <DriverPicker selected={form.recommended_drivers} onChange={(recommended_drivers) => set({ recommended_drivers })} />
+          </Box>
         )}
+
+        {/* The host's referral link, open as on the profile. Not part of the form, so it comes last. */}
+        <InviteHostLink />
       </div>
 
       {/* Save, as the prototype's "Save profile" button, in a bar that stays above the tab bar

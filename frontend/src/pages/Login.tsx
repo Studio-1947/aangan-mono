@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { WhatsappLogo } from '@phosphor-icons/react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { Icon } from '@/components/ag/Icon';
@@ -220,24 +221,30 @@ export default function Login() {
 
   return (
     <div className="ag-wrap">
-      <Seo title={t('ui.login.phoneq', 'Your phone number')} noindex />
+      <Seo title={t('ui.login.waq', 'Your WhatsApp number')} noindex />
       <div className="ag-main ag-account-login">
         {step === 1 && (
           <form onSubmit={sendOtp} className="flex flex-col gap-4" data-testid="login-step-1">
-            <PageHead title={t('ui.login.phoneq', 'Your phone number')} sub={t('ui.login.lead', 'No password needed. We send a one-time code to your phone.')} />
-            {/* One field, one name: "Phone number" everywhere; the hint says the code goes on
-                WhatsApp first and falls back to SMS (QA 3.2). */}
+            <PageHead title={t('ui.login.waq', 'Your WhatsApp number')} sub={t('ui.login.lead', 'No password needed. We send a one-time code to your WhatsApp.')} />
+            {/* One field, one name: "WhatsApp number" everywhere, with its logo in the field, so people
+                know which of their numbers to type. The hint says SMS is the fallback (QA 3.2). */}
             <div className="flex flex-col gap-1.5">
+              {/* Above both boxes: inside the country box's own width it wrapped onto two lines. */}
+              <label htmlFor="login-phone" className="text-sm font-medium text-[var(--ink-strong)]">{t('auth.phone_label')}</label>
               <div className="flex items-end gap-2">
                 {/* Only "IN +91" shows in the box; the open list names each country. */}
-                <SelectField label={t('auth.phone_label')} value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPhone(''); }}
+                <SelectField value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPhone(''); }}
                   aria-label={t('ui.login.country_code')} data-testid="login-country" className="w-[124px] flex-none">
                   {OTP_COUNTRIES.map((item) => <option key={item.code} value={item.code} label={`${item.iso} ${item.code}`}>{item.iso} {item.code}</option>)}
                 </SelectField>
-                <TextField value={phone} onChange={(e) => setPhone(nationalPhone(e.target.value, country))} required
-                  type="tel" inputMode="tel" autoComplete="tel" aria-label={t('auth.phone_label')}
-                  aria-describedby="login-phone-hint" className="flex-1 min-w-0"
-                  data-testid="login-phone" placeholder={'0'.repeat(country.nationalDigits)} />
+                <div className="relative min-w-0 flex-1">
+                  <WhatsappLogo size={22} weight="fill" color="#25D366" aria-hidden="true" data-testid="login-whatsapp-icon"
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" />
+                  <TextField id="login-phone" value={phone} onChange={(e) => setPhone(nationalPhone(e.target.value, country))} required
+                    type="tel" inputMode="tel" autoComplete="tel" aria-label={t('auth.phone_label')}
+                    aria-describedby="login-phone-hint" className="[&_input]:!pl-[46px] [&_input]:!pr-3"
+                    data-testid="login-phone" placeholder={'0'.repeat(country.nationalDigits)} />
+                </div>
               </div>
               <p id="login-phone-hint" data-testid="login-phone-hint" className="ag-small !text-xs !leading-4">{t('auth.phone_hint')}</p>
             </div>

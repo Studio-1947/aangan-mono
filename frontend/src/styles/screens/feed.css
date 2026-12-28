@@ -65,9 +65,10 @@
 .ag-feed-wxcol b { font: 500 15px/18px var(--font); }
 .ag-feed-wxcol i { font-style: normal; opacity: .7; }
 /* Day details (humidity, wind, UV, sunrise, sunset): one row, scrolls sideways on small phones */
-.ag-feed-wxfacts { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(64px, 1fr)); gap: 4px; margin: 4px 0 12px; overflow-x: auto; scrollbar-width: none; }
-.ag-feed-wxfacts::-webkit-scrollbar { display: none; }
-.ag-feed-wxfacts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-feed-wxfacts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 4px 0 12px; }
+.ag-feed-wxfacts > div { display: flex; flex-direction: column; gap: 2px; }
+/* Five do not fit in one row on a narrow phone: three and two, in line with each other. */
+@media (max-width: 379px) { .ag-feed-wxfacts { justify-content: flex-start; } .ag-feed-wxfacts > div { min-width: 30%; } }
 .ag-feed-wxfacts dt { display: flex; align-items: center; gap: 4px; font: 500 11px/14px var(--font); opacity: .75; }
 .ag-feed-wxfacts dt svg { flex: none; width: 13px; height: 13px; }
 .ag-feed-wxfacts dd { margin: 0; font: 600 14px/18px var(--font); white-space: nowrap; }

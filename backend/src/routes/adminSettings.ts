@@ -7,13 +7,16 @@
  *   GET /admin/settings/app-release   the mobile app's release policy (lib/appRelease.ts)
  *   PUT /admin/settings/app-release   { min_version, latest_version, latest_build, release_notes }
  *                                     to set it, { reset: true } to go back to the .env default
+ *   GET /admin/settings/repeat-listings   what happens when a host adds a listing they already have
+ *   PUT /admin/settings/repeat-listings   { mode: off | watch | warn | block }, or null for the .env default
  */
 import { Router, Request, Response } from 'express';
 
 import { log } from '../config';
 import { authenticateToken, requireAdmin } from '../middleware/auth';
 import { rateLimiter } from '../middleware/rateLimiter';
-import { maintenanceState, setMaintenance } from '../lib/siteSettings';
+import { maintenanceState, repeatListingState, setMaintenance, setRepeatListingMode } from '../lib/siteSettings';
+import { REPEAT_MODES } from '../lib/repeatListing';
 import { appReleaseState, parseAppRelease, setAppRelease } from '../lib/appRelease';
 
 const router = Router();
@@ -51,6 +54,21 @@ router.put('/admin/settings/app-release', ...admin, writeLimit, async (req: Requ
   const state = await setAppRelease(parsed.release, req.user.id);
   const r = parsed.release;
   log.warn(`[admin-settings] admin=${req.user.id} set app release min=${r.min_version} latest=${r.latest_version} build=${r.latest_build ?? '-'}`);
+  res.json(state);
+});
+
+router.get('/admin/settings/repeat-listings', ...admin, async (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await repeatListingState());
+});
+
+router.put('/admin/settings/repeat-listings', ...admin, writeLimit, async (req: Request, res: Response) => {
+  const mode = req.body?.mode;
+  if (mode !== null && !REPEAT_MODES.includes(mode)) {
+    return res.status(400).json({ detail: `mode must be one of ${REPEAT_MODES.join(', ')}, or null` });
+  }
+  const state = await setRepeatListingMode(mode, req.user.id);
+  log.warn(`[admin-settings] admin=${req.user.id} set repeat_listings=${mode ?? 'env default'} -> now ${state.mode}`);
   res.json(state);
 });
 

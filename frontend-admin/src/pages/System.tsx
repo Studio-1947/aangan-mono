@@ -3,6 +3,7 @@ import { Database, ListChecks } from 'lucide-react';
 import { useAdminData } from '@/context/AdminDataContext';
 import MaintenanceSwitch from '@/components/admin/MaintenanceSwitch';
 import AppReleaseCard from '@/components/admin/AppReleaseCard';
+import RepeatListingsCard from '@/components/admin/RepeatListingsCard';
 import MaintenanceTab from '@/components/admin/MaintenanceTab';
 import CleanupPanel from '@/components/admin/CleanupPanel';
 import { Page, PageHeader, RefreshButton, ActionMessage, DataGate } from '@/components/layout/Page';
@@ -41,6 +42,11 @@ export default function System() {
         <section aria-labelledby="app-h" className="flex flex-col gap-3">
           <h2 id="app-h" className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Mobile app</h2>
           <AppReleaseCard />
+        </section>
+
+        <section aria-labelledby="repeat-h" className="flex flex-col gap-3">
+          <h2 id="repeat-h" className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Host listings</h2>
+          <RepeatListingsCard />
         </section>
 
         <section aria-labelledby="clean-h" className="flex flex-col gap-3">

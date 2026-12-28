@@ -32,6 +32,9 @@ import {
   isSpotPublished, publicSpotVisibility, spotOrdering, SpotValidationError,
 } from '../lib/spots';
 import { isListingHidden, listingShownSql } from '../lib/listingHidden';
+import { findRepeat, needsFor, refusesRepeat, repeatDetail } from '../lib/repeatListing';
+import { repeatListingState } from '../lib/siteSettings';
+import { normaliseVehicleNumber } from '../lib/vehicleNumber';
 
 /** The listing types the app knows how to render. Mirrors the enum in the OpenAPI blocks below. */
 const LISTING_TYPES = ['spot', 'homestay', 'driver', 'guide', 'shop', 'cafe', 'event', 'biodiversity'];
@@ -675,6 +678,14 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
   }
 
   let storedExtras = extras;
+  // "This is a different car", with its number plate: kept in its one spelling, or refused as a typo.
+  if (req.body.confirm_different === true && type === 'driver' && extras?.vehicle_number) {
+    const plate = normaliseVehicleNumber(extras.vehicle_number);
+    if (!plate) {
+      return res.status(400).json({ detail: 'That vehicle number does not look right. Copy it from your number plate, for example WB 74 A 1234.', code: 'bad_plate' });
+    }
+    storedExtras = { ...extras, vehicle_number: plate };
+  }
   if (type === SPOT_TYPE) {
     try {
       storedExtras = parseSpotExtras(extras);
@@ -725,7 +736,38 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
     }
   }
 
-  await db.insert(schema.listings).values(listing);
+  // Has the host already got this listing (lib/repeatListing.ts)? The team adds what it likes. One
+  // add at a time per host, so the same form sent twice cannot slip past the check.
+  const repeats = req.user.role === 'admin' ? null : await repeatListingState();
+  const refused = !repeats || repeats.mode === 'off'
+    ? await db.insert(schema.listings).values(listing).then(() => null)
+    : await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`listing-add:${providerId}`}))`);
+      const own = await tx.select().from(schema.listings)
+        .where(and(eq(schema.listings.providerId, providerId), eq(schema.listings.type, type)));
+      const found = findRepeat(listing, own);
+      if (found) {
+        const aware = req.body.repeat_check === true;
+        const confirmed = req.body.confirm_different === true;
+        const refuse = refusesRepeat({ mode: repeats.mode, aware, confirmed, next: listing, match: found.match });
+        log.warn(`[repeat-listing] mode=${repeats.mode} match=${found.match} type=${type} provider=${providerId} existing=${found.listing.id} new=${refuse ? '-' : listing.id} aware=${aware} confirmed=${confirmed} ${refuse ? 'refused' : 'allowed'}`);
+        if (refuse) return found;
+      }
+      await tx.insert(schema.listings).values(listing);
+      return null;
+    });
+  if (refused) {
+    const had = refused.listing;
+    return res.status(409).json({
+      detail: repeatDetail(listing, refused.match),
+      code: 'repeat_listing',
+      repeat: {
+        match: refused.match,
+        needs: needsFor(type, refused.match),
+        listing: { id: had.id, title: had.title, type: had.type, location: had.location, price: had.price, image: had.image },
+      },
+    });
+  }
 
   // One immutable launch announcement is created with the listing, rather than asking every host
   // to remember to write one. Draft editorial spots never enter the public feed.

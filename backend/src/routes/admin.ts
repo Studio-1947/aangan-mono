@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import { db } from '../db';
 import * as schema from '../schema';
-import { eq, and, count, inArray, desc, isNull, isNotNull, gt, or, ne } from 'drizzle-orm';
+import { asc, eq, and, count, inArray, desc, isNull, isNotNull, gt, or, ne } from 'drizzle-orm';
 import { SEED_LISTINGS } from '../seed_data';
 import { authenticateToken, requireAdmin, hashPassword } from '../middleware/auth';
 import { rateLimiter } from '../middleware/rateLimiter';
@@ -24,6 +24,7 @@ import { publicSpotVisibility, SPOT_TYPE } from '../lib/spots';
 import { endPass, grantPass, passHistory, readGrantInput, REASON_MAX, REASON_MIN } from '../lib/passGrants';
 import { isListingHidden, listingShownSql } from '../lib/listingHidden';
 import { validateListingPayload } from './listings';
+import { repeatGroups } from '../lib/repeatListing';
 
 const router = Router();
 
@@ -256,6 +257,44 @@ router.get('/admin/listings', authenticateToken, requireAdmin, async (req: Reque
   const items = await db.select().from(schema.listings);
   // `hidden`: hidden by the team (PATCH below), for the console's editor and lists.
   res.json({ items: items.map((l) => ({ ...l, hidden: isListingHidden(l) })) });
+});
+
+/**
+ * @openapi
+ * /admin/listings/repeats:
+ *   get:
+ *     summary: Listings one host has more than once, or that look alike (lib/repeatListing.ts)
+ *     description: Read only. `bookings` and `paid` say which copy to be careful with.
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ groups: [{ exact, provider_id, business_name, listings }] }, full copies first" }
+ */
+router.get('/admin/listings/repeats', authenticateToken, requireAdmin, async (_req: Request, res: Response) => {
+  const all = await db.select().from(schema.listings)
+    .where(inArray(schema.listings.type, ['homestay', 'driver', 'guide', 'cafe', 'shop']))
+    .orderBy(asc(schema.listings.createdAt), asc(schema.listings.id));
+  const groups = repeatGroups(all);
+  const ids = groups.flatMap((g) => g.listings.map((l) => l.id));
+  const [booked, hosts] = ids.length ? await Promise.all([
+    db.select({ id: schema.bookings.listingId, n: count() }).from(schema.bookings)
+      .where(inArray(schema.bookings.listingId, ids)).groupBy(schema.bookings.listingId),
+    db.select({ id: schema.providers.id, name: schema.providers.businessName }).from(schema.providers)
+      .where(inArray(schema.providers.id, [...new Set(groups.map((g) => g.listings[0].providerId))])),
+  ]) : [[], []];
+  const bookings = new Map(booked.map((b) => [b.id, Number(b.n)]));
+  const names = new Map(hosts.map((h) => [h.id, h.name]));
+  res.json({
+    groups: groups.map((g) => ({
+      exact: g.exact,
+      provider_id: g.listings[0].providerId,
+      business_name: names.get(g.listings[0].providerId) ?? '',
+      listings: g.listings.map((l) => ({
+        id: l.id, title: l.title, type: l.type, location: l.location, price: l.price, image: l.image,
+        created_at: l.createdAt, hidden: isListingHidden(l), paid: !!l.memberNo, bookings: bookings.get(l.id) ?? 0,
+      })),
+    })),
+  });
 });
 
 /** The fields the team may change on a host's behalf. Type is not one: it drives the listing's

@@ -29,6 +29,7 @@ const ProviderDashboard = lazy(() => import('@/pages/ProviderDashboard'));
 const ProviderProfile = lazy(() => import('@/pages/ProviderProfile'));
 const ProviderProfileEdit = lazy(() => import('@/pages/ProviderProfileEdit'));
 const ProviderWebsite = lazy(() => import('@/pages/ProviderWebsite'));
+const ProviderListing = lazy(() => import('@/pages/ProviderListing'));
 const ProviderListingEdit = lazy(() => import('@/pages/ProviderListingEdit'));
 const TouristDashboard = lazy(() => import('@/pages/TouristDashboard'));
 const MyTrips = lazy(() => import('@/pages/MyTrips'));
@@ -127,7 +128,8 @@ export default function App() {
                     <Route path="/provider/profile" element={<ProviderProfile />} />
                     <Route path="/provider/profile/edit" element={<ProviderProfileEdit />} />
                     <Route path="/provider/website" element={<ProviderWebsite />} />
-                    <Route path="/provider/listings/:id" element={<ProviderListingEdit />} />
+                    <Route path="/provider/listings/:id" element={<ProviderListing />} />
+                    <Route path="/provider/listings/:id/edit" element={<ProviderListingEdit />} />
                     <Route path="/profile/edit" element={<EditProfile />} />
                     <Route path="/dashboard" element={<TouristDashboard />} />
                     <Route path="/my-trips" element={<TravellerOnly><MyTrips /></TravellerOnly>} />

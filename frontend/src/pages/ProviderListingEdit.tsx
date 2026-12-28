@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Eye } from '@phosphor-icons/react';
 import api from '@/lib/api';
 import { apiError } from '@/lib/plans';
-import { useAuth } from '@/context/AuthContext';
 import { useSeo } from '@/components/Seo';
 import { uploadImages } from '@/lib/uploadImage';
 import { photoGoalFor } from '@/lib/photoGoal';
@@ -21,20 +20,19 @@ import AreasPicker, { type Area } from '@/components/provider/AreasPicker';
 import Fold from '@/components/provider/Fold';
 import LicenceUpload from '@/components/provider/LicenceUpload';
 import LocationVerify from '@/components/provider/LocationVerify';
-import OwnersSection from '@/components/provider/OwnersSection';
 import MultiChips, { GUIDE_TYPES, SEASONS } from '@/components/provider/MultiChips';
-import ListingMembershipCard from '@/components/provider/dashboard/ListingMembershipCard';
-import { VerifyProgress } from '@/components/provider/dashboard/KycSection';
 import { Button, ButtonLink, SelectField, TextArea, TextField } from '@/components/ag';
 import { useCrumbTitle } from '@/components/PageBack';
+import useGoBack from '@/hooks/useGoBack';
+import { useMyListing } from '@/hooks/useMyListing';
 
 /**
- * One listing's own editor (/provider/listings/:id), opened from the Business profile's list of
- * listings. A host can run several homestays, cafes, shops or vehicles, and each keeps its own
- * offers (rooms and food, menu, goods, services, routes), the details that go with them, and its
- * photos (user decision 2026-11-24; the server's PROPERTY_FIELDS). Since 2026-11-26 it also holds
- * this listing's membership, a car's numbers and licence, a guide's kinds and seasons, and the
- * business's co-owners, so the profile keeps only the business-wide basics (name, phone, about you).
+ * One listing's form (/provider/listings/:id/edit), opened from Edit on the listing's page
+ * (pages/ProviderListing). A host can run several homestays, cafes, shops or vehicles, and each
+ * keeps its own offers (rooms and food, menu, goods, services, routes), the details that go with
+ * them, and its photos (user decision 2026-11-24; the server's PROPERTY_FIELDS), a car's numbers and
+ * licence, and a guide's kinds and seasons. The page it opens from holds what saves at once: the
+ * Taking bookings switch, the membership and the business's co-owners.
  *
  * Saving writes the listing's details (PUT /listings/:id), then its offers and photos through the
  * profile save with `listing_id` (PATCH /providers/me), which checks every row as the profile always
@@ -130,53 +128,33 @@ export default function ProviderListingEdit() {
   const { id } = useParams();
   const nav = useNavigate();
   const location = useLocation();
-  const { user, loading: authLoading, provider, refreshProvider } = useAuth();
-
-  const [listing, setListing] = useState<any>(null);
+  const { listing, setListing, state, load, provider, refreshProvider } = useMyListing(id, `/provider/listings/${id}/edit`);
   useCrumbTitle(listing?.title);
-  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
-  const [switching, setSwitching] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   // Photos still uploading in a rooms / food / menu / goods / services list, by list. Save waits for
   // them (and for the gallery), so a photo never misses the save it was added for.
   const [rowUploads, setRowUploads] = useState<Record<string, boolean>>({});
   const trackUploads = (list: string) => (on: boolean) => setRowUploads((p) => (!!p[list] === on ? p : { ...p, [list]: on }));
   const photosUploading = !!uploading || Object.values(rowUploads).some(Boolean);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  // Bumped after a save or a location check, so the Verified-tick checklist reads the new state.
-  const [checkVersion, setCheckVersion] = useState(0);
-  useSeo({ title: listing?.title || t('lf.edit_title') });
+  const [msg, setMsg] = useState<string | null>(null);
+  // Back to the listing: one step back when it was opened from there (or the dashboard), else straight to it.
+  const leave = useGoBack(`/provider/listings/${id}`);
+  useSeo({ title: t('lf.edit_title') });
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) { nav(`/login?next=/provider/listings/${id}`); return; }
-    if (user.role !== 'provider') nav('/provider/onboard');
-    else if (!provider) refreshProvider();
-  }, [authLoading, user, provider, id, nav, refreshProvider]);
-
-  // The host's listings, as the profile reads them; only this business's own can be saved here.
-  const load = useCallback(() => api.get('/bookings/provider')
-    .then((r) => {
-      const l = (r.data.listings || []).find((x: any) => x.id === id && x.provider_id === provider?.id);
-      setListing(l || null);
-      setState(l ? 'ready' : 'missing');
-      return l;
-    })
-    .catch(() => { setState('failed'); return null; }), [id, provider?.id]);
   // Once per business: a save refreshes `provider`, and reloading here would drop edits typed since.
   useEffect(() => {
     if (!provider?.id) return;
     load().then((l) => { if (l) setForm(formFrom(l, provider)); });
   }, [provider?.id, load]);
 
-  // Links land on a part: the dashboard's Menu button (#menu) and the checklist's "Add" links
-  // (#photos, #prices) come here through the profile. Open that part once the form is drawn.
+  // Links land on a part: the dashboard's Menu button (#menu), a photos reminder (#photos) and the
+  // checklist's "fix" links on the listing's page. Open that part once the form is drawn.
   const scrolled = useRef(false);
   const hash = location.hash.slice(1);
   useEffect(() => {
-    if (!form || scrolled.current || !['menu', 'photos', 'prices'].includes(hash)) return;
+    if (!form || scrolled.current || !['menu', 'photos', 'prices', 'details', 'location', 'vehicle', 'guiding'].includes(hash)) return;
     scrolled.current = true;
     window.requestAnimationFrame(() => document.getElementById(hash === 'menu' ? 'prices' : hash)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }, [form, hash]);
@@ -196,7 +174,6 @@ export default function ProviderListingEdit() {
   }, [formReady]);
 
   const set = (patch: Partial<Form>) => {
-    setMsg((m) => (m?.ok ? null : m));
     setForm((f) => (f ? { ...f, ...patch } : f));
   };
 
@@ -205,7 +182,7 @@ export default function ProviderListingEdit() {
     if (!files?.length) return;
     setUploading('images');
     try { const urls = await uploadImages(files); setForm((f) => (f ? { ...f, images: [...f.images, ...urls] } : f)); }
-    catch (err) { setMsg({ ok: false, text: typeof err === 'string' ? err : t('kyc.uploadFailed') }); }
+    catch (err) { setMsg(typeof err === 'string' ? err : t('kyc.uploadFailed')); }
     finally { setUploading(null); }
   };
 
@@ -222,18 +199,6 @@ export default function ProviderListingEdit() {
   if (!form || !listing) return <div className="ag-wrap"><div className="ag-main"><p className="ag-small">{t('common.loading')}</p></div></div>;
 
   const type: string = listing.type;
-  const taking = listing.extras?.available !== false;
-  const setTaking = async (on: boolean) => {
-    setSwitching(true);
-    try {
-      await api.patch(`/listings/${listing.id}`, { extras: { ...(listing.extras || {}), available: on } });
-      setListing((l: any) => ({ ...l, extras: { ...(l.extras || {}), available: on } }));
-    } catch (e: any) {
-      setMsg({ ok: false, text: e?.response?.data?.detail || t('ui.providerProfile.could_not_save') });
-    } finally {
-      setSwitching(false);
-    }
-  };
   const remove = async () => {
     if (!window.confirm(t('pd.delete_confirm', 'Delete this listing? This cannot be undone.'))) return;
     setBusy(true);
@@ -242,7 +207,7 @@ export default function ProviderListingEdit() {
       nav('/provider/profile#listings', { replace: true });
     } catch (e: any) {
       // Refused while guests have open or upcoming bookings on it; the server says what to close first.
-      setMsg({ ok: false, text: apiError(e, t('pd.delete_failed', 'Could not delete this listing.')) });
+      setMsg(apiError(e, t('pd.delete_failed', 'Could not delete this listing.')));
       setBusy(false);
     }
   };
@@ -276,12 +241,12 @@ export default function ProviderListingEdit() {
       // Open Details (even if the host closed it again) and bring it into view.
       const details = document.getElementById('details') as HTMLDetailsElement | null;
       if (details) { details.open = true; details.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-      setMsg({ ok: false, text: t('hostProfile.details_required', 'Add the name, place and a description under Details.') });
+      setMsg(t('hostProfile.details_required', 'Add the name, place and a description under Details.'));
       return;
     }
     // Every room says how many people it sleeps: that is the most it takes, unless it has an extra mattress.
     if (type === 'homestay' && form.rooms.some((r) => r.name.trim() && !roomFit(r).occ)) {
-      setMsg({ ok: false, text: t('hostProfile.rooms_need_sleeps') });
+      setMsg(t('hostProfile.rooms_need_sleeps'));
       return;
     }
     setBusy(true);
@@ -335,14 +300,12 @@ export default function ProviderListingEdit() {
         },
       });
       await api.patch('/providers/me', { listing_id: listing.id, profile });
-      const fresh = await load();
-      if (fresh) setForm(formFrom(fresh, provider));
-      // The first listing is mirrored on the profile, whose checklist reads it.
+      // The first listing is mirrored on the profile.
       await refreshProvider();
-      setCheckVersion((v) => v + 1);
-      setMsg({ ok: true, text: t('hostProfile.listing_saved', 'Saved. Travellers see the changes on this listing.') });
+      toast.success(t('hostProfile.listing_saved', 'Saved. Travellers see the changes on this listing.'));
+      leave();
     } catch (e: any) {
-      setMsg({ ok: false, text: e?.response?.data?.detail || e?.message || t('ui.providerProfile.could_not_save') });
+      setMsg(e?.response?.data?.detail || e?.message || t('ui.providerProfile.could_not_save'));
     } finally {
       setBusy(false);
     }
@@ -353,37 +316,11 @@ export default function ProviderListingEdit() {
       <div className="ag-main pb-[calc(var(--page-cta-h)+24px)]" data-testid="listing-edit">
         <div>
           <p className="ag-host-typeline">{t(`ob.wz.t_${type}`, { defaultValue: type })}</p>
-          <h1 className="ag-host-tabh">{listing.title}</h1>
-          <p className="ag-small mt-3">{listing.location}</p>
-          <ButtonLink to={`/listing/${listing.id}`} size="sm" className="mt-3" icon={<Eye />} data-testid="listing-view">{t('common.view')}</ButtonLink>
+          <h1 className="ag-host-tabh">{t('lf.edit_title')}</h1>
+          <p className="ag-small mt-3">{listing.title}</p>
         </div>
 
-        {/* This listing's own Taking bookings switch (the one the server checks), saved at once. */}
-        <label className="ag-box ag-host-switch" data-testid="listing-taking">
-          <span>
-            <b>{t('host.taking', 'Taking bookings')}</b>
-            <span className="ag-small">
-              {/* As the dashboard's explainer reads it: "On this listing shows…", "Off it stays…". */}
-              <b className={taking ? 'text-[var(--ok)]' : 'text-[var(--fail)]'}>{taking ? t('host.on', 'On') : t('host.off', 'Off')}</b>{' '}
-              {taking ? t('host.tg_on', 'this listing shows to travellers and they can ask to book.') : t('host.tg_off', 'it stays on your website, but travellers cannot book it (full, closed for the season, or on a break).')}
-            </span>
-          </span>
-          <input type="checkbox" role="switch" checked={taking} disabled={switching || busy} onChange={(e) => setTaking(e.target.checked)} data-testid="listing-taking-switch" />
-        </label>
-
-        {/* This listing's own yearly membership (one per listing, decision 2026-11-25), as on the dashboard. */}
-        {listing.plan?.needed && (
-          <ListingMembershipCard listing={listing} typeLabel={t(`ob.wz.t_${type}`, { defaultValue: type })} provider={provider} user={user}
-            onPaid={async () => { await refreshProvider(); await load(); }} />
-        )}
-
-        {/* What is left for the Verified tick; each "fix" link opens that part of this page. */}
-        <VerifyProgress listingId={listing.id} version={checkVersion} openPart={(part) => {
-          const el = document.getElementById(part) as HTMLDetailsElement | null;
-          if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-        }} />
-
-        <Fold title={t('hostProfile.details', 'Details')} summary={[form.title, form.location].filter(Boolean).join(' · ')} id="details" testid="listing-details">
+        <Fold title={t('hostProfile.details', 'Details')} summary={[form.title, form.location].filter(Boolean).join(' · ')} id="details" open={hash === 'details'} testid="listing-details">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <TextField label={t('lf.title')} value={form.title} onChange={(e) => set({ title: e.target.value })} data-testid="listing-title" />
             {/* A driver's price follows their cheapest route; others type one, which their cheapest priced offer replaces. */}
@@ -499,7 +436,6 @@ export default function ProviderListingEdit() {
                 setListing((l: any) => ({ ...l, latitude: loc.latitude, longitude: loc.longitude,
                   extras: { ...(l.extras || {}), location_verified: { verified_at: loc.verified_at, source: loc.source, gps_gap_m: loc.gps_gap_m } } }));
                 await refreshProvider();
-                setCheckVersion((v) => v + 1);
               }} />
           </Fold>
         )}
@@ -548,32 +484,21 @@ export default function ProviderListingEdit() {
           </div>
         </Fold>
 
-        {/* Co-owners run the whole business, so they are the same on every listing's page. */}
-        <OwnersSection onLeft={async () => { await refreshProvider(); nav('/'); }} />
+        {/* Last, away from Save. The server refuses a delete while guests have open bookings on the listing. */}
+        <Button variant="stop" onClick={remove} disabled={busy} className="self-start" data-testid="listing-delete">{t('common.delete')}</Button>
       </div>
 
-      {/* Save at the left and Delete at the right, in the same bar as the profile's, above the tab bar.
-          The server refuses a delete while guests have open bookings on the listing. */}
-      <div ref={saveBarRef} className="ag-bookbar ag-host-savebar" data-testid="listing-savebar">
+      {/* Save, then Cancel, in the same bar as the business profile's form, above the tab bar. */}
+      <div ref={saveBarRef} className="ag-bookbar ag-host-savebar pair" data-testid="listing-savebar">
         <div className="ag-wrap">
-          {msg?.ok ? (
-            <div className="ag-host-saverow" data-testid="listing-saved-actions">
-              <p className="msg text-[var(--ok)]">{msg.text}</p>
-              <Button variant="text" onClick={() => setMsg(null)}>{t('ui.providerProfile.keep_editing')}</Button>
-              <ButtonLink to="/provider/profile" go>{t('hostProfile.title')}</ButtonLink>
-            </div>
-          ) : (
-            <div className="ag-host-saverow">
-              {/* While photos upload, the line says why Save is held, and is read out when it changes. */}
-              <p className={`msg ${msg ? 'text-[var(--fail)]' : 'text-[var(--ink-muted)]'}`} role={msg ? 'alert' : 'status'} aria-live={msg ? undefined : 'polite'} data-testid="listing-msg">
-                {msg ? msg.text : photosUploading ? t('listing.photos_uploading_hint', 'Your photos are still uploading. Save turns on when they finish.') : t('hostProfile.save_hint')}
-              </p>
-              <Button variant="primary" go onClick={save} disabled={busy || switching || photosUploading} data-testid="listing-save">
-                {busy ? t('common.loading') : photosUploading ? t('listing.photos_uploading', 'Uploading photos…') : t('listing.save', 'Save')}
-              </Button>
-              <Button variant="stop" onClick={remove} disabled={busy || switching} data-testid="listing-delete">{t('common.delete')}</Button>
-            </div>
-          )}
+          {/* While photos upload, the line says why Save is held, and is read out when it changes. */}
+          <p className={`msg ${msg ? 'text-[var(--fail)]' : 'text-[var(--ink-muted)]'}`} role={msg ? 'alert' : 'status'} aria-live={msg ? undefined : 'polite'} data-testid="listing-msg">
+            {msg || (photosUploading ? t('listing.photos_uploading_hint', 'Your photos are still uploading. Save turns on when they finish.') : t('hostProfile.save_hint'))}
+          </p>
+          <Button variant="primary" go onClick={save} disabled={busy || photosUploading} data-testid="listing-save">
+            {busy ? t('common.loading') : photosUploading ? t('listing.photos_uploading', 'Uploading photos…') : t('listing.save', 'Save')}
+          </Button>
+          <Button variant="text" onClick={leave} disabled={busy} data-testid="listing-cancel">{t('common.cancel')}</Button>
         </div>
       </div>
     </div>

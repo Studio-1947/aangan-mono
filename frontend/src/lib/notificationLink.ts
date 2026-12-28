@@ -87,8 +87,8 @@ export function noteTarget(
   if (target) return target;
   const to = (path: string): LinkTarget => ({ kind: 'route', to: path });
   if (isBookingNote(n.kind)) return to(isHostMode ? `/provider/dashboard?s=bookings${n.ref_id ? `&b=${encodeURIComponent(n.ref_id)}` : ''}` : '/my-trips');
-  // "Add photos to your listing": straight to that listing's editor (host side only).
-  if (n.kind === 'listing_photos') return to(n.ref_id ? `/provider/listings/${encodeURIComponent(n.ref_id)}` : '/provider/dashboard');
+  // "Add photos to your listing": straight to the photos in that listing's form (host side only).
+  if (n.kind === 'listing_photos') return to(n.ref_id ? `/provider/listings/${encodeURIComponent(n.ref_id)}/edit#photos` : '/provider/dashboard');
   if (n.kind?.startsWith('delivery')) return to(isHostMode ? '/provider/dashboard' : '/my-trips');
   if (n.kind === 'place_suggestion_live' && n.ref_id) return to(`/listing/${n.ref_id}`);
   if (n.kind?.startsWith('place_suggestion')) return to('/#my-suggestions');

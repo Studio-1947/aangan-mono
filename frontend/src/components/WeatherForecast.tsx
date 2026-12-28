@@ -140,6 +140,11 @@ function SkyMessage({ title, children, testId }: { title: React.ReactNode; child
   );
 }
 
+/** Chrome has no Nepali day names and would write them in English. */
+const NE_DAYS = ['आइत', 'सोम', 'मङ्गल', 'बुध', 'बिहि', 'शुक्र', 'शनि'];
+const weekday = (d: Date, lang: string, style: 'long' | 'short') =>
+  lang.startsWith('ne') ? NE_DAYS[d.getDay()] + (style === 'long' ? 'बार' : '') : d.toLocaleDateString(lang, { weekday: style });
+
 /**
  * One card: the chosen day large (today by default, showing right now), its details in one row,
  * Kanchenjunga at that day's sunrise in hill places, then the five days. Each day is a button that
@@ -158,7 +163,7 @@ function ForecastView({ place, days, peak = false, testId }: { place: string; da
     if (i === 0) return t('weather.today');
     if (i === 1) return t('weather.tomorrow', 'Tomorrow');
     const dt = parseDate(d.date);
-    return dt ? dt.toLocaleDateString(lang, { weekday: 'long' }) : d.date;
+    return dt ? weekday(dt, lang, 'long') : d.date;
   };
   const clock = (d: DayForecast, v: string | null) => (v ? new Date(`${d.date}T${v}:00`).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : '–');
   const pk = peak ? peakOf(day) : null;
@@ -215,7 +220,7 @@ function ForecastView({ place, days, peak = false, testId }: { place: string; da
         {days.map((d, i) => {
           const dk = kindOf(d.code);
           const dt = parseDate(d.date);
-          const label = i === 0 ? t('weather.today') : dt ? dt.toLocaleDateString(lang, { weekday: 'short' }) : d.date;
+          const label = i === 0 ? t('weather.today') : dt ? weekday(dt, lang, 'short') : d.date;
           const dp = peak ? peakOf(d) : null;
           return (
             <button type="button" key={d.date} data-testid={`weather-forecast-day-${d.date}`} aria-pressed={sel === i}

@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { PLACES, distanceTo, placeFor, roadKm } from '@/lib/places';
+import { nameOfSpot, townOfSpot } from '@/lib/spotName';
 import { rememberRidePoint } from '@/lib/lastRidePoint';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -174,6 +175,8 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
   const [radius, setRadius] = useState<number | null>(null);
+  // Where My location turned out to be, so the button names it.
+  const [spotName, setSpotName] = useState('');
   const [locating, setLocating] = useState(false);
   // Why My location did not work, shown under the button (it used to fail without a word).
   const [locErr, setLocErr] = useState('');
@@ -182,7 +185,12 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     if (!navigator.geolocation) { setLocErr(t('filter.no_location', 'Location is not available on this device.')); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setNear({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setLocating(false); },
+      (pos) => {
+        const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setSpotName('');
+        setNear(at);
+        nameOfSpot(at).then(setSpotName).finally(() => setLocating(false));
+      },
       (e) => {
         setLocating(false);
         setLocErr(e.code === e.PERMISSION_DENIED
@@ -654,18 +662,18 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           onNearOff={() => { setNear(null); setRadius(null); }}
           nearSlot={(
             // A town handed over by Home (?near=Ghum) is named, not passed off as "My location".
-            <Chip on={!!near} className="ag-category-myloc"
+            <Chip on={!!near} className="ag-category-myloc max-w-full"
               onClick={near ? () => { setNear(null); setRadius(null); } : () => { setSelectedLocation('All Locations'); locate(); }}
               disabled={locating} data-testid="near-me-toggle">
               <Icon name="locate" />
-              {locating ? t('ui.category.finding_you') : nearTown || t('category.myloc', 'My location')}
+              <span className="min-w-0 truncate">{locating ? t('ui.category.finding_you') : nearTown || spotName || t('category.myloc', 'My location')}</span>
             </Chip>
           )}
           nearError={locErr}
         >
           {near && (
             <div data-testid="near-me">
-              <FGroup legend={t('filter.how_far', { place: nearTown || t('filter.you', 'you'), defaultValue: 'How far from {{place}}' })}>
+              <FGroup legend={t('filter.how_far', { place: nearTown || townOfSpot(spotName) || t('filter.you', 'you'), defaultValue: 'How far from {{place}}' })}>
                 {[null, 5, 10, 25].map((km) => (
                   <Chip key={String(km)} on={radius === km} onClick={() => setRadius(km)} data-testid={`near-${km ?? 'any'}`}>
                     {km ? t('filter.km', { km, defaultValue: '{{km}} km' }) : t('ui.category.any_distance')}
@@ -732,7 +740,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           <Chips scroll role="group" aria-label={t('category.applied', 'Filters on')} data-testid="category-applied">
             {[
               selectedLocation !== 'All Locations' && { k: 'loc', label: selectedLocation, off: () => setSelectedLocation('All Locations') },
-              !!near && { k: 'near', label: radius ? `${t('filter.within', 'Within')} ${radius} km` : (nearTown || t('filter.my_location', 'My location')), off: () => { setNear(null); setRadius(null); } },
+              !!near && { k: 'near', label: radius ? `${t('filter.within', 'Within')} ${radius} km` : (nearTown || spotName || t('filter.my_location', 'My location')), off: () => { setNear(null); setRadius(null); } },
               !!maxPrice && { k: 'max', label: `≤ ₹${maxPrice.toLocaleString('en-IN')}`, off: () => setMaxPrice(undefined) },
               selectedCab !== 'all' && { k: 'cab', label: selectedCab === 'suv' ? t('ui.categoryFilterBar.cab_suv') : t('ui.categoryFilterBar.cab_hatchback'), off: () => setSelectedCab('all') },
               entryFilter !== 'all' && { k: 'entry', label: entryFilter === 'free' ? t('category.free_entry', 'Free entry') : t('category.paid_entry', 'Paid entry'), off: () => setEntryFilter('all') },

@@ -96,6 +96,15 @@ export const stepsFor = (ty: HostType | ''): StepKey[] => [
   'type', 'place', 'name', 'extras', isFood(ty) ? 'menu' : 'price', ...(ty === 'driver' ? ['areas' as const] : []), 'review',
 ];
 
+/** The host's own listing the server matched (409 repeat_listing, backend lib/repeatListing.ts), and what a different one needs. */
+export type Repeat = {
+  match: 'plate' | 'same' | 'similar';
+  needs: 'plate' | 'name' | 'confirm';
+  listing: { id: string; title: string; type: string; location: string; price: number; image: string };
+  /** When it was refused: a second refusal starts the card afresh. */
+  at: number;
+};
+
 type Draft = {
   type: HostType | '';
   place: Place | null;
@@ -468,13 +477,21 @@ export function useHostWizard() {
   };
   /** Why the place could not be confirmed (it can be verified on the listing later); shown on the last screen. */
   const [locationNote, setLocationNote] = useState('');
-  const submit = async () => {
+  /** Set when the host already has this listing: the review step shows it and asks before adding another. */
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  useEffect(() => { if (step !== 'review') setRepeat(null); }, [step]);
+  const [plateErr, setPlateErr] = useState('');
+  /** The host meant the listing they have: these answers are done with. */
+  const dropDraft = () => { try { sessionStorage.removeItem(draftKey); } catch { /* private mode */ } };
+  /** `different`: the host said it is a different one, with a like car's number plate when that is what was asked. */
+  const submit = async (different?: { plate?: string }) => {
     if (!d.type || !d.place) return;
     if (!user) { askToSignIn(i, true); return; }
     if (putting.current) return;
     putting.current = true;
     setBusy(true);
     setErr('');
+    setPlateErr('');
     try {
       // Photos picked before signing in go up now.
       const photos = (await Promise.all(d.photos.map(hosted))).filter(Boolean);
@@ -493,7 +510,9 @@ export function useHostWizard() {
           longitude: d.place.lng,
           price: startingPrice(),
           image: photos[0] || '',
-          extras: extrasFor(sent),
+          extras: { ...extrasFor(sent), ...(different?.plate ? { vehicle_number: different.plate } : {}) },
+          repeat_check: true,
+          ...(different ? { confirm_different: true } : {}),
         });
         // This listing's own place, confirmed on its own (it never takes another listing's pin).
         const check = locationCheck();
@@ -524,6 +543,11 @@ export function useHostWizard() {
       await finish();
     } catch (e: any) {
       const detail: string = e?.response?.data?.detail || '';
+      if (e?.response?.data?.code === 'repeat_listing' && e.response.data.repeat?.listing) {
+        setRepeat({ ...e.response.data.repeat, at: Date.now() });
+        return;
+      }
+      if (e?.response?.data?.code === 'bad_plate') { setPlateErr(t('ob.wz.repeat_plate_bad')); return; }
       setErr(detail || e?.message || t('ui.useProviderOnboard.failed'));
       // The server names the field it refused (backend lib/contentRules.ts): offer that step.
       setFixAt(/^(Business name|Name)\b/.test(detail) ? 'name' : /^Location\b/.test(detail) ? 'place' : null);
@@ -545,7 +569,7 @@ export function useHostWizard() {
 
   return {
     t, user, nav, d, set, pickType, steps, i, step, err, setErr, fixAt, busy, uploading, next, back, goTo, edit, toReview, adding, locationNote,
-    addPhotos, photoUrl, startingPrice, offerLabels, listedRooms, submit,
+    addPhotos, photoUrl, startingPrice, offerLabels, listedRooms, submit, repeat, plateErr, dropDraft,
   };
 }
 

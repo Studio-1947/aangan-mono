@@ -486,6 +486,15 @@ const envFlag = (name: string): boolean | undefined => {
 export function maintenanceEnabled(): boolean {
   return envFlag('MAINTENANCE') ?? IS_PROD;
 }
+/**
+ * What happens when a host adds a listing they already have (lib/repeatListing.ts): off, watch (only
+ * logged), warn (apps that can show the card ask first) or block (full copies refused for every
+ * app). The admin panel's choice overrides it. Anything else reads as watch, which stops nobody.
+ */
+export function repeatListingDefault(): 'off' | 'watch' | 'warn' | 'block' {
+  const v = process.env.REPEAT_LISTINGS?.trim().toLowerCase();
+  return v === 'off' || v === 'warn' || v === 'block' ? v : 'watch';
+}
 export function homeDeliveryEnabled(): boolean {
   return envFlag('HOME_DELIVERY') ?? false;
 }

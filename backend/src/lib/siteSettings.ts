@@ -13,7 +13,8 @@
 import { eq } from 'drizzle-orm';
 
 import { db, schema } from '../db';
-import { log, maintenanceEnabled } from '../config';
+import { log, maintenanceEnabled, repeatListingDefault } from '../config';
+import { REPEAT_MODES, type RepeatMode } from './repeatListing';
 
 const MAINTENANCE_KEY = 'maintenance';
 const CACHE_MS = 5_000;
@@ -76,4 +77,43 @@ export async function setMaintenance(enabled: boolean | null, by: string): Promi
   }
   cached = null;
   return maintenanceState();
+}
+
+/* ---------- adding a listing the host already has (lib/repeatListing.ts) ---------- */
+
+const REPEAT_KEY = 'repeat_listings';
+
+export interface RepeatListingState {
+  mode: RepeatMode;
+  source: 'admin' | 'env';
+  env_default: RepeatMode;
+  updated_at: string | null;
+}
+
+/** Read on each add (a rare request), so a change in the panel counts at once on every instance. */
+export async function repeatListingState(): Promise<RepeatListingState> {
+  const envDefault = repeatListingDefault();
+  const fallback: RepeatListingState = { mode: envDefault, source: 'env', env_default: envDefault, updated_at: null };
+  try {
+    const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, REPEAT_KEY)).limit(1);
+    if (!row || !REPEAT_MODES.includes(row.value as RepeatMode)) return fallback;
+    return { mode: row.value as RepeatMode, source: 'admin', env_default: envDefault, updated_at: row.updatedAt };
+  } catch (err) {
+    // A failed read must never stop a host adding a listing.
+    log.error(`[siteSettings] could not read repeat_listings: ${(err as Error).message}`);
+    return { ...fallback, mode: 'watch' };
+  }
+}
+
+/** null goes back to the .env default. */
+export async function setRepeatListingMode(mode: RepeatMode | null, by: string): Promise<RepeatListingState> {
+  if (mode === null) {
+    await db.delete(schema.appSettings).where(eq(schema.appSettings.key, REPEAT_KEY));
+  } else {
+    const now = new Date().toISOString();
+    await db.insert(schema.appSettings)
+      .values({ key: REPEAT_KEY, value: mode, updatedAt: now, updatedBy: by })
+      .onConflictDoUpdate({ target: schema.appSettings.key, set: { value: mode, updatedAt: now, updatedBy: by } });
+  }
+  return repeatListingState();
 }

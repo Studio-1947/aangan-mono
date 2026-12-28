@@ -12,7 +12,7 @@ import RoomPhotos from '@/components/provider/RoomPhotos';
 import { Box, Button, ButtonLink, FieldError, IconButton, StepBar, TextField } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
 import { HelpWhatsApp, useHostSignupInfo } from '@/components/provider/onboard/QuickFill';
-import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Room, type StepKey } from './useHostWizard';
+import { HOST_TYPES, HUBS, MAX_GOODS, MAX_PHOTOS, OFFERS, PRESETS, QUICK_DISHES, SHOP_UNITS, type HostType, type HostWizard, type Place, type Repeat, type Room, type StepKey } from './useHostWizard';
 import { photoGoalFor } from '@/lib/photoGoal';
 import { costForTwo } from '@/lib/cafePrice';
 import PaymentDoneCard from '@/components/PaymentDoneCard';
@@ -699,7 +699,7 @@ function ExtrasStep({ w }: { w: HostWizard }) {
 /* ---------- 6. Travellers will see this ---------- */
 /** "Put my listing up" puts it up straight away: nothing is paid here (the dashboard offers the yearly pass). */
 function ReviewStep({ w }: { w: HostWizard }) {
-  const { t, d, busy, submit, startingPrice, offerLabels } = w;
+  const { t, d, busy, submit, startingPrice, offerLabels, repeat } = w;
   // A cafe shows a meal for two from its whole menu (lib/cafePrice.ts), as its card will.
   const forTwo = d.type === 'cafe' ? costForTwo(d.menu) : 0;
   const from = forTwo || startingPrice();
@@ -708,7 +708,7 @@ function ReviewStep({ w }: { w: HostWizard }) {
   const icon = d.type ? TYPE_ICON[d.type] : 'home';
   return (
     <Frame w={w} title={t('ob.wz.review')}
-      cta={(
+      cta={repeat ? <RepeatCard key={repeat.at} w={w} repeat={repeat} /> : (
         <NextButton onClick={() => { void submit(); }} disabled={busy} data-testid="onboard-submit">
           {busy ? t('common.loading') : t('ob.wz.put')}
         </NextButton>
@@ -760,6 +760,63 @@ function ReviewStep({ w }: { w: HostWizard }) {
         </section>
       </article>
     </Frame>
+  );
+}
+
+/**
+ * "You already have this listing": the one the host has, a way to open it, and a way to say this is a
+ * different one. A like car then gives its number plate, anything else its own name; a listing that
+ * only looks alike goes up on the tap.
+ */
+function RepeatCard({ w, repeat }: { w: HostWizard; repeat: Repeat }) {
+  const { t, busy, submit, edit, plateErr, dropDraft } = w;
+  const { listing, needs, match } = repeat;
+  const [askPlate, setAskPlate] = useState(match === 'plate');
+  const [plate, setPlate] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // It takes the place of the button just pressed: bring it into view, and to a screen reader.
+  useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, []);
+  const different = () => {
+    if (needs === 'name') edit('name');
+    else if (needs === 'plate') setAskPlate(true);
+    else void submit({});
+  };
+  return (
+    <Box tone="blush" data-testid="wz-repeat">
+      <div ref={box} tabIndex={-1} role="alert" style={{ outline: 'none' }}>
+        <h2>{match === 'similar' ? t('ob.wz.repeat_like') : t('ob.wz.repeat_title')}</h2>
+        <p className="ag-small">{t('ob.wz.repeat_ask')}</p>
+      </div>
+      <div className="ag-onboard-card">
+        <span className="pic" style={listing.image ? { backgroundImage: `url(${sizedImage(listing.image, 640)})` } : undefined}>
+          {!listing.image && <Icon name={TYPE_ICON[listing.type as HostType] ?? 'home'} />}
+        </span>
+        <span className="body">
+          <span className="name">{listing.title}</span>
+          <span className="ag-small">{listing.location}</span>
+          {listing.price > 0 && <b className="price">{rupees(listing.price)}</b>}
+        </span>
+      </div>
+      {listing.type === 'homestay' && <p className="ag-small">{t('ob.wz.repeat_room')}</p>}
+      {needs === 'name' && <p className="ag-small">{t('ob.wz.repeat_name')}</p>}
+      {askPlate && (
+        <>
+          <TextField label={t('ob.wz.repeat_plate')} hint={t('ob.wz.repeat_plate_sub')} value={plate} maxLength={16} autoCapitalize="characters"
+            onChange={(e) => setPlate(e.target.value)} error={plateErr || (match === 'plate' && !plate) ? plateErr || t('ob.wz.repeat_plate_taken') : undefined} data-testid="wz-repeat-plate" />
+          <Button variant="primary" onClick={() => { void submit({ plate: plate.trim() }); }} disabled={busy || !plate.trim()} data-testid="wz-repeat-put">
+            {busy ? t('common.loading') : t('ob.wz.put')}
+          </Button>
+        </>
+      )}
+      <div className="ag-onboard-ctarow">
+        <ButtonLink variant={askPlate ? undefined : 'primary'} to={`/provider/listings/${listing.id}`} onClick={dropDraft} data-testid="wz-repeat-open">{t('ob.wz.repeat_open')}</ButtonLink>
+        {!askPlate && (
+          <Button onClick={different} disabled={busy} data-testid="wz-repeat-different">
+            {listing.type === 'driver' ? t('ob.wz.repeat_diff_car') : t('ob.wz.repeat_diff')}
+          </Button>
+        )}
+      </div>
+    </Box>
   );
 }
 

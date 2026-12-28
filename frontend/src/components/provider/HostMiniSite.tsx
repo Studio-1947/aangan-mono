@@ -88,7 +88,7 @@ export function miniSiteSlug(name: string): string {
  * Slots the public page fills (the editor preview leaves them empty):
  * - copyUrl: the page's live address; the address pill gets a Copy button.
  * - underAddress: under the address, e.g. the owner's "Your view / Guest view" switch.
- * - actions: the action row, right under the name (Ask to book, Save, Share; Edit page for the owner).
+ * - actions: the action row, right under the name (Ask to book, Save, Share; Customise page for the owner).
  * - ownerView: the host is looking at their own page ("Your view"); the badge info speaks to them.
  * - services, reviews: the page's listings and reviews, placed where the host's order puts them.
  */

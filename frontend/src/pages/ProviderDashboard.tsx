@@ -578,10 +578,10 @@ function ProviderDashboardPage() {
                         onChange={(e) => setListingTaking(l, e.target.checked)} data-testid={`listing-taking-${l.id}`} />
                     </label>
                     <div className="ag-host-lacts even">
-                      {/* Edit and Menu open this listing's own page (its menu or goods are its own, 2026-11-24). */}
-                      <ButtonLink to={`/provider/listings/${l.id}`} icon={<Icon name="person" />} data-testid={`host-edit-${l.id}`}>{t('common.edit')}</ButtonLink>
+                      {/* Edit and Menu open this listing's own form (its menu or goods are its own, 2026-11-24). */}
+                      <ButtonLink to={`/provider/listings/${l.id}/edit`} icon={<Icon name="person" />} data-testid={`host-edit-${l.id}`}>{t('common.edit')}</ButtonLink>
                       {(l.type === 'cafe' || l.type === 'shop') && (
-                        <ButtonLink to={`/provider/listings/${l.id}#menu`} icon={<Icon name="cup" />} data-testid={i === 0 ? 'host-menu-open' : undefined}>
+                        <ButtonLink to={`/provider/listings/${l.id}/edit#menu`} icon={<Icon name="cup" />} data-testid={i === 0 ? 'host-menu-open' : undefined}>
                           {t('host.menu_n', 'Menu · {{count}}', { count: (Array.isArray(l.extras?.[l.type === 'cafe' ? 'menu' : 'goods']) ? l.extras[l.type === 'cafe' ? 'menu' : 'goods'].length : 0) })}
                         </ButtonLink>
                       )}

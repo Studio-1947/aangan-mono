@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useAppStatus } from '@/context/AppStatus'; // TEMPORARY(legal-pause)
 import InviteHostLink from '@/components/provider/InviteHostLink';
+import Detail from '@/components/provider/Detail';
 import SignOutButton from '@/components/SignOutButton';
 import { useSeo } from '@/components/Seo';
 import { Box, Button, ButtonLink } from '@/components/ag';
@@ -16,23 +17,12 @@ import { sizedImage } from '@/lib/photoSize';
 
 /**
  * The host's business profile, to read: the business itself, the person behind it, and every
- * listing. Edit opens the form (pages/ProviderProfileEdit). A listing opens its own page
+ * listing. Edit opens the form (pages/ProviderProfileEdit). A listing opens its own page to read
  * (/provider/listings/:id), and its Taking bookings switch saves at once here. The app has the same
  * screen (app/provider/profile.tsx).
  *
  * What is still needed before approval is not listed here; the dashboard's next step says it.
  */
-
-/** One saved detail: its name, and what was saved ("Not added yet" when nothing was). */
-function Detail({ label, value }: { label: string; value?: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className="min-w-0">
-      <dt className="ag-small">{label}</dt>
-      <dd className={`m-0 whitespace-pre-line break-words text-base ${value ? 'text-[var(--ink-strong)]' : 'text-[var(--ink-muted)]'}`}>{value || t('hostProfile.not_added')}</dd>
-    </div>
-  );
-}
 
 export default function ProviderProfile() {
   const { t } = useTranslation();
@@ -53,7 +43,7 @@ export default function ProviderProfile() {
     for (const l of listings) groups.set(l.type, [...(groups.get(l.type) || []), l]);
     return [...groups.entries()].filter(([, g]) => g.length > 0);
   }, [listings, type]);
-  const listingPath = (l: { id: string }, part?: string) => `/provider/listings/${l.id}${part ? `#${part}` : ''}`;
+  const listingPath = (l: { id: string }, part?: string) => `/provider/listings/${l.id}${part ? `/edit#${part}` : ''}`;
   const runs = (k: string) => kinds.includes(k);
 
   // Links land on a part. The dashboard's Menu button (#menu) and

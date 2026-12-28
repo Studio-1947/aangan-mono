@@ -5,6 +5,7 @@ import { checklistLabel } from '@/lib/serverText';
 import { useAuth } from '@/context/AuthContext';
 import { CheckCircle as CheckCircle2, Clock, XCircle, Circle, MapPin, FilePdf } from '@phosphor-icons/react';
 import { Icon } from '@/components/ag/Icon';
+import Fold from '@/components/provider/Fold';
 import { Box, Button, FieldError, Status, TextField } from '@/components/ag';
 import { getMyProfile, uploadKycDoc, uploadKycVideo, deleteKycDoc, fetchKycFile, KycApiError, KycProfile, KycDoc, ChecklistItem, verifyMapsLink, captureLiveLocation } from '@/lib/kyc';
 
@@ -248,16 +249,16 @@ const PART_ON_LISTING: Record<string, string> = { description: 'details', photos
 
 /**
  * "Getting the Verified tick": the bar and what is left (description, photos, price, location),
- * shown on a listing's edit page (moved off the Documents screen, 2026-11-30). A part of this
- * listing opens in place through `openPart`; another listing's location links to that listing.
+ * shown on a listing's page (moved off the Documents screen, 2026-11-30). A card that opens and
+ * closes, as the form's: open while something is left, closed once all is done. A part of this
+ * listing opens in its form through `openPart`; another listing's location links to that form.
  */
-export function VerifyProgress({ listingId, openPart, version = 0 }: { listingId: string; openPart: (part: string) => void; version?: number }) {
+export function VerifyProgress({ listingId, openPart }: { listingId: string; openPart: (part: string) => void }) {
   const { t } = useTranslation();
   const businessType = (useAuth() as any).provider?.business_type as string | undefined;
   const [profile, setProfile] = useState<KycProfile | null>(null);
   const load = () => getMyProfile().then(setProfile);
-  // Reloads whenever the page saves or a location is verified (the page bumps `version`).
-  useEffect(() => { load().catch(() => setProfile(null)); }, [listingId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load().catch(() => setProfile(null)); }, [listingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile) return null;
   const items = profile.checklist.filter(c => c.kind === 'profile');
@@ -270,8 +271,7 @@ export function VerifyProgress({ listingId, openPart, version = 0 }: { listingId
   );
 
   return (
-    <Box as="section" data-testid="kyc-completion">
-      <h2>{t('kyc.verifyProgress', 'Getting the Verified tick')}</h2>
+    <Fold title={t('kyc.verifyProgress', 'Getting the Verified tick')} summary={`${pct}%`} open={items.some((i) => i.state !== 'done')} testid="kyc-completion">
       <div className="ag-host-pct">
         <span className="ag-host-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('kyc.verifyProgress', 'Getting the Verified tick')}><i style={{ width: `${pct}%` }} /></span>
         <b>{pct}%</b>
@@ -289,7 +289,7 @@ export function VerifyProgress({ listingId, openPart, version = 0 }: { listingId
               {item.action && item.state !== 'done' && item.listing_id === listingId
                 && fixHere('location', t('lv.verify', 'Verify this place'), 'kyc-fix-location')}
               {item.action && item.state !== 'done' && item.listing_id && item.listing_id !== listingId && (
-                <Link to={`/provider/listings/${item.listing_id}#location`} className="ag-host-fix" data-testid="kyc-fix-location">
+                <Link to={`/provider/listings/${item.listing_id}/edit#location`} className="ag-host-fix" data-testid="kyc-fix-location">
                   {t('lv.verify', 'Verify this place')} <Icon name="arrowne" />
                 </Link>
               )}
@@ -300,7 +300,7 @@ export function VerifyProgress({ listingId, openPart, version = 0 }: { listingId
           </li>
         ))}
       </ul>
-    </Box>
+    </Fold>
   );
 }
 

@@ -15,7 +15,7 @@ import { sizedImage } from '@/lib/photoSize';
  * Account → My Listings: every listing the business runs, of any kind, as cards with what a host
  * checks at a glance (status, price, what it offers, photos, new requests), grouped by kind and
  * filterable by whether it is taking bookings. A card opens the listing's own page
- * (/provider/listings/:id) where it is edited (user decision 2026-11-24). The Business profile shows
+ * (/provider/listings/:id), and Edit its form (user decision 2026-11-24). The Business profile shows
  * the same listings in short and links here.
  */
 
@@ -149,7 +149,7 @@ export default function MyListings() {
                         </Status>
                       </div>
                       <div className="ag-host-lacts">
-                        <ButtonLink to={`/provider/listings/${l.id}`} go icon={<Icon name="person" />} data-testid={`edit-listing-${l.id}`}>{t('common.edit')}</ButtonLink>
+                        <ButtonLink to={`/provider/listings/${l.id}/edit`} go icon={<Icon name="person" />} data-testid={`edit-listing-${l.id}`}>{t('common.edit')}</ButtonLink>
                         <ButtonLink to={`/listing/${l.id}`} icon={<Icon name="globe" />} data-testid={`view-listing-${l.id}`}>{t('common.view')}</ButtonLink>
                         {asks > 0 && <ButtonLink to="/provider/dashboard" icon={<Icon name="t_trip" />}>{t('host.bookings', 'Bookings')}</ButtonLink>}
                         <span className="ag-host-tgrow">

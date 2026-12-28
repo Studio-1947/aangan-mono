@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { rateLimiter } from '../middleware/rateLimiter';
 import { makeToken } from '../middleware/auth';
 import { toPublicUser } from '../lib/publicUser';
+import { recordTermsConsent } from '../lib/termsConsent';
 import { businessFollowsAccountPhoto } from '../lib/profilePhoto';
 import { log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
@@ -58,6 +59,7 @@ const googleClient = GOOGLE_CLIENT_IDS.length > 0
  *             properties:
  *               idToken: { type: string, description: "Google ID token from the client" }
  *               role: { type: string, enum: [tourist, provider], default: tourist }
+ *               consent: { type: boolean, description: "true when the user ticked I Agree (Terms, Privacy Policy, 18+). Stored once as users.terms_accepted_at." }
  *     responses:
  *       200:
  *         description: Login success
@@ -169,6 +171,8 @@ router.post(
         await businessFollowsAccountPhoto(user.id, payload.picture);
       }
     }
+
+    user = await recordTermsConsent(user, req.body?.consent);
 
     const token = makeToken(user.id, user.phone, user.role);
     return res.json({ token, user: toPublicUser(user) });

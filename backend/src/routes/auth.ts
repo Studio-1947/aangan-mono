@@ -9,6 +9,7 @@ import { authenticateToken, makeToken, verifyPassword, hashPassword, needsRehash
 import { log, ADMIN_USERNAME, ADMIN_PASSWORD, MOCK_OTP, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, REVIEW_PHONE, REVIEW_OTP } from '../config';
 import { sendOtp } from '../messaging';
 import { toPublicUser } from '../lib/publicUser';
+import { recordTermsConsent } from '../lib/termsConsent';
 import { reserveOtpSend } from '../lib/otpSendBudget';
 import { isPlausiblePhone, phoneKey } from '../lib/phone';
 import { generateReferralCode, redeemReferralCode } from '../lib/referrals';
@@ -427,14 +428,7 @@ router.post(
     user.phoneVerifiedAt = new Date().toISOString();
   }
 
-  // The "I Agree" box on the website's sign-in screen sends consent: true. Recorded the first time
-  // it arrives, as proof of when they agreed. Not required here: app builds from before the box
-  // do not send it, and refusing them would lock those users out.
-  if (user && req.body?.consent === true && !user.termsAcceptedAt) {
-    const at = new Date().toISOString();
-    await db.update(schema.users).set({ termsAcceptedAt: at }).where(eq(schema.users.id, user.id));
-    user.termsAcceptedAt = at;
-  }
+  user = await recordTermsConsent(user, req.body?.consent);
 
   // Someone the owner added as a co-owner gets the business side the moment they sign in.
   if (await claimCoOwnerInvites(user)) user = { ...user, role: 'provider' };

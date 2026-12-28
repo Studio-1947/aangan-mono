@@ -9,6 +9,7 @@ import { db, schema } from '../db';
 import { rateLimiter } from '../middleware/rateLimiter';
 import { makeToken } from '../middleware/auth';
 import { toPublicUser } from '../lib/publicUser';
+import { recordTermsConsent } from '../lib/termsConsent';
 import { APPLE_AUDIENCES, log } from '../config';
 import { metaContextFrom, sendMetaEvent } from '../lib/metaCapi';
 import { attributionFrom } from '../lib/attribution';
@@ -87,6 +88,7 @@ export async function verifyAppleToken(idToken: string, rawNonce?: string): Prom
  *               raw_nonce: { type: string, description: "The value whose SHA-256 was sent to Apple as the nonce" }
  *               name: { type: string, description: "Apple shares the name on the first sign-in only" }
  *               role: { type: string, enum: [tourist, provider] }
+ *               consent: { type: boolean, description: "true when the user ticked I Agree (Terms, Privacy Policy, 18+). Stored once as users.terms_accepted_at." }
  *     responses:
  *       200: { description: Signed in }
  *       400: { description: Invalid or expired token }
@@ -142,6 +144,8 @@ router.post('/', rateLimiter(10, 60 * 1000, 'apple_auth'), async (req: Request, 
     sendMetaEvent({ name: 'CompleteRegistration', eventId: `signup_${user.id}`, user: { id: user.id, email: user.email }, ctx: metaContextFrom(req), customData: { method: 'apple', role: user.role } });
     log.info(`[auth/apple] created user ${user.id}`);
   }
+
+  user = await recordTermsConsent(user, req.body?.consent);
 
   const token = makeToken(user.id, user.phone, user.role);
   return res.json({ token, user: toPublicUser(user) });

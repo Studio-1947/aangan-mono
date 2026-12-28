@@ -2,7 +2,9 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createHash, generateKeyPairSync } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { app } from '../src/app';
+import { db, schema } from '../src/db';
 
 // A stand-in for Apple: our own key, published the way appleid.apple.com/auth/keys publishes its own.
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -65,6 +67,20 @@ describe('Sign in with Apple', () => {
     const otherIssuer = await request(app).post('/api/auth/apple')
       .send({ identity_token: appleToken({ sub: 'x' }, { iss: 'https://evil.example' }) });
     expect(otherIssuer.status).toBe(400);
+  });
+
+  it('saves when they ticked I Agree, once, and does not require it from older apps', async () => {
+    const signIn = (extra: Record<string, unknown> = {}) => request(app).post('/api/auth/apple')
+      .send({ identity_token: appleToken({ sub: 'apple-user-3' }), ...extra });
+    const agreedAt = async () => (await db.select().from(schema.users).where(eq(schema.users.phone, 'apple:apple-user-3')))[0].termsAcceptedAt;
+
+    expect((await signIn()).status).toBe(200);
+    expect(await agreedAt()).toBeNull();
+    expect((await signIn({ consent: true })).status).toBe(200);
+    const first = await agreedAt();
+    expect(first).toBeTruthy();
+    expect((await signIn({ consent: true })).status).toBe(200);
+    expect(await agreedAt()).toBe(first);
   });
 
   it('needs a token', async () => {

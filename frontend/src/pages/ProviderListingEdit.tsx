@@ -484,8 +484,11 @@ export default function ProviderListingEdit() {
           </div>
         </Fold>
 
-        {/* Last, away from Save. The server refuses a delete while guests have open bookings on the listing. */}
-        <Button variant="stop" onClick={remove} disabled={busy} className="self-start" data-testid="listing-delete">{t('common.delete')}</Button>
+        {/* Last, under a line and on the other side from Save, so neither is tapped for the other.
+            The server refuses a delete while guests have open bookings on the listing. */}
+        <div className="flex justify-end border-t border-[var(--hairline)] pt-6">
+          <Button variant="stop" onClick={remove} disabled={busy} data-testid="listing-delete">{t('common.delete')}</Button>
+        </div>
       </div>
 
       {/* Save, then Cancel, in the same bar as the business profile's form, above the tab bar. */}

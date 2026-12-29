@@ -24,7 +24,7 @@ import { typeMatches } from '@/components/home/HomeFilterPanel';
 import { useListingSearch } from '@/hooks/useListingSearch';
 import { useSearchLog } from '@/lib/searchLog';
 import { useAppStatus } from '@/context/AppStatus'; // TEMPORARY(legal-pause)
-import { canBeVerified } from '@/lib/verified';
+import { offersVerified } from '@/lib/verified';
 
 const TYPE_MAP = {
   spots: 'spot',
@@ -179,9 +179,10 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   // Home delivery is for cafes and shops only; a ?del=1 left on another category is ignored.
   // While delivery is paused (TEMPORARY(legal-pause), context/AppStatus.tsx) a saved ?del=1 link is ignored too.
   const [delivers, setDelivers] = useState(() => deliveryOn && (type === 'cafe' || type === 'shop') && sp.get('del') === '1');
-  // Verified only: homestays, drivers and guides with the aangan Verified badge, filtered by the server
+  // Verified only: homestays, drivers and guides with the aangan Verified badge, on their own lists and
+  // on the list of every kind, filtered by the server
   // (?verified=1) so it holds across every page and the smart search. A ?ver=1 left on another category is ignored.
-  const verifiable = canBeVerified(type);
+  const verifiable = offersVerified(type);
   const [verifiedOnly, setVerifiedOnly] = useState(() => verifiable && sp.get('ver') === '1');
   // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
@@ -634,6 +635,19 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     </Box>
   );
 
+  // The filters that are on, each with a tap to take it off. Verified only is not repeated here: its own
+  // switch, just above, already shows it is on.
+  const applied = [
+    selectedLocation !== 'All Locations' && { k: 'loc', label: selectedLocation, off: () => setSelectedLocation('All Locations') },
+    !!near && { k: 'near', label: radius ? `${t('filter.within', 'Within')} ${radius} km` : (nearTown || spotName || t('filter.my_location', 'My location')), off: () => { setNear(null); setRadius(null); } },
+    !!maxPrice && { k: 'max', label: `≤ ₹${maxPrice.toLocaleString('en-IN')}`, off: () => setMaxPrice(undefined) },
+    selectedCab !== 'all' && { k: 'cab', label: selectedCab === 'suv' ? t('ui.categoryFilterBar.cab_suv') : t('ui.categoryFilterBar.cab_hatchback'), off: () => setSelectedCab('all') },
+    entryFilter !== 'all' && { k: 'entry', label: entryFilter === 'free' ? t('category.free_entry', 'Free entry') : t('category.paid_entry', 'Paid entry'), off: () => setEntryFilter('all') },
+    !!kind && { k: 'kind', label: kind, off: () => setKind('') },
+    delivers && { k: 'del', label: t('category.delivers', 'Delivers'), off: () => setDelivers(false) },
+    trip.guests > 1 && { k: 'guests', label: t('widget.guest_count', { count: trip.guests }), off: () => setSp((prev) => { const n = new URLSearchParams(prev); n.delete('guests'); return n; }) },
+  ].filter(Boolean) as { k: string; label: string; off: () => void }[];
+
   const countLine = loading || smartPending || completing ? t('common.loading') : t('category.results', { count: noExact ? 0 : results.length });
 
   return (
@@ -777,19 +791,9 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           </div>
         )}
 
-        {filtering && (
+        {applied.length > 0 && (
           <Chips scroll role="group" aria-label={t('category.applied', 'Filters on')} data-testid="category-applied">
-            {[
-              selectedLocation !== 'All Locations' && { k: 'loc', label: selectedLocation, off: () => setSelectedLocation('All Locations') },
-              !!near && { k: 'near', label: radius ? `${t('filter.within', 'Within')} ${radius} km` : (nearTown || spotName || t('filter.my_location', 'My location')), off: () => { setNear(null); setRadius(null); } },
-              !!maxPrice && { k: 'max', label: `≤ ₹${maxPrice.toLocaleString('en-IN')}`, off: () => setMaxPrice(undefined) },
-              selectedCab !== 'all' && { k: 'cab', label: selectedCab === 'suv' ? t('ui.categoryFilterBar.cab_suv') : t('ui.categoryFilterBar.cab_hatchback'), off: () => setSelectedCab('all') },
-              entryFilter !== 'all' && { k: 'entry', label: entryFilter === 'free' ? t('category.free_entry', 'Free entry') : t('category.paid_entry', 'Paid entry'), off: () => setEntryFilter('all') },
-              !!kind && { k: 'kind', label: kind, off: () => setKind('') },
-              delivers && { k: 'del', label: t('category.delivers', 'Delivers'), off: () => setDelivers(false) },
-              verifiedOnly && { k: 'ver', label: t('category.verified_only', 'Verified only'), off: () => setVerifiedOnly(false) },
-              trip.guests > 1 && { k: 'guests', label: t('widget.guest_count', { count: trip.guests }), off: () => setSp((prev) => { const n = new URLSearchParams(prev); n.delete('guests'); return n; }) },
-            ].filter(Boolean).map((c: any) => (
+            {applied.map((c) => (
               <Chip key={c.k} on onClick={c.off} aria-label={`${c.label}: ${t('common.remove', 'Remove')}`} data-testid={`applied-${c.k}`}>
                 {c.label} <Icon name="close" className="!h-3 !w-3" />
               </Chip>

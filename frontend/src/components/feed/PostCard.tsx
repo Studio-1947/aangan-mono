@@ -75,7 +75,7 @@ export default function PostCard({
             <span className="flex items-center gap-1.5">
               <b className="truncate">{post.host.name}</b>
               {post.host.verified && canBeVerified(post.host.type) && (
-                <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />
+                <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} />
               )}
             </span>
             <span className="ag-small block truncate">

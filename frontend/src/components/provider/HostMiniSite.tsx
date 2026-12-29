@@ -256,7 +256,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
                 {verified && (
                   <span title={t('miniSite.verified_title')} data-testid="badge-verified" className="inline-flex items-center text-sky-500">
                     <SealCheck size={24} weight="fill" aria-hidden="true" />
-                    <span className="sr-only">{t('kyc.aangan_verified', 'aangan Verified')}</span>
+                    <span className="sr-only">{t('kyc.aangan_verified', 'Aangan Verified')}</span>
                   </span>
                 )}
                 {data.member && (

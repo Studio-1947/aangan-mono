@@ -389,7 +389,7 @@
     "profileCompletion": "প্রোফাইল কতটা সম্পূর্ণ",
     "completeYourListing": "আপনার তালিকা সম্পূর্ণ করুন",
     "verification": "যাচাইকরণ (KYC)",
-    "verificationHelp": "আপনার ব্যবসা যাচাই করতে আমাদের টিম এগুলো দেখে। যাচাই করা হোমস্টে, ড্রাইভার ও গাইড aangan Verified ব্যাজ পান। JPEG, PNG বা PDF, 5 MB পর্যন্ত।",
+    "verificationHelp": "আপনার ব্যবসা যাচাই করতে আমাদের টিম এগুলো দেখে। যাচাই করা হোমস্টে, ড্রাইভার ও গাইড Aangan Verified ব্যাজ পান। JPEG, PNG বা PDF, 5 MB পর্যন্ত।",
     "verified": "যাচাইকৃত",
     "inReview": "যাচাই চলছে",
     "submitted": "জমা দেওয়া হয়েছে",
@@ -438,7 +438,7 @@
     "notActiveYet": "আপনার ব্যবসার রেজিস্ট্রেশন সম্পূর্ণ ও সক্রিয় হলে KYC যাচাই করা যাবে। এই অংশটি খুলতে অনবোর্ডিং শেষ করুন।",
     "verifyProgress": "যাচাই টিক পাওয়ার অগ্রগতি",
     "docs_verified": "নথি যাচাই করা",
-    "aangan_verified": "aangan Verified"
+    "aangan_verified": "Aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "ঠিকানা বা ল্যান্ডমার্ক খুঁজুন…",
@@ -2240,12 +2240,12 @@
     "view_photo": "ছবি দেখুন",
     "badges_info": "এই ব্যাজগুলোর মানে",
     "docs_verified": "নথি যাচাই করা",
-    "badge_guest_verified": "aangan Verified",
+    "badge_guest_verified": "Aangan Verified",
     "badge_guest_verified_body": "aangan এই হোস্টের ID ও ব্যবসার নথি যাচাই করেছে।",
     "badge_guest_member": "aangan সদস্য",
     "badge_guest_member_body": "এই হোস্টের aangan সদস্যপদ সক্রিয় আছে।",
     "badge_own_verified": "আপনার নথি যাচাই করা হয়েছে।",
-    "badge_own_verified_body": "ভ্রমণকারীরা আপনার নামের পাশে aangan Verified টিক দেখেন।",
+    "badge_own_verified_body": "ভ্রমণকারীরা আপনার নামের পাশে Aangan Verified টিক দেখেন।",
     "badge_own_member": "আপনার aangan সদস্যপদ সক্রিয় আছে।",
     "badge_own_member_body": "ভ্রমণকারীরা আপনার নামের পাশে Member ব্যাজ দেখেন।",
     "badge_own_none": "এখনও সদস্যপদ নেই",

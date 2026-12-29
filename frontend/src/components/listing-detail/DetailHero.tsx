@@ -74,7 +74,7 @@ export default function DetailHero({ item, photos, stripLabel, stripTestid = 'de
         {item.location && <p className="ag-listing-place"><Icon name="pin" /> {item.location}</p>}
         {(showsVerified(item) || item.provider_member || rated) && (
           <p className="ag-listing-row">
-            {showsVerified(item) && <span className="ag-listing-tag ok" title={t('kyc.verifiedTooltip')} data-testid="listing-verified">{t('kyc.aangan_verified', 'aangan Verified')}</span>}
+            {showsVerified(item) && <span className="ag-listing-tag ok" title={t('kyc.verifiedTooltip')} data-testid="listing-verified">{t('kyc.aangan_verified', 'Aangan Verified')}</span>}
             {/* This listing's own yearly membership (one per listing, 2026-11-25), with its card number. */}
             {item.provider_member && (
               <span className="ag-listing-tag inline-flex items-center gap-1" data-testid="listing-member" title={item.member_no ? `${t('miniSite.member')} · ${item.member_no}` : undefined}>

@@ -30,7 +30,7 @@ export default function ListingCard({ item, badge = null }) {
       <span className="body">
         <span className="name line-clamp-2">
           {item.title}
-          {showsVerified(item) && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />}
+          {showsVerified(item) && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} />}
         </span>
         <span className="meta flex items-start gap-1">
           <MapPin size={14} className="mt-0.5 flex-none text-[var(--r)]" aria-hidden="true" />
@@ -76,7 +76,7 @@ function DistBadge({ km }: { km: Km }) {
 export function VerifiedTick() {
   const { t } = useTranslation();
   return (
-    <span className="ag-category-vb" role="img" aria-label={t('kyc.aangan_verified', 'aangan Verified')} title={t('kyc.aangan_verified', 'aangan Verified')}>
+    <span className="ag-category-vb" role="img" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} title={t('kyc.aangan_verified', 'Aangan Verified')}>
       <Icon name="check" />
     </span>
   );

@@ -389,7 +389,7 @@
     "profileCompletion": "प्रोफ़ाइल कितनी पूरी हुई",
     "completeYourListing": "अपनी लिस्टिंग पूरी करें",
     "verification": "सत्यापन (KYC)",
-    "verificationHelp": "हमारी टीम आपके बिज़नेस को सत्यापित करने के लिए इन्हें जाँचती है। सत्यापित होमस्टे, ड्राइवर और गाइड को aangan Verified बैज मिलता है। JPEG, PNG या PDF, 5 MB तक।",
+    "verificationHelp": "हमारी टीम आपके बिज़नेस को सत्यापित करने के लिए इन्हें जाँचती है। सत्यापित होमस्टे, ड्राइवर और गाइड को Aangan Verified बैज मिलता है। JPEG, PNG या PDF, 5 MB तक।",
     "verified": "सत्यापित",
     "inReview": "समीक्षा में",
     "submitted": "जमा हो गया",
@@ -438,7 +438,7 @@
     "notActiveYet": "आपके व्यापार का पंजीकरण पूरा और सक्रिय होने पर KYC सत्यापन उपलब्ध होगा। यह सेक्शन खोलने के लिए ऑनबोर्डिंग पूरी करें।",
     "verifyProgress": "सत्यापित टिक पाने की प्रगति",
     "docs_verified": "दस्तावेज़ सत्यापित",
-    "aangan_verified": "aangan Verified"
+    "aangan_verified": "Aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "पता या लैंडमार्क खोजें…",
@@ -2240,12 +2240,12 @@
     "view_photo": "फ़ोटो देखें",
     "badges_info": "इन बैज का मतलब",
     "docs_verified": "दस्तावेज़ सत्यापित",
-    "badge_guest_verified": "aangan Verified",
+    "badge_guest_verified": "Aangan Verified",
     "badge_guest_verified_body": "aangan ने इस होस्ट का ID और व्यवसाय के दस्तावेज़ जाँचे हैं।",
     "badge_guest_member": "aangan सदस्य",
     "badge_guest_member_body": "इस होस्ट की aangan सदस्यता सक्रिय है।",
     "badge_own_verified": "आपके दस्तावेज़ सत्यापित हैं।",
-    "badge_own_verified_body": "यात्रियों को आपके नाम के पास aangan Verified टिक दिखता है।",
+    "badge_own_verified_body": "यात्रियों को आपके नाम के पास Aangan Verified टिक दिखता है।",
     "badge_own_member": "आपकी aangan सदस्यता सक्रिय है।",
     "badge_own_member_body": "यात्रियों को आपके नाम के पास Member बैज दिखता है।",
     "badge_own_none": "अभी कोई सदस्यता नहीं",

@@ -185,7 +185,7 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
 
       {verifiable && (
         <fieldset className="ag-home-fgroup" data-testid="home-filter-verified">
-          <legend>{t('kyc.aangan_verified', 'aangan Verified')}</legend>
+          <legend>{t('kyc.aangan_verified', 'Aangan Verified')}</legend>
           <div className="chips">
             <button type="button" className={chip(!verified)} aria-pressed={!verified} onClick={() => setVerifiedOn(false)} data-testid="home-filter-verified-any">
               {t('filter.any', 'Any')}

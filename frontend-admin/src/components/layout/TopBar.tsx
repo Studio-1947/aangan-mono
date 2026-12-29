@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '@/lib/api';
-import { Bell, LogOut, Moon, RefreshCw, Search, Sun, type LucideIcon } from 'lucide-react';
+import { Bell, LogOut, Moon, RefreshCw, Search, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useAdminData } from '@/context/AdminDataContext';
+import { useSound } from '@/lib/sound';
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; group: string };
 
@@ -228,9 +229,10 @@ function LogoutButton() {
   );
 }
 
-/** The right-hand cluster: refresh, theme, alerts, account. Shared by the desktop and phone bars. */
+/** The right-hand cluster: refresh, theme, sound, alerts, account. Shared by the desktop and phone bars. */
 export function TopBarActions() {
   const { theme, toggle } = useTheme();
+  const { sound, toggleSound } = useSound();
   const { reload, loadedAt } = useAdminData();
   const [busy, setBusy] = useState(false);
   const refresh = async () => { setBusy(true); try { await reload({ background: true }); } finally { setBusy(false); } };
@@ -246,6 +248,10 @@ export function TopBarActions() {
         aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
         {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+      </button>
+      <button type="button" onClick={toggleSound} className={`${iconBtn} hidden min-[360px]:grid`} data-testid="sound-toggle"
+        aria-label={sound ? 'Turn sounds off' : 'Turn sounds on'} title={sound ? 'Sounds on' : 'Sounds off'}>
+        {sound ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
       </button>
       <Alerts />
       <span className="hidden sm:block w-px h-6 bg-[var(--line)] mx-1" aria-hidden="true" />

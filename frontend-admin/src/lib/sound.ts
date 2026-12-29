@@ -1,15 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Sound for the console, kept to one place: a soft tick on a press, and a different short tone when
+ * Sound for the console, kept to one place: a tick on every click, and a different short tone when
  * a change is saved or fails. The browser makes the tones (Web Audio), so there are no files to
  * load and nothing for the admin CSP to allow. The speaker button in the top bar turns it off;
  * the choice stays on this device, like the theme.
  */
 
 const STORAGE_KEY = 'aangan_admin_sound';
-/** Quiet on purpose: heard at a desk, not across the room. */
-const LEVEL = { tap: 0.035, tone: 0.06 };
+/** Loud enough for laptop speakers, still well under a notification. */
+const LEVEL = { tap: 0.12, tone: 0.14 };
+/** One press can arrive as two events (a label and its checkbox, a dropdown's choice): one tick. */
+const TAP_GAP_MS = 60;
 /** Several saves in a row (deleting repeats) make one tone, not a run of them. */
 const DONE_GAP_MS = 800;
 
@@ -20,6 +22,7 @@ const watchers = new Set<() => void>();
 
 let ctx: AudioContext | null = null;
 let lastDone = -Infinity;
+let lastTap = -Infinity;
 
 /** One note that fades out; `to` slides its pitch. Never throws: sound must not break an action. */
 function note(from: number, to: number, after: number, seconds: number, level: number) {
@@ -42,7 +45,13 @@ function note(from: number, to: number, after: number, seconds: number, level: n
   } catch { /* no sound on this device */ }
 }
 
-const playTap = () => note(620, 420, 0, 0.05, LEVEL.tap);
+function playTap() {
+  const now = performance.now();
+  if (now - lastTap < TAP_GAP_MS) return;
+  lastTap = now;
+  // High enough for small speakers, which barely play low notes.
+  note(1000, 650, 0, 0.06, LEVEL.tap);
+}
 
 /** Saved: two notes going up. */
 export function playDone() {
@@ -59,9 +68,7 @@ export function playFailed() {
   note(220, 220, 0.13, 0.26, LEVEL.tone);
 }
 
-const PRESSABLE = 'button, a[href], summary, input[type="checkbox"], input[type="radio"], [role="button"], [role="tab"], [role="switch"], tr.cursor-pointer';
-
-/** Listens once for the whole console, so no button has to ask for its own sound. */
+/** Listens once for the whole console, so every click is heard and no button has to ask for its own sound. */
 export function startSounds() {
   // Browsers allow audio only from a real press, so it is set up on the first one.
   const wake = () => {
@@ -71,9 +78,9 @@ export function startSounds() {
   // Capture: a menu that stops the click from bubbling is still heard. `isTrusted` leaves out
   // clicks the code makes itself (starting a download).
   document.addEventListener('click', (e) => {
-    if (!e.isTrusted || !(e.target instanceof Element)) return;
+    if (!e.isTrusted) return;
     wake();
-    if (e.target.closest(PRESSABLE)) playTap();
+    playTap();
   }, true);
   document.addEventListener('change', (e) => {
     if (e.isTrusted && e.target instanceof HTMLSelectElement) { wake(); playTap(); }

@@ -111,7 +111,7 @@ export default function BookingConfirmation({ open, onClose, mode = 'booking', d
           </Button>
         )}
         {isBooking && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap gap-2 [&>*]:grow">
             <ButtonLink size="sm" go to="/spots" onClick={onClose} data-testid="confirm-explore-spots" icon={<Icon name="mountain" />}>
               {t('ui.bookingConfirmation.explore_spots')}
             </ButtonLink>

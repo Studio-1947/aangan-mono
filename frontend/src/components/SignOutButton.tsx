@@ -9,13 +9,14 @@ import { Button, ButtonLink } from '@/components/ag';
  * Log out and Delete account, at the foot of the profile pages (traveller Profile and the
  * business profile). The header has no profile menu, so this is the way out at every width.
  * Two small, quiet buttons side by side, so they don't compete with the page's Save.
+ * Each is as wide as its label needs; they stack when both do not fit.
  */
 export default function SignOutButton({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const nav = useNavigate();
   return (
-    <div className={`grid grid-cols-2 gap-2 ${className || ''}`}>
+    <div className={`flex flex-wrap gap-2 [&>*]:grow ${className || ''}`}>
       <Button size="sm" center icon={<SignOut />} onClick={() => { logout(); nav('/'); }} data-testid="account-sign-out">
         {t('nav.logout')}
       </Button>

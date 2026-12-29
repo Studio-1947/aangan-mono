@@ -293,3 +293,21 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
   .ag-paydone.tick .big svg.i { stroke-dashoffset: 0; }
   .ag-paydone .burst { display: none; }
 }
+
+/* Past bookings on My trip and the host's Bookings: small rows by month (BookingHistory.tsx). */
+.ag-hist-month { display: flex; flex-direction: column; gap: 8px; }
+.ag-hist-month > h3 { margin: 0; font: 500 14px/20px var(--font); color: var(--ink-muted); }
+/* Kept clear of the sticky header and the tab bar when an opened booking is scrolled into view. */
+.ag-hist-item { display: flex; flex-direction: column; gap: 8px; scroll-margin: 76px 0 calc(var(--tabbar-h) + 16px); }
+.ag-hist-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px 10px 16px; border-radius: 18px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-strong); text-align: left; cursor: pointer; }
+.ag-hist-row:hover { border-color: var(--warmline); }
+.ag-hist-row:focus-visible { outline: 2px solid var(--r); outline-offset: 2px; }
+.ag-hist-row .txt { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.ag-hist-row .ln { display: flex; align-items: center; gap: 8px; }
+.ag-hist-row .ln > :first-child { flex: 1; min-width: 0; }
+.ag-hist-row .ln > :last-child:not(:first-child) { flex: none; }
+.ag-hist-row b { font: 500 16px/22px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-hist-row em { font: 500 14px/20px var(--font); }
+.ag-hist-row .hint { color: var(--r); }
+.ag-hist-row .chev { flex: none; width: 20px; height: 20px; color: var(--ink-muted); transition: transform .2s ease; }
+.ag-hist-row[aria-expanded="true"] .chev { transform: rotate(180deg); }

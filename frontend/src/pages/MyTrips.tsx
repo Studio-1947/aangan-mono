@@ -4,14 +4,17 @@ import { MyDeliveries } from '@/components/AfterTrip';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useSeo } from '@/components/Seo';
-import TripStats, { tileBuckets, tileLabel, type TripFilter } from '@/components/TripStats';
-import TripCard from '@/components/TripCard';
+import TripStats, { TileFilterLine, tileBuckets, type TripFilter } from '@/components/TripStats';
+import TripCard, { isPastTrip, StatusPill } from '@/components/TripCard';
+import BookingHistory, { HistoryRow } from '@/components/BookingHistory';
+import { nearestFirst } from '@/lib/bookingHistory';
 import PlanCard from '@/components/feed/PlanCard';
 import { fetchMyPlans, type TripPlan } from '@/lib/plans';
-import { Box, Button, ButtonLink, PageHead } from '@/components/ag';
+import { Box, ButtonLink, PageHead } from '@/components/ag';
 import { Icon } from '@/components/ag/Icon';
 
-/** The My trip tab (prototype V.trips): four tiles that filter, a summary line, then one card per booking, newest first. */
+/** The My trip tab (prototype V.trips): four tiles that filter, a summary line, a full card for
+ *  each booking waiting or ahead (nearest trip first), then the finished and cancelled ones as small rows by month. */
 export default function MyTrips() {
   const { t } = useTranslation();
   useSeo({ title: t('nav.my_trips'), noindex: true });
@@ -67,7 +70,13 @@ export default function MyTrips() {
   }
 
   const tiles = tileBuckets(bookings);
-  const shown = tiles[filter];
+  const picks = (k: TripFilter) => filter === 'all' || filter === k;
+  const waiting = picks('waiting') ? nearestFirst(tiles.waiting) : [];
+  const upcoming = picks('upcoming') ? nearestFirst(tiles.upcoming) : [];
+  const past = [...(picks('completed') ? tiles.completed : []), ...(picks('cancelled') ? tiles.cancelled : [])];
+  const heading = (words: string) => filter === 'all' && <h2 className="ag-feed-h">{words}</h2>;
+  // Cancelling (with a reason, or a request to the host) happens in the card; it reloads after.
+  const card = (b: any) => <TripCard key={b.id} booking={b} testId={`my-trip-card-${b.id}`} onReviewed={() => loadBookings()} />;
   const places = new Set(tiles.completed.map((b) => b.listing?.location).filter(Boolean)).size;
 
   return (
@@ -92,7 +101,7 @@ export default function MyTrips() {
           </Box>
         ) : (
           <>
-            <TripStats bookings={bookings} filter={filter} onFilter={setFilter} />
+            <TripStats buckets={tiles} filter={filter} onFilter={setFilter} />
             {/* No "Trips" total (2026-11-30): it counted cancelled bookings too, and the tiles above
                 already count each kind. Places visited counts completed trips only. */}
             {places > 0 && (
@@ -100,23 +109,29 @@ export default function MyTrips() {
                 <span><Icon name="pin" /> {t('ui.trips.places', 'Places visited')} <b>{String(places).padStart(2, '0')}</b></span>
               </div>
             )}
-            {filter !== 'all' && (
-              <p className="ag-small">
-                {t(tileLabel(filter)[0], tileLabel(filter)[1])} ·{' '}
-                <Button variant="text" className="!inline-flex !p-0 align-baseline" onClick={() => setFilter('all')}>{t('ui.trips.all', 'Everything')}</Button>
-              </p>
-            )}
-            {shown.length === 0 ? (
+            <TileFilterLine filter={filter} onAll={() => setFilter('all')} />
+            {filter !== 'all' && tiles[filter].length === 0 ? (
               <Box className="ag-account-empty" data-testid="trip-filter-empty">
                 <Icon name="bag" />
                 <p>{filter === 'waiting' ? t('ui.trips.none_waiting', 'Nothing is waiting right now.') : t(`ui.myTrips.empty_filtered.${filter}`)}</p>
                 <ButtonLink to="/explore" go>{t('ui.trips.find', 'Find a place')}</ButtonLink>
               </Box>
             ) : (
-              shown.map((b) => (
-                // Cancelling (with a reason, or a request to the host) happens in the card; it reloads after.
-                <TripCard key={b.id} booking={b} testId={`my-trip-card-${b.id}`} onReviewed={() => loadBookings()} />
-              ))
+              <>
+                {waiting.length > 0 && heading(t('ui.trips.waiting', 'Waiting'))}
+                {waiting.map(card)}
+                {upcoming.length > 0 && heading(t('trips.upcoming', 'Upcoming'))}
+                {upcoming.map(card)}
+                {past.length > 0 && heading(t('ui.trips.history', 'History'))}
+                <BookingHistory key={filter} items={past} testId="trip-history" row={(b, fold) => (
+                  <HistoryRow b={b} amount={b.status === 'cancelled' ? null : b.amount ?? b.amount_due}
+                    status={<StatusPill status={b.status} isPast={isPastTrip(b)} awaitingHost={b.awaiting_host} noShow={b.status === 'cancelled' && b.cancel_reason === 'no_show'} />}
+                    hint={b.completed && !b.reviewed ? t('ui.afterTrip.rate_trip') : undefined}
+                    {...fold} testId={`trip-row-${b.id}`}>
+                    {() => card(b)}
+                  </HistoryRow>
+                )} />
+              </>
             )}
           </>
         )}

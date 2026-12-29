@@ -3,7 +3,6 @@ import { PLACES, distanceTo, placeFor, roadKm } from '@/lib/places';
 import { rememberRidePoint } from '@/lib/lastRidePoint';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { CircleNotch as Loader2 } from '@phosphor-icons/react';
 import SuggestPlace from '@/components/spots/SuggestPlace';
 import api from '@/lib/api';
@@ -112,6 +111,14 @@ const kindOf = (it: any): string => {
 /** Places offered in Find a ride as you type; anything else can be typed too. */
 const RIDE_PLACES = ['Darjeeling', 'Ghum', 'Tiger Hill', 'Kurseong', 'Mirik', 'Kalimpong', 'Siliguri', 'NJP Station', 'Bagdogra Airport', 'Gangtok', 'Sittong', 'Lamahatta', 'Takdah', 'Lepchajagat', 'Sukhia Pokhri'];
 
+/** Cards shown at a time; Load more shows the next ones. */
+const SHOW = 20;
+/** The pages after the first are fetched this many at a time, and on their own up to REST_MAX listings. */
+const REST_PAGE = 200;
+const REST_MAX = 2000;
+/** How many cards were open, by history entry: coming Back from a listing finds the same long list. */
+const openCards = new Map<string, { key: string; n: number }>();
+
 /** A new category or search starts clean: filters from one page never carry into the next. */
 export default function Category({ typeOverride }: { typeOverride?: string }) {
   const { pathname } = useLocation();
@@ -123,6 +130,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   const { home_delivery: deliveryOn } = useAppStatus(); // TEMPORARY(legal-pause)
   const { t, i18n } = useTranslation();
   const { type: paramType } = useParams();
+  const { key: entryKey } = useLocation();
   const [sp, setSp] = useSearchParams();
   const q = sp.get('q') || '';
   const urlType = sp.get('type') || '';
@@ -147,6 +155,9 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   const [loadingMore, setLoadingMore] = useState(false);
   // Which list is current; a "load more" answer for an older type or day is dropped.
   const listKey = useRef('');
+  // Which list `nextOffset` belongs to: paging never starts from an older list's place.
+  const loadedKey = useRef('');
+  const [moreErr, setMoreErr] = useState(false);
   // Everything matching the query in *other* categories. Only fetched when the
   // scoped search comes back empty - see the effect below.
   const [elsewhere, setElsewhere] = useState([]);
@@ -273,7 +284,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     setElsewhere([]);
     setNextOffset(null);
     api.get('/listings', { params: { type: apiType, limit: pageSize, ...listParams } })
-      .then((r) => { if (!cancelled) { setItems(keepType(r.data.items || [])); setNextOffset(r.data.next_offset ?? null); } })
+      .then((r) => { if (!cancelled) { loadedKey.current = listKey.current; setItems(keepType(r.data.items || [])); setNextOffset(r.data.next_offset ?? null); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -438,18 +449,27 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   // The next page of whichever list is on screen: the search results, or the plain list.
   const fromSmart = !!searchQuery.trim() && sq.fresh;
   const moreFrom = fromSmart ? smart?.next ?? null : nextOffset;
+  // The rest of the list follows the first page on its own: the count, the filters, the sort and
+  // "nearest first" are worked out here, so they are only right over every listing.
+  const completing = !loading && !smartPending && moreFrom != null && moreFrom < REST_MAX && !moreErr;
+  const wordsKey = `${listKey.current}|${searchQuery.trim()}`;
+  const wordsRef = useRef(wordsKey);
+  wordsRef.current = wordsKey;
+  useEffect(() => setMoreErr(false), [wordsKey]);
   const more = async () => {
     if (moreFrom == null || loadingMore) return;
     const term = searchQuery.trim();
     const key = listKey.current;
+    if (!fromSmart && loadedKey.current !== key) return;
     setLoadingMore(true);
+    setMoreErr(false);
     try {
       // `food` is filtered here, not by the server, so a page can hold none of it: keep going
       // (a few pages at most) until something new shows or the list ends.
       let offset: number | null = moreFrom;
       let page: any[] = [];
       for (let tries = 0; offset != null && page.length === 0 && tries < 5; tries++) {
-        const r = await api.get('/listings', { params: { ...(fromSmart ? { q: term } : {}), type: apiType, limit: pageSize, offset, ...listParams } });
+        const r = await api.get('/listings', { params: { ...(fromSmart ? { q: term } : {}), type: apiType, limit: REST_PAGE, offset, ...listParams } });
         if (listKey.current !== key) return;
         page = keepType(r.data.items || []);
         offset = r.data.next_offset ?? null;
@@ -466,11 +486,32 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
       }
       else { setItems((list) => append(list) as any); setNextOffset(next); }
     } catch {
-      toast.error(t('category.load_more_failed', 'Could not load more. Check your connection.'));
+      // A failure for words or filters already changed says nothing about this list.
+      if (wordsRef.current === wordsKey) setMoreErr(true);
     } finally {
       setLoadingMore(false);
     }
   };
+  useEffect(() => {
+    if (completing && !loadingMore) more();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one page after another, until the end
+  }, [completing, loadingMore, moreFrom]);
+
+  // How many cards are on screen; a changed search, filter or sort starts again from the first ones.
+  const viewKey = JSON.stringify([wordsKey, selectedLocation, maxPrice, selectedCab, entryFilter, kind, delivers, trip.guests, near, radius, sortOrder]);
+  const [paging, setPaging] = useState(() => openCards.get(entryKey) ?? { key: '', n: SHOW });
+  const shown = paging.key === viewKey ? paging.n : SHOW;
+  const visible = results.slice(0, shown);
+  const hidden = results.length - visible.length;
+  const showMore = () => {
+    const next = { key: viewKey, n: shown + SHOW };
+    openCards.set(entryKey, next);
+    setPaging(next);
+    // Past what loads on its own, or after a failure: the click asks for the next page.
+    if (moreFrom != null && !completing) more();
+  };
+  // The pages still to come can move the cards on screen (nearest first, a sort).
+  const reordering = completing && (!!near || sortOrder !== 'recommended');
   // None of the words matched, and the server listed every listing of the kind they named instead
   // ("Audit Shop 5441" lists all shops). Say "Nothing found" and show those under their own label,
   // never as matches.
@@ -484,13 +525,13 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
   const fallbackTerm = q || searchQuery || to.trim() || from.trim();
 
   useEffect(() => {
-    if (loading || !searching || !type || results.length > 0 || !fallbackTerm) return;
+    if (loading || completing || !searching || !type || results.length > 0 || !fallbackTerm) return;
     let cancelled = false;
     api.get('/listings', { params: { q: fallbackTerm, limit: 12 } })
       .then((r) => { if (!cancelled) setElsewhere((r.data.items || []).filter((it) => it.type !== type)); })
       .catch(() => { if (!cancelled) setElsewhere([]); });
     return () => { cancelled = true; };
-  }, [loading, searching, type, results.length, fallbackTerm]);
+  }, [loading, completing, searching, type, results.length, fallbackTerm]);
 
   const head = type ? HEAD[type] : undefined;
   const title = (q && !type) ? `“${q}”` : head ? t(head.title[0], head.title[1]) : (q ? `“${q}”` : t('category.search'));
@@ -585,7 +626,7 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
     </Box>
   );
 
-  const countLine = loading || smartPending ? t('common.loading') : t('category.results', { count: noExact ? 0 : results.length });
+  const countLine = loading || smartPending || completing ? t('common.loading') : t('category.results', { count: noExact ? 0 : results.length });
 
   return (
     <div className="ag-wrap">
@@ -757,8 +798,8 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
           </div>
         ) : showStale && !loading ? (
           // The previous answer, while the one for the new words loads.
-          <div className="opacity-60 transition-opacity" aria-busy="true" data-testid="search-stale">{resultsOf(results)}</div>
-        ) : loading || smartPending ? (
+          <div className="opacity-60 transition-opacity" aria-busy="true" data-testid="search-stale">{resultsOf(visible)}</div>
+        ) : loading || smartPending || (completing && results.length === 0) ? (
           asRows ? (
             <div className="flex flex-col gap-2.5">{repeat(5, (i) => <ListRowSkeleton key={i} />)}</div>
           ) : (
@@ -809,18 +850,24 @@ function CategoryPage({ typeOverride }: { typeOverride?: string }) {
             )}
             <section aria-labelledby="no-exact-h">
               <SecHead id="no-exact-h" title={t('search.no_exact_other', 'No exact match. Other {{kind}}:', { kind: otherKind })} />
-              {resultsOf(results)}
+              {resultsOf(visible)}
             </section>
           </div>
         ) : (
-          resultsOf(results)
+          <div className={cx('transition-opacity', reordering && 'opacity-60')} aria-busy={reordering}>{resultsOf(visible)}</div>
         )}
         {/* Also when the filters match nothing loaded so far: a later page may match. */}
-        {!loading && !smartPending && moreFrom != null && (results.length > 0 || filtering) && (
-          <Button onClick={more} disabled={loadingMore} data-testid="category-more" center className="self-center"
-            icon={loadingMore ? <Loader2 className="animate-spin" /> : undefined}>
-            {t('feed.load_more')}
-          </Button>
+        {!loading && !smartPending && !smartFailed && (hidden > 0 || (moreFrom != null && !completing && (results.length > 0 || filtering))) && (
+          <div className="flex flex-col items-center gap-1.5">
+            {hidden > 0 && !completing && (
+              <p className="ag-small m-0" data-testid="category-range">{t('home.showing_range', { from: 1, to: visible.length, total: results.length })}</p>
+            )}
+            <Button onClick={showMore} disabled={hidden === 0 && loadingMore} data-testid="category-more" center
+              icon={hidden === 0 && loadingMore ? <Loader2 className="animate-spin" /> : undefined}>
+              {t('feed.load_more')}
+            </Button>
+            {moreErr && <p className="ag-err m-0" role="alert">{t('category.load_more_failed', 'Could not load more. Check your connection.')}</p>}
+          </div>
         )}
         {type === 'spot' && <SuggestPlace />}
       </div>

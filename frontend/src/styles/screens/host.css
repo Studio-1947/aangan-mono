@@ -193,7 +193,9 @@
 .ag-host-empty p { margin: 0; }
 
 /* ---------- documents ---------- */
-.ag-kyc-review { display: flex; align-items: flex-start; min-height: 32px; }
+.ag-kyc-review { display: flex; align-items: flex-start; }
+/* No news from the team yet: no empty row either. */
+.ag-kyc-review:empty { display: none; }
 .ag-kyc-docs { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .ag-host-docrow { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--warmline); }
 .ag-host-docrow:first-child { border-top: 0; padding-top: 0; }
@@ -212,10 +214,11 @@
 .ag-host-docthumb .tick svg { width: 13px; height: 13px; }
 .ag-host-upl { position: relative; overflow: hidden; }
 .ag-host-upl > svg.i { width: 18px; height: 18px; color: var(--r); }
-/* Phones: the 148px action column leaves the label ~96px, so stack the actions under the document. */
+/* Phones: the 148px action column leaves the label ~96px, so stack the actions under the
+   document's text (past the 56px tile and its 12px gap). */
 @media (max-width: 560px) {
   .ag-host-docrow .top { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .ag-host-docrow .acts { min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ag-host-docrow .acts { min-width: 0; padding-left: 68px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
 }
 .ag-host-pct { display: flex; align-items: center; gap: 8px; }
 .ag-host-pct .ag-host-bar { flex: 1; }

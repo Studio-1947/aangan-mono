@@ -19,7 +19,7 @@ import { sizedImage } from '@/lib/photoSize';
  * look like individual websites"). The same mini-site the host sees as a live preview while
  * editing, with the address to copy, the actions under the name, their listings and reviews.
  *
- * Two ways for the host to see their own page: "Your view" is for editing (Edit page, each listing
+ * Two ways for the host to see their own page: "Your view" is for editing (Customise page, each listing
  * opens its editor, no booking), "Guest view" is exactly what travellers get (Ask to book,
  * Save, Share, and Direction for a homestay).
  */
@@ -136,14 +136,9 @@ export default function HostPage() {
           actions={(
             <div className="ag-listing-acts" data-testid="host-page-actions">
               {ownerView ? (
-                <>
-                  <ButtonLink variant="primary" go size="sm" to="/provider/profile" data-testid="host-page-edit">
-                    {t('host.edit_page', 'Edit page')}
-                  </ButtonLink>
-                  <ButtonLink variant="tonal" size="sm" to="/provider/website" icon={<Icon name="filter" />} data-testid="host-page-customise">
-                    {t('site.customise', 'Customise page')}
-                  </ButtonLink>
-                </>
+                <ButtonLink variant="tonal" size="sm" to="/provider/website" icon={<Icon name="filter" />} data-testid="host-page-customise">
+                  {t('site.customise', 'Customise page')}
+                </ButtonLink>
               ) : (
                 <>
                   {first && (

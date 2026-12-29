@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import api from '@/lib/api';
 import { distanceTo, placeFor } from '@/lib/places';
+import { nameOfSpot, townOfSpot } from '@/lib/spotName';
 import { Icon } from '@/components/ag/Icon';
 
 /** The prototype's place list for "Any place" (data.js HUBS). */
@@ -33,7 +34,7 @@ type Origin = { lat: number; lng: number };
 
 /**
  * Home filter panel: four labelled questions, each a row of chips where exactly one is on.
- *   Where: Anywhere, My location, or a town.  How far (once there is a place): any, 5 to 50 km.
+ *   Where: Anywhere, My location (named once found), or a town.  How far (once there is a place): any, 5 to 50 km.
  *   What: the type.  Sort by: best match or cheapest first.
  * "Show N results" counts every match (all pages, not only the first 200), then opens /search with
  * these as its filters (Category reads near, within, sort and type from the address).
@@ -43,6 +44,8 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
   const nav = useNavigate();
   const [near, setNear] = useState<string>(''); // '' (anywhere) | 'me' | a HUBS name
   const [me, setMe] = useState<Origin | null>(null);
+  // Where My location turned out to be ("Gorabazar, Baranagar"), so the button says it.
+  const [meName, setMeName] = useState('');
   const [locating, setLocating] = useState(false);
   const [locErr, setLocErr] = useState('');
   const [rad, setRad] = useState(0);
@@ -93,7 +96,13 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
     setLocErr('');
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setNear('me'); setLocating(false); },
+      (pos) => {
+        const at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setMe(at);
+        setMeName('');
+        setNear('me');
+        nameOfSpot(at).then(setMeName).finally(() => setLocating(false));
+      },
       (e) => {
         setLocating(false);
         setLocErr(e.code === e.PERMISSION_DENIED
@@ -129,8 +138,8 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
           <button type="button" className={chip(!near)} aria-pressed={!near} onClick={() => pickPlace('')} data-testid="home-filter-anywhere">
             {t('filter.anywhere', 'Anywhere')}
           </button>
-          <button type="button" className={chip(near === 'me')} aria-pressed={near === 'me'} onClick={locate} disabled={locating} data-testid="home-filter-me">
-            <Icon name="locate" /> {locating ? t('filter.locating', 'Finding you…') : t('filter.my_location', 'My location')}
+          <button type="button" className={`${chip(near === 'me')} max-w-full`} aria-pressed={near === 'me'} onClick={locate} disabled={locating} data-testid="home-filter-me">
+            <Icon name="locate" /> <span className="min-w-0 truncate">{locating ? t('filter.locating', 'Finding you…') : (near === 'me' && meName) || t('filter.my_location', 'My location')}</span>
           </button>
           <select className={`ag-in ag-home-fselect${town ? ' on' : ''}`} aria-label={t('filter.pick_town', 'Pick a town')}
             value={town} onChange={(e) => pickPlace(e.target.value)} data-testid="home-filter-place">
@@ -143,7 +152,7 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
 
       {near && (
         <fieldset className="ag-home-fgroup" data-testid="home-filter-within">
-          <legend>{t('filter.how_far', { place: near === 'me' ? t('filter.you', 'you') : near, defaultValue: 'How far from {{place}}' })}</legend>
+          <legend>{t('filter.how_far', { place: near === 'me' ? townOfSpot(meName) || t('filter.you', 'you') : near, defaultValue: 'How far from {{place}}' })}</legend>
           <div className="chips">
             {DISTANCES.map((km) => (
               <button key={km} type="button" className={chip(rad === km)} aria-pressed={rad === km} onClick={() => setRad(km)} data-testid={`home-filter-km-${km}`}>

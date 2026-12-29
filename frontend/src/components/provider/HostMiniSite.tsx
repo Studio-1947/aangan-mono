@@ -234,9 +234,9 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
       </div>
 
       {/* Identity: photo, name with the two marks, type and joining date, stars, place.
-          Beside the photo a narrow phone leaves about 200px for the name, so the name, the badges and
-          the experience all wrapped. Under 400px the text goes below the photo, full width (as in the app). */}
-      <div className="flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:gap-4" data-testid="mini-site-identity">
+          Beside the photo a phone of any size leaves too little room for the name, so the name, the badges and
+          the experience all wrapped. Under 600px (every phone) the text goes below the photo, full width (as in the app). */}
+      <div className="flex flex-col items-start gap-2 min-[600px]:flex-row min-[600px]:gap-4" data-testid="mini-site-identity">
         {data.avatar ? (
           // Tap the photo to see it full screen.
           <button type="button" onClick={() => setZoom({ photos: [{ src: data.avatar!, alt: data.hostName || data.name }], index: 0 })} aria-label={t('miniSite.view_photo')} title={t('miniSite.view_photo')}
@@ -246,7 +246,7 @@ export default function HostMiniSite({ data, copyUrl, underAddress, actions, own
         ) : (
           <div className={avatarCls}>{initial}</div>
         )}
-        <div className="grid w-full min-w-0 gap-1 min-[400px]:w-auto min-[400px]:flex-1">
+        <div className="grid w-full min-w-0 gap-1 min-[600px]:w-auto min-[600px]:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="m-0 text-[28px] font-medium leading-[34px] tracking-[-.02em] text-[var(--ink7)]">{data.name || t('miniSite.your_business')}</h1>
             {/* A blue tick once aangan has checked the documents, and Member while the paid plan is live.

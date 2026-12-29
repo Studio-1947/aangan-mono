@@ -203,7 +203,7 @@ export function ItemActions({ item, website, onDirections, onShare }: {
           <Icon name="heart" />
         </button>
         <button type="button" className="ag-btn tonal ag-listing-dir" onClick={onDirections} data-testid="detail-directions">
-          <Icon name="pin" /> {t('listing.direction', 'Direction')}
+          <Icon name="pin" /> {t('listing.direction', 'Maps')}
         </button>
         <button type="button" className="ag-listing-rowic" aria-label={t('listing.share', 'Share')} title={t('listing.share', 'Share')}
           onClick={handleShare} data-testid="detail-share">

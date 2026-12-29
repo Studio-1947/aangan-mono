@@ -209,7 +209,7 @@ export function LocationSection({ item, coords, spotted, onOpenMaps }: {
         </div>
       )}
       <Button variant="tonal" size="sm" className="self-start" onClick={onOpenMaps} data-testid="detail-open-maps" icon={<Icon name="pin" />}>
-        {t('listing.direction', 'Direction')}
+        {t('listing.direction', 'Maps')}
       </Button>
     </Section>
   );

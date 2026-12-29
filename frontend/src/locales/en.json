@@ -343,7 +343,7 @@
     "ride_near": "Drivers nearby",
     "not_live_tag": "Not live yet",
     "host_label": "Host:",
-    "direction": "Direction",
+    "direction": "Maps",
     "eye_homestay": "Stay local",
     "eye_driver": "Ride local",
     "eye_spot": "Must visit",
@@ -2495,7 +2495,7 @@
     "unblocked": "{{name}} is unblocked."
   },
   "business_gate": {
-    "page_preview_edit": "Your view: edit your page and listings here. Travellers see Ask to book.",
+    "page_preview_edit": "Your view: edit your page and listings here. Travellers see a Book button.",
     "not_live": "Only you can see this page. Travellers will see it once your plan is active and your documents are verified.",
     "title": "You're in Business mode",
     "body": "Business mode is for running your own listing. To explore and book places on aangan, switch to Traveller.",
@@ -2511,7 +2511,7 @@
     "view_owner": "Your view",
     "view_traveller": "Guest view",
     "preview_traveller": "This is exactly what travellers see. Book now only works for them, not here.",
-    "page_preview": "Your own view of your page. Ask to book is hidden here; travellers see it.",
+    "page_preview": "Your own view of your page. Book is hidden here; travellers see it.",
     "page_preview_traveller": "This is exactly what travellers see on your page.",
     "preview_book": "Preview only. Travellers start their request here."
   },
@@ -2781,7 +2781,7 @@
     "new": "New on aangan",
     "call": "Call",
     "whatsapp": "WhatsApp",
-    "direction": "Direction",
+    "direction": "Maps",
     "about": "About",
     "video": "Intro video",
     "photos": "Photos",
@@ -4047,7 +4047,7 @@
   "listing": {
     "about": "About this",
     "askfree": "Asking is free. You pay nothing now.",
-    "book": "Ask to book",
+    "book": "Book",
     "call": "Call",
     "cars": "Car & Driver",
     "copylink": "Copy link",
@@ -4055,7 +4055,7 @@
     "db_h": "Your ride",
     "db_trip": "Trip",
     "db_when": "Journey date",
-    "direction": "Direction",
+    "direction": "Maps",
     "facil": "Facilities",
     "fares": "Trips and fares",
     "freeentry": "Free entry",
@@ -4669,7 +4669,7 @@
     "move_up": "Move {{name}} up",
     "move_down": "Move {{name}} down",
     "featured": "Listing that opens first",
-    "featured_label": "Opens when a traveller taps Ask to book on your page",
+    "featured_label": "Opens when a traveller taps Book on your page",
     "featured_first": "Your first listing",
     "look": "Photos, story and colour",
     "to_photos": "Photos and story",
@@ -4683,6 +4683,6 @@
     "saved": "Saved. Your page now shows these changes.",
     "save_hint": "Changes show on your page once saved.",
     "save": "Save page",
-    "listings_failed": "Could not load your listings, so the Ask to book choice is not shown. Reload to try again."
+    "listings_failed": "Could not load your listings, so the Book choice is not shown. Reload to try again."
   }
 }

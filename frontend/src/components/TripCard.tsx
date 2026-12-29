@@ -23,7 +23,11 @@ const mapsUrl = (c: { latitude: number | null; longitude: number | null; address
 
 const BAND_ICON: Record<string, 'home' | 'car' | 'trek' | 'cup' | 'bag'> = { homestay: 'home', driver: 'car', guide: 'trek', cafe: 'cup', shop: 'bag' };
 
-function StatusPill({ status, isPast, awaitingHost, noShow }: { status: string; isPast: boolean; awaitingHost?: boolean; noShow?: boolean }) {
+/** The server says when a trip is finished (India dates); older answers fall back to the date. */
+export const isPastTrip = (b: any): boolean =>
+  b.completed ?? Boolean(b.check_in && new Date(b.check_in) < new Date(new Date().setHours(0, 0, 0, 0)));
+
+export function StatusPill({ status, isPast, awaitingHost, noShow }: { status: string; isPast: boolean; awaitingHost?: boolean; noShow?: boolean }) {
   const { t } = useTranslation();
   if (noShow) return <Status tone="no">{t('trips.no_show', 'You did not come')}</Status>;
   if (awaitingHost) return <Status data-testid="trip-awaiting-host">{t('booking.status.awaiting_host')}</Status>;
@@ -104,9 +108,8 @@ export default function TripCard({ booking: b, testId, onReviewed }: {
       setProblemState('error');
     }
   };
-  const now = new Date(new Date().setHours(0, 0, 0, 0));
   // The server says when a trip is finished (India dates); older answers fall back to the date.
-  const isPast = b.completed ?? Boolean(b.check_in && new Date(b.check_in) < now);
+  const isPast = isPastTrip(b);
   const cancelled = b.status === 'cancelled';
   const title = b.listing?.title || b.listing_title;
   const bandIcon = BAND_ICON[b.listing_type] || 'pin';

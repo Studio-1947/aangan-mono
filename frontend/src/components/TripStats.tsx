@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ag';
 import { Icon, type IconName } from '@/components/ag/Icon';
 
 export type TripFilter = 'all' | 'upcoming' | 'waiting' | 'completed' | 'cancelled';
@@ -47,19 +48,23 @@ const TILES: { key: Exclude<TripFilter, 'all'>; icon: IconName; label: [string, 
 export const tileLabel = (key: TripFilter): [string, string] =>
   TILES.find((x) => x.key === key)?.label || ['ui.trips.all', 'Everything'];
 
-/** Four tiles with counts (prototype My trip); tapping one shows only those trips, again shows all. */
-export default function TripStats({ bookings, filter, onFilter }: {
-  bookings: any[];
+/** Four tiles with counts (prototype My trip); tapping one shows only those trips, again shows all.
+ *  The host's Bookings uses it too, with its own counts and what waits for the host first. */
+export default function TripStats({ buckets, filter, onFilter, waitingFirst, label, testId = 'trip-stat' }: {
+  buckets: Record<TripFilter, any[]>;
   filter: TripFilter;
   onFilter: (f: TripFilter) => void;
+  waitingFirst?: boolean;
+  label?: string;
+  testId?: string;
 }) {
   const { t } = useTranslation();
-  const buckets = tileBuckets(bookings);
+  const tiles = waitingFirst ? [...TILES].sort((a, b) => Number(b.key === 'waiting') - Number(a.key === 'waiting')) : TILES;
   return (
-    <div className="ag-account-tdash" role="group" aria-label={t('ui.trips.filter', 'Show trips')} data-testid="trip-stats">
-      {TILES.map(({ key, icon, label }) => (
+    <div className="ag-account-tdash" role="group" aria-label={label ?? t('ui.trips.filter', 'Show trips')} data-testid={`${testId}s`}>
+      {tiles.map(({ key, icon, label }) => (
         <button key={key} type="button" className="ag-account-tdtile" aria-pressed={filter === key}
-          onClick={() => onFilter(filter === key ? 'all' : key)} data-testid={`trip-stat-${key}`}>
+          onClick={() => onFilter(filter === key ? 'all' : key)} data-testid={`${testId}-${key}`}>
           <Icon name={icon} />
           <span className="go" aria-hidden="true"><Icon name="arrowne" /></span>
           <b>{String(buckets[key].length).padStart(2, '0')}</b>
@@ -67,5 +72,17 @@ export default function TripStats({ bookings, filter, onFilter }: {
         </button>
       ))}
     </div>
+  );
+}
+
+/** "Completed · Everything" under the tiles while one is picked: the way back to every booking. */
+export function TileFilterLine({ filter, onAll }: { filter: TripFilter; onAll: () => void }) {
+  const { t } = useTranslation();
+  if (filter === 'all') return null;
+  return (
+    <p className="ag-small">
+      {t(tileLabel(filter)[0], tileLabel(filter)[1])} ·{' '}
+      <Button variant="text" className="!inline-flex !p-0 align-baseline" onClick={onAll}>{t('ui.trips.all', 'Everything')}</Button>
+    </p>
   );
 }

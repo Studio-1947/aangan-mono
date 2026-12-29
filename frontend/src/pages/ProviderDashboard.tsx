@@ -6,7 +6,11 @@ import { missingLabel } from '@/lib/serverText';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import BookingCard, { BAND_ICON } from '@/components/provider/dashboard/BookingCard';
+import BookingCard, { BAND_ICON, BookingStatus } from '@/components/provider/dashboard/BookingCard';
+import BookingHistory, { HistoryRow } from '@/components/BookingHistory';
+import TripStats, { TileFilterLine, type TripFilter } from '@/components/TripStats';
+import Fold from '@/components/provider/Fold';
+import { hostBuckets, nearestFirst } from '@/lib/bookingHistory';
 import KycSection from '@/components/provider/dashboard/KycSection';
 import VerificationTracker from '@/components/provider/dashboard/VerificationTracker';
 import NextStepCard from '@/components/provider/dashboard/NextStepCard';
@@ -84,6 +88,7 @@ function ProviderDashboardPage() {
   const view: View = sParam === 'bookings' || sParam === 'documents' ? sParam : 'main';
   const setView = (v: View) => setParams(v === 'main' ? {} : { s: v });
   const [pickedType, setPickedType] = useState<string | null>(null);
+  const [bookingFilter, setBookingFilter] = useState<TripFilter>('all');
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [kycProfile, setKycProfile] = useState<KycProfile | null>(null);
@@ -144,13 +149,14 @@ function ProviderDashboardPage() {
   }, [user, authLoading, nav, loadDashboard]);
 
   // A booking opened from the search sheet or a notification (?s=bookings&b=<id>): show every
-  // listing's bookings, bring that card into view and mark it for a moment.
+  // booking (its history row opens), bring that card into view and mark it for a moment.
   const focusBooking = params.get('b');
   // The visit's key, so opening the same booking again (same address) still finds and marks it.
   const visit = useLocation().key;
   useEffect(() => {
     if (!focusBooking || loading || view !== 'bookings') return undefined;
     setPickedType(null);
+    setBookingFilter('all');
     const timer = window.setTimeout(() => {
       const card = document.querySelector<HTMLElement>(`[data-testid="booking-${CSS.escape(focusBooking)}"]`);
       if (!card) return;
@@ -364,7 +370,51 @@ function ProviderDashboardPage() {
     const ongoingList = scoped.filter((b) => isOngoing(b));
     const upcomingList = scoped.filter((b) => isUpcoming(b));
     const scopedRevenue = scoped.filter((b) => b.status === 'confirmed').reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+    const tiles = hostBuckets(scoped);
+    const picks = (k: TripFilter) => bookingFilter === 'all' || bookingFilter === k;
+    const waiting = picks('waiting') ? nearestFirst(tiles.waiting) : [];
+    const upcoming = picks('upcoming') ? nearestFirst(tiles.upcoming) : [];
+    const past = [...(picks('completed') ? tiles.completed : []), ...(picks('cancelled') ? tiles.cancelled : [])];
+    const heading = (words: string) => bookingFilter === 'all' && <h2 className="ag-feed-h">{words}</h2>;
+    const card = (b: any) => <BookingCard key={b.id} b={b} onCancel={handleCancelBooking} onAccept={handleAcceptBooking} onCancelRequest={handleCancelRequest} onNoShow={handleNoShow} host={hostInfo} />;
+    const confirmedValue = `₹${(activeType ? scopedRevenue : stats.revenue || 0).toLocaleString('en-IN')}`;
+    const confirmedLabel = isGuide ? t('ui.providerDashboard.confirmed_value') : t('ui.providerDashboard.confirmed_booking_value');
     const fig = (label: string, value: React.ReactNode) => <div className="ag-host-stat"><b>{value}</b><span>{label}</span></div>;
+    // The board's per-type figures and points, for this listing or all of them, folded under the tiles.
+    const figures = (
+      <Fold title={isDriver ? t('ui.providerDashboard.driver_operations') : isGuide ? t('ui.providerDashboard.guide_activity') : t('ui.providerDashboard.business_overview')} summary={`${confirmedLabel}: ${confirmedValue}`} testid="bookings-figures">
+        <div className="ag-host-figs">
+          {fig(isDriver ? t('ui.providerDashboard.completed_rides') : isGuide ? t('ui.providerDashboard.covered_trips') : t('ui.providerDashboard.completed_stays'), finishedList.length)}
+          {isGuide ? (
+            <>
+              {fig(t('ui.providerDashboard.covered_guests'), sumGuests(finishedList))}
+              {fig(t('ui.providerDashboard.upcoming_guests'), sumGuests(upcomingList))}
+              {fig(t('ui.providerDashboard.ongoing_guests'), sumGuests(ongoingList))}
+            </>
+          ) : (
+            <>
+              {fig(t('ui.providerDashboard.ongoing'), ongoingList.length)}
+              {fig(isDriver ? t('ui.providerDashboard.passengers_covered') : t('ui.providerDashboard.guests_served'), sumGuests(finishedList))}
+            </>
+          )}
+          {isDriver && fig(t('ui.providerDashboard.km_covered'), activeType ? '–' : (hostStats?.km_covered ?? 0).toLocaleString('en-IN'))}
+          {isDriver && fig(t('ui.providerDashboard.locations_covered'), activeType ? '–' : (hostStats?.locations_covered?.length ?? 0))}
+          {fig(confirmedLabel, confirmedValue)}
+        </div>
+        {/* Points get the same highlighted card as the traveller dashboard, with the rules inside it. */}
+        <div className="ag-account-pts" data-testid="host-points">
+          <span className="ag-small">{t('ui.providerDashboard.aangan_points')}</span>
+          <b><Icon name="star" /> {(hostStats?.points ?? 0).toLocaleString('en-IN')}</b>
+          <PointsRules rows={hostPointsRows(hostStats?.points_rules, hostStats?.points_breakdown)} tone="dark" testId="host-points-rules" />
+        </div>
+        {isDriver && !activeType && hostStats?.locations_covered?.length > 0 && (
+          <p className="ag-small" data-testid="host-locations">{t('ui.providerDashboard.places_covered', { places: hostStats.locations_covered.join(', ') })}</p>
+        )}
+        {isDriver && !activeType && hostStats?.unknown_route_trips > 0 && (
+          <p className="ag-small">{t('ui.providerDashboard.unknown_route_trips', { count: hostStats.unknown_route_trips })}</p>
+        )}
+      </Fold>
+    );
     return (
       <div className="ag-wrap">
         <div className="ag-main">
@@ -387,43 +437,32 @@ function ProviderDashboardPage() {
               {provider.page_path && <ButtonLink to={provider.page_path} go>{t('host.my_site', 'My website')}</ButtonLink>}
             </Box>
           ) : (
-            scoped.map((b) => <BookingCard key={b.id} b={b} onCancel={handleCancelBooking} onAccept={handleAcceptBooking} onCancelRequest={handleCancelRequest} onNoShow={handleNoShow} host={hostInfo} />)
+            <>
+              <TripStats waitingFirst buckets={tiles} filter={bookingFilter} onFilter={setBookingFilter} label={t('host.bk_filter', 'Show bookings')} testId="booking-stat" />
+              <TileFilterLine filter={bookingFilter} onAll={() => setBookingFilter('all')} />
+              {figures}
+              {waiting.length > 0 && heading(t('host.needs_answer', 'Needs your answer'))}
+              {waiting.map(card)}
+              {upcoming.length > 0 && heading(t('trips.upcoming', 'Upcoming'))}
+              {upcoming.map(card)}
+              {past.length > 0 && heading(t('ui.trips.history', 'History'))}
+              <BookingHistory key={`${bookingFilter}-${activeType ?? ''}`} items={past} focusId={focusBooking} testId="booking-history" row={(b) => (
+                <HistoryRow b={b} who={b.customer?.name || t('pd.guest_fallback')} amount={Number(b.amount) || null} status={<BookingStatus b={b} />}
+                  openSignal={b.id === focusBooking ? visit : undefined} testId={`booking-row-${b.id}`}>
+                  {() => card(b)}
+                </HistoryRow>
+              )} />
+              {bookingFilter !== 'all' && tiles[bookingFilter].length === 0 && (
+                <Box className="ag-host-empty" data-testid="booking-filter-empty">
+                  <Icon name="t_trip" />
+                  <p className="ag-small">{t('host.none_here', 'No bookings here right now.')}</p>
+                </Box>
+              )}
+            </>
           )}
 
-          {/* The board's per-type figures and points, for this listing or all of them. */}
-          <section className="ag-host-sec">
-            <SecHead title={isDriver ? t('ui.providerDashboard.driver_operations') : isGuide ? t('ui.providerDashboard.guide_activity') : t('ui.providerDashboard.business_overview')} />
-            <div className="ag-host-figs">
-              {fig(isDriver ? t('ui.providerDashboard.completed_rides') : isGuide ? t('ui.providerDashboard.covered_trips') : t('ui.providerDashboard.completed_stays'), finishedList.length)}
-              {isGuide ? (
-                <>
-                  {fig(t('ui.providerDashboard.covered_guests'), sumGuests(finishedList))}
-                  {fig(t('ui.providerDashboard.upcoming_guests'), sumGuests(upcomingList))}
-                  {fig(t('ui.providerDashboard.ongoing_guests'), sumGuests(ongoingList))}
-                </>
-              ) : (
-                <>
-                  {fig(t('ui.providerDashboard.ongoing'), ongoingList.length)}
-                  {fig(isDriver ? t('ui.providerDashboard.passengers_covered') : t('ui.providerDashboard.guests_served'), sumGuests(finishedList))}
-                </>
-              )}
-              {isDriver && fig(t('ui.providerDashboard.km_covered'), activeType ? '–' : (hostStats?.km_covered ?? 0).toLocaleString('en-IN'))}
-              {isDriver && fig(t('ui.providerDashboard.locations_covered'), activeType ? '–' : (hostStats?.locations_covered?.length ?? 0))}
-              {fig(isGuide ? t('ui.providerDashboard.confirmed_value') : t('ui.providerDashboard.confirmed_booking_value'), `₹${(activeType ? scopedRevenue : stats.revenue || 0).toLocaleString('en-IN')}`)}
-            </div>
-            {/* Points get the same highlighted card as the traveller dashboard, with the rules inside it. */}
-            <div className="ag-account-pts mt-2" data-testid="host-points">
-              <span className="ag-small">{t('ui.providerDashboard.aangan_points')}</span>
-              <b><Icon name="star" /> {(hostStats?.points ?? 0).toLocaleString('en-IN')}</b>
-              <PointsRules rows={hostPointsRows(hostStats?.points_rules, hostStats?.points_breakdown)} tone="dark" testId="host-points-rules" />
-            </div>
-            {isDriver && !activeType && hostStats?.locations_covered?.length > 0 && (
-              <p className="ag-small mt-2" data-testid="host-locations">{t('ui.providerDashboard.places_covered', { places: hostStats.locations_covered.join(', ') })}</p>
-            )}
-            {isDriver && !activeType && hostStats?.unknown_route_trips > 0 && (
-              <p className="ag-small mt-2">{t('ui.providerDashboard.unknown_route_trips', { count: hostStats.unknown_route_trips })}</p>
-            )}
-          </section>
+          {/* With no bookings at all the figures and points still have their place, under the empty box. */}
+          {scoped.length === 0 && figures}
           {feedbackBlock}
         </div>
       </div>

@@ -5,20 +5,28 @@ import { Button } from '@/components/ag';
 import { formatTripDates } from '@/lib/dates';
 import { byMonth, HISTORY_STEP, latestFirst, monthLabel, rowDates, rowsToShow, tripDay } from '@/lib/bookingHistory';
 
+/** Whether a row is open, and what pressing it does. */
+export type RowFold = { open: boolean; onToggle: () => void };
+
 /**
  * The bookings that are over, on My trip and the host's Bookings: small rows under their month, the
  * latest trip first, 20 at a time with Load more. Give it a `key` that changes with the filter, so
- * a new list starts from its first rows.
+ * a new list starts from its first rows. One booking is open at a time: opening another closes it.
  */
-export default function BookingHistory({ items, focusId, row, testId }: {
+export default function BookingHistory({ items, focusId, openSignal, row, testId }: {
   items: any[];
   /** The booking a notification opened: always among the rows shown. */
   focusId?: string | null;
-  row: (b: any) => React.ReactNode;
+  /** Set when a notification opens `focusId`; each new value opens it again. */
+  openSignal?: string;
+  /** Pass `fold` on to the HistoryRow. */
+  row: (b: any, fold: RowFold) => React.ReactNode;
   testId: string;
 }) {
   const { t, i18n } = useTranslation();
   const [asked, setAsked] = useState(HISTORY_STEP);
+  const [openId, setOpenId] = useState<string | null>(focusId ?? null);
+  useEffect(() => { if (focusId) setOpenId(focusId); }, [focusId, openSignal]);
   const sorted = latestFirst(items);
   const shown = rowsToShow(asked, focusId ? sorted.findIndex((b) => b.id === focusId) : -1);
   const visible = sorted.slice(0, shown);
@@ -27,7 +35,7 @@ export default function BookingHistory({ items, focusId, row, testId }: {
       {byMonth(visible).map(([month, list]) => (
         <section key={month} className="ag-hist-month" aria-labelledby={`${testId}-${month}`}>
           <h3 id={`${testId}-${month}`}>{monthLabel(month, i18n.language)}</h3>
-          {list.map((b) => <React.Fragment key={b.id}>{row(b)}</React.Fragment>)}
+          {list.map((b) => <React.Fragment key={b.id}>{row(b, { open: b.id === openId, onToggle: () => setOpenId(b.id === openId ? null : b.id) })}</React.Fragment>)}
         </section>
       ))}
       {sorted.length > visible.length && (
@@ -41,7 +49,7 @@ export default function BookingHistory({ items, focusId, row, testId }: {
 }
 
 /** One past booking on one or two lines; pressing it opens its full card below and brings it into view, again closes it. */
-export function HistoryRow({ b, who, amount, status, hint, openSignal, children, testId }: {
+export function HistoryRow({ b, who, amount, status, hint, open, onToggle, children, testId }: {
   b: any;
   /** After the dates: the guest, on the host's side. */
   who?: string;
@@ -49,15 +57,11 @@ export function HistoryRow({ b, who, amount, status, hint, openSignal, children,
   status: React.ReactNode;
   /** Something still to do on it ("Rate your trip"). */
   hint?: string;
-  /** Set when a notification opens this booking; each new value opens the row again. */
-  openSignal?: string;
   /** The full card, made only while open. */
   children: () => React.ReactNode;
   testId: string;
-}) {
+} & RowFold) {
   const { i18n } = useTranslation();
-  const [open, setOpen] = useState(!!openSignal);
-  useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
   // Only when the person opened it: a notification does its own scrolling. "nearest" moves the page
   // just enough, or not at all; a card taller than the screen gets its top in view.
   const box = useRef<HTMLDivElement>(null);
@@ -70,7 +74,7 @@ export function HistoryRow({ b, who, amount, status, hint, openSignal, children,
   const line = [rowDates(formatTripDates(tripDay(b), b.check_in ? b.check_out : null, i18n.language)), who].filter(Boolean).join(' · ');
   return (
     <div ref={box} className="ag-hist-item">
-      <button type="button" className="ag-hist-row" aria-expanded={open} onClick={() => { justOpened.current = !open; setOpen(!open); }} data-testid={testId}>
+      <button type="button" className="ag-hist-row" aria-expanded={open} onClick={() => { justOpened.current = !open; onToggle(); }} data-testid={testId}>
         <span className="txt">
           <span className="ln"><b>{b.listing?.title || b.listing_title}</b>{amount ? <em>₹{Number(amount).toLocaleString('en-IN')}</em> : null}</span>
           <span className="ln"><span className="ag-small">{line}</span>{status}</span>

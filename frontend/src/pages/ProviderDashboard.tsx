@@ -446,9 +446,9 @@ function ProviderDashboardPage() {
               {upcoming.length > 0 && heading(t('trips.upcoming', 'Upcoming'))}
               {upcoming.map(card)}
               {past.length > 0 && heading(t('ui.trips.history', 'History'))}
-              <BookingHistory key={`${bookingFilter}-${activeType ?? ''}`} items={past} focusId={focusBooking} testId="booking-history" row={(b) => (
+              <BookingHistory key={`${bookingFilter}-${activeType ?? ''}`} items={past} focusId={focusBooking} openSignal={visit} testId="booking-history" row={(b, fold) => (
                 <HistoryRow b={b} who={b.customer?.name || t('pd.guest_fallback')} amount={Number(b.amount) || null} status={<BookingStatus b={b} />}
-                  openSignal={b.id === focusBooking ? visit : undefined} testId={`booking-row-${b.id}`}>
+                  {...fold} testId={`booking-row-${b.id}`}>
                   {() => card(b)}
                 </HistoryRow>
               )} />

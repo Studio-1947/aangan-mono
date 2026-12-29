@@ -123,11 +123,11 @@ export default function MyTrips() {
                 {upcoming.length > 0 && heading(t('trips.upcoming', 'Upcoming'))}
                 {upcoming.map(card)}
                 {past.length > 0 && heading(t('ui.trips.history', 'History'))}
-                <BookingHistory key={filter} items={past} testId="trip-history" row={(b) => (
+                <BookingHistory key={filter} items={past} testId="trip-history" row={(b, fold) => (
                   <HistoryRow b={b} amount={b.status === 'cancelled' ? null : b.amount ?? b.amount_due}
                     status={<StatusPill status={b.status} isPast={isPastTrip(b)} awaitingHost={b.awaiting_host} noShow={b.status === 'cancelled' && b.cancel_reason === 'no_show'} />}
                     hint={b.completed && !b.reviewed ? t('ui.afterTrip.rate_trip') : undefined}
-                    testId={`trip-row-${b.id}`}>
+                    {...fold} testId={`trip-row-${b.id}`}>
                     {() => card(b)}
                   </HistoryRow>
                 )} />

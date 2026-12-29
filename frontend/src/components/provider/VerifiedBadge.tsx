@@ -14,7 +14,7 @@ export default function VerifiedBadge({ type, size = 'sm' }: { type?: string | n
   return (
     <Status tone="ok" title={t('kyc.verifiedTooltip')}>
       <SealCheck size={size === 'md' ? 16 : 14} weight="fill" aria-hidden="true" />{' '}
-      {canBeVerified(type) ? t('kyc.aangan_verified', 'aangan Verified') : t('kyc.docs_verified', 'Documents verified')}
+      {canBeVerified(type) ? t('kyc.aangan_verified', 'Aangan Verified') : t('kyc.docs_verified', 'Documents verified')}
     </Status>
   );
 }

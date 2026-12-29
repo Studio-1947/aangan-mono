@@ -134,7 +134,7 @@ export function StayCard({ it, href, km, testId, ctaTestId, saveTestId, ctaLabel
         <Link to={href} className="name">
           <span className="truncate">{it.title}</span>
           {showsVerified(it) && (
-            <span className="ag-home-vb" role="img" aria-label={t('kyc.aangan_verified', 'aangan Verified')} title={t('kyc.aangan_verified', 'aangan Verified')}><Icon name="check" /></span>
+            <span className="ag-home-vb" role="img" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} title={t('kyc.aangan_verified', 'Aangan Verified')}><Icon name="check" /></span>
           )}
         </Link>
         <span className="meta"><Icon name="pin" /><span className="truncate">{it.location}</span></span>
@@ -265,7 +265,7 @@ export function ListRow({ it, href, km, testId }: { it: any; href: string; km?: 
       <span className="flex min-w-0 flex-col gap-1">
         <span className="name line-clamp-2">
           {it.title}
-          {showsVerified(it) && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />}
+          {showsVerified(it) && <SealCheck size={16} weight="fill" className="ml-1 inline-block align-[-2px] text-[var(--r)]" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} />}
         </span>
         <Where it={it} km={km} />
         <Price it={it} />

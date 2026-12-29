@@ -190,7 +190,7 @@ export function PostViewer({ post, engagement, onEngagement, onClose, focusComme
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <Link to={`/business/${post.host.provider_id}`} onClick={onClose} className="font-medium text-[var(--ink-strong)] truncate hover:underline">{post.host.name}</Link>
-              {post.host.verified && canBeVerified(post.host.type) && <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'aangan Verified')} />}
+              {post.host.verified && canBeVerified(post.host.type) && <SealCheck size={16} weight="fill" className="text-[var(--r)] flex-none" aria-label={t('kyc.aangan_verified', 'Aangan Verified')} />}
             </div>
             <div className="ag-small truncate">{post.host.location} · {timeAgo(post.created_at, i18n.language, t)}</div>
           </div>

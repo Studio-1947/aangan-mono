@@ -44,7 +44,7 @@ export default function LicenceUpload() {
     <div className="grid gap-1.5" data-testid="profile-licence-upload">
       <div className="flex flex-wrap items-center gap-2">
         <label className="ag-btn ag-host-upl cursor-pointer" aria-busy={busy}>
-          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon name="download" />}
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon name="upload" />}
           <span>{busy ? t('kyc.uploading') : doc ? t('hostProfile.licence_replace', 'Replace licence photo') : t('hostProfile.licence_upload', 'Upload licence photo')}</span>
           <input type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" disabled={busy}
             aria-label={t('hostProfile.licence_upload', 'Upload licence photo')}

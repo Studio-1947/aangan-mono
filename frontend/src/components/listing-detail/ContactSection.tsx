@@ -57,7 +57,7 @@ export default function ContactSection({ item, onOpenMaps }: { item: any; onOpen
           </ButtonA>
         )}
         <Button variant="tonal" onClick={onOpenMaps} data-testid="contact-directions" icon={<Icon name="pin" />}>
-          {t('listing.direction', 'Direction')}
+          {t('listing.direction', 'Maps')}
         </Button>
         {calUrl && (
           <ButtonA variant="tonal" href={calUrl} target="_blank" rel="noreferrer" data-testid="contact-calendar" icon={<Icon name="t_trip" />}>

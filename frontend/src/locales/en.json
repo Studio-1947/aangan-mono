@@ -343,7 +343,7 @@
     "ride_near": "Drivers nearby",
     "not_live_tag": "Not live yet",
     "host_label": "Host:",
-    "direction": "Direction",
+    "direction": "Maps",
     "eye_homestay": "Stay local",
     "eye_driver": "Ride local",
     "eye_spot": "Must visit",
@@ -414,7 +414,7 @@
     "completeYourListing": "Complete your listing",
     "fix": { "description": "Write it", "photos": "Add photos", "price": "Set prices" },
     "verification": "Verification (KYC)",
-    "verificationHelp": "Our team checks these to verify your business. Verified homestays, drivers and guides get the aangan Verified badge. JPEG, PNG or PDF, up to 5 MB.",
+    "verificationHelp": "Our team checks these to verify your business. Verified homestays, drivers and guides get the Aangan Verified badge. JPEG, PNG or PDF, up to 5 MB.",
     "verified": "Verified",
     "inReview": "In review",
     "submitted": "Submitted",
@@ -463,7 +463,7 @@
     "notActiveYet": "KYC verification becomes available once your business registration is complete and active. Finish onboarding to unlock this section.",
     "verifyProgress": "Getting verified",
     "docs_verified": "Documents verified",
-    "aangan_verified": "aangan Verified"
+    "aangan_verified": "Aangan Verified"
   },
   "locationPicker": {
     "search_placeholder": "Search address or landmark…",
@@ -718,7 +718,7 @@
           "What we ask for: an ID proof, a photo of your place, homestay registration papers or a lease document for homestays, and for drivers the driving licence and a selfie with the vehicle.",
           "Documents are kept in private storage that is not reachable from the internet. Only our verification team and the owners of that business can open them.",
           "Checks are done by our own team. We do not currently use an outside KYC company; if we start to, we will name it here first.",
-          "The badge a listing shows says exactly what was checked: \"aangan Verified\" on a homestay, driver or guide means our team has checked that host's documents remotely. It is not a visit or an inspection of the place.",
+          "The badge a listing shows says exactly what was checked: \"Aangan Verified\" on a homestay, driver or guide means our team has checked that host's documents remotely. It is not a visit or an inspection of the place.",
           "When a document is replaced or removed, the old file is deleted. When a business account is deleted, its documents are deleted."
         ]
       },
@@ -2495,7 +2495,7 @@
     "unblocked": "{{name}} is unblocked."
   },
   "business_gate": {
-    "page_preview_edit": "Your view: edit your page and listings here. Travellers see Ask to book.",
+    "page_preview_edit": "Your view: edit your page and listings here. Travellers see a Book button.",
     "not_live": "Only you can see this page. Travellers will see it once your plan is active and your documents are verified.",
     "title": "You're in Business mode",
     "body": "Business mode is for running your own listing. To explore and book places on aangan, switch to Traveller.",
@@ -2511,7 +2511,7 @@
     "view_owner": "Your view",
     "view_traveller": "Guest view",
     "preview_traveller": "This is exactly what travellers see. Book now only works for them, not here.",
-    "page_preview": "Your own view of your page. Ask to book is hidden here; travellers see it.",
+    "page_preview": "Your own view of your page. Book is hidden here; travellers see it.",
     "page_preview_traveller": "This is exactly what travellers see on your page.",
     "preview_book": "Preview only. Travellers start their request here."
   },
@@ -2766,12 +2766,12 @@
     "view_photo": "View photo",
     "badges_info": "What these badges mean",
     "docs_verified": "Documents verified",
-    "badge_guest_verified": "aangan Verified",
+    "badge_guest_verified": "Aangan Verified",
     "badge_guest_verified_body": "aangan has checked this host's ID and business documents.",
     "badge_guest_member": "aangan member",
     "badge_guest_member_body": "This host has an active aangan membership.",
     "badge_own_verified": "Your documents are verified.",
-    "badge_own_verified_body": "Travellers see the aangan Verified tick next to your name.",
+    "badge_own_verified_body": "Travellers see the Aangan Verified tick next to your name.",
     "badge_own_member": "Your aangan membership is active.",
     "badge_own_member_body": "Travellers see the Member badge next to your name.",
     "badge_own_none": "No membership yet",
@@ -2781,7 +2781,7 @@
     "new": "New on aangan",
     "call": "Call",
     "whatsapp": "WhatsApp",
-    "direction": "Direction",
+    "direction": "Maps",
     "about": "About",
     "video": "Intro video",
     "photos": "Photos",
@@ -4047,7 +4047,7 @@
   "listing": {
     "about": "About this",
     "askfree": "Asking is free. You pay nothing now.",
-    "book": "Ask to book",
+    "book": "Book",
     "call": "Call",
     "cars": "Car & Driver",
     "copylink": "Copy link",
@@ -4055,7 +4055,7 @@
     "db_h": "Your ride",
     "db_trip": "Trip",
     "db_when": "Journey date",
-    "direction": "Direction",
+    "direction": "Maps",
     "facil": "Facilities",
     "fares": "Trips and fares",
     "freeentry": "Free entry",
@@ -4669,7 +4669,7 @@
     "move_up": "Move {{name}} up",
     "move_down": "Move {{name}} down",
     "featured": "Listing that opens first",
-    "featured_label": "Opens when a traveller taps Ask to book on your page",
+    "featured_label": "Opens when a traveller taps Book on your page",
     "featured_first": "Your first listing",
     "look": "Photos, story and colour",
     "to_photos": "Photos and story",
@@ -4683,6 +4683,6 @@
     "saved": "Saved. Your page now shows these changes.",
     "save_hint": "Changes show on your page once saved.",
     "save": "Save page",
-    "listings_failed": "Could not load your listings, so the Ask to book choice is not shown. Reload to try again."
+    "listings_failed": "Could not load your listings, so the Book choice is not shown. Reload to try again."
   }
 }

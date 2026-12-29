@@ -137,7 +137,7 @@ const tid = (p, id) => p.locator(`[data-testid="${id}"]`);
   ok(cards.some((c) => /room \/ night/.test(c)), 'category: a homestay with rooms shows per room per night');
   ok(cards.some((c) => /person \/ night/.test(c)), 'category: a homestay without rooms keeps per person per night');
   const vb = await p.locator('.ag-category-vb').first().getAttribute('aria-label').catch(() => null);
-  ok(!vb || vb === 'aangan Verified', `category: tick reads "${vb}"`);
+  ok(!vb || vb === 'Aangan Verified', `category: tick reads "${vb}"`);
   await shot(p, '7-homestays');
   await ctx.close();
 

@@ -103,7 +103,7 @@ export default function HostPage() {
                 ]} />
               <p className="ag-small">
                 {ownerView
-                  ? t('business_gate.page_preview_edit', 'Your view: edit your page and listings here. Travellers see Ask to book.')
+                  ? t('business_gate.page_preview_edit', 'Your view: edit your page and listings here. Travellers see a Book button.')
                   : t('business_gate.page_preview_traveller', 'This is exactly what travellers see on your page.')}
               </p>
             </div>
@@ -143,7 +143,7 @@ export default function HostPage() {
                 <>
                   {first && (
                     <ButtonLink variant="primary" go size="sm" to={`/listing/${first.id}`} data-testid="host-page-book">
-                      {t('listing.book', 'Ask to book')}
+                      {t('listing.book', 'Book')}
                     </ButtonLink>
                   )}
                   {page.homeDelivery && first && <DeliveryRequestButton listing={{ ...first, extras: { ...first.extras, home_delivery: true } }} />}

@@ -163,7 +163,6 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
             const label = checklistLabel(t, item, businessType);
             const pct = progress[item.key];
             const uploading = busyKey === item.key && pct !== undefined;
-            const submitted = item.state === 'in_review' && !!doc && busyKey !== item.key;
             return (
               <li key={item.key} className="ag-host-docrow" data-testid={`kyc-doc-${item.key}`}>
                 <div className="top">
@@ -184,15 +183,10 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
                     </div>
                   </div>
                   <div className="acts">
-                    {/* Sent and waiting on the team: a Submitted pill where the button was, Replace stays as a quiet link. */}
-                    {submitted && (
-                      <Status tone="info" data-testid={`kyc-doc-submitted-${item.key}`}>
-                        <Icon name="check" size={14} /> {t('kyc.submitted', 'Submitted')}
-                      </Status>
-                    )}
-                    {/* A label styled as a button, so the file picker opens from it. */}
-                    <label className={`ag-btn${submitted ? ' text' : ''} ag-host-upl cursor-pointer`}>
-                      <Icon name="download" />
+                    {/* Nothing sent yet: Upload. Once sent, Replace and Remove side by side.
+                        A label styled as a button, so the file picker opens from it. */}
+                    <label className="ag-btn sm ag-host-upl cursor-pointer">
+                      {!doc && <Icon name="upload" />}
                       <span>{busyKey === item.key ? (uploading && pct >= 100 ? t('kyc.saving', 'Saving…') : t('kyc.uploading')) : (item.state === 'missing' ? t('kyc.upload') : t('kyc.replace'))}</span>
                       <input
                         type="file"
@@ -219,7 +213,7 @@ export default function KycSection({ onProfileChange }: { onProfileChange?: (p: 
                     </label>
                     {/* A verified document stays: removing it would take a live business off verified. */}
                     {doc && item.state !== 'done' && (
-                      <Button variant="text" className="!text-[var(--fail)]" onClick={() => onDelete(item.key)} disabled={busyKey === item.key}>
+                      <Button variant="stop" size="sm" onClick={() => onDelete(item.key)} disabled={busyKey === item.key}>
                         {t('kyc.remove')}
                       </Button>
                     )}

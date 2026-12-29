@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '@/lib/api';
 import { distanceTo, placeFor } from '@/lib/places';
 import { nameOfSpot, townOfSpot } from '@/lib/spotName';
+import { offersVerified, showsVerified } from '@/lib/verified';
 import { Icon } from '@/components/ag/Icon';
 
 /** The prototype's place list for "Any place" (data.js HUBS). */
@@ -33,11 +34,12 @@ const MAX_PAGES = 10;
 type Origin = { lat: number; lng: number };
 
 /**
- * Home filter panel: four labelled questions, each a row of chips where exactly one is on.
+ * Home filter panel: labelled questions, each a row of chips where exactly one is on.
  *   Where: Anywhere, My location (named once found), or a town.  How far (once there is a place): any, 5 to 50 km.
- *   What: the type.  Sort by: best match or cheapest first.
+ *   What: the type.  aangan Verified (homestays, drivers, guides, or everything): any, or verified only.
+ *   Sort by: best match or cheapest first.
  * "Show N results" counts every match (all pages, not only the first 200), then opens /search with
- * these as its filters (Category reads near, within, sort and type from the address).
+ * these as its filters (Category reads near, within, ver, sort and type from the address).
  */
 export default function HomeFilterPanel({ query, onDone }: { query: string; onDone: () => void }) {
   const { t } = useTranslation();
@@ -51,6 +53,10 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
   const [rad, setRad] = useState(0);
   const [type, setType] = useState('');
   const [cheap, setCheap] = useState(false);
+  const [verifiedOn, setVerifiedOn] = useState(false);
+  // Asked only where a host can carry the badge; on another type the answer is kept but not used.
+  const verifiable = offersVerified(type);
+  const verified = verifiedOn && verifiable;
   const [all, setAll] = useState<any[] | null>(null);
 
   // The rows the count is taken from: every listing, or, once words are typed, what the smart search
@@ -81,13 +87,14 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
     if (!all) return null;
     return all.filter((it) => {
       if (!typeMatches(type, it.type)) return false;
+      if (verified && !showsVerified(it)) return false;
       if (origin && rad > 0) {
         const d = distanceTo(origin, it);
         if (!d || d.km > rad) return false;
       }
       return true;
     }).length;
-  }, [all, type, origin, rad]);
+  }, [all, type, verified, origin, rad]);
 
   const pickPlace = (p: string) => { setLocErr(''); setNear(p); if (!p) setRad(0); };
   const locate = () => {
@@ -113,8 +120,8 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
     );
   };
 
-  const active = !!(near || type || cheap || rad);
-  const clear = () => { setNear(''); setRad(0); setType(''); setCheap(false); setLocErr(''); };
+  const active = !!(near || type || cheap || rad || verified);
+  const clear = () => { setNear(''); setRad(0); setType(''); setCheap(false); setVerifiedOn(false); setLocErr(''); };
 
   const search = () => {
     const p = new URLSearchParams();
@@ -122,6 +129,7 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
     if (type) p.set('type', type);
     if (near) p.set('near', near);
     if (near && rad) p.set('within', String(rad));
+    if (verified) p.set('ver', '1');
     if (cheap) p.set('sort', 'price_asc');
     onDone();
     nav(`/search${p.toString() ? `?${p}` : ''}`);
@@ -174,6 +182,20 @@ export default function HomeFilterPanel({ query, onDone }: { query: string; onDo
           ))}
         </div>
       </fieldset>
+
+      {verifiable && (
+        <fieldset className="ag-home-fgroup" data-testid="home-filter-verified">
+          <legend>{t('kyc.aangan_verified', 'aangan Verified')}</legend>
+          <div className="chips">
+            <button type="button" className={chip(!verified)} aria-pressed={!verified} onClick={() => setVerifiedOn(false)} data-testid="home-filter-verified-any">
+              {t('filter.any', 'Any')}
+            </button>
+            <button type="button" className={chip(verified)} aria-pressed={verified} onClick={() => setVerifiedOn(true)} data-testid="home-filter-verified-only">
+              {t('category.verified_only', 'Verified only')}
+            </button>
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="ag-home-fgroup">
         <legend>{t('filter.sort_by', 'Sort by')}</legend>

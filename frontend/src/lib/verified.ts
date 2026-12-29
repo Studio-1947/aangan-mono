@@ -17,8 +17,11 @@ export function showsVerified(it: Verifiable | null | undefined): boolean {
   return !!it.provider_verified && VERIFIED_TYPES.includes(String(it.type));
 }
 
-/** Whether this kind of listing can carry the badge (where the "Verified only" filter is offered). */
+/** Whether this kind of listing can carry the badge. */
 export const canBeVerified = (type: string | null | undefined) => VERIFIED_TYPES.includes(String(type));
+
+/** Whether a list of this kind offers "Verified only": the badge's own kinds, and '' (every kind), which holds them. */
+export const offersVerified = (type: string | null | undefined): boolean => !type || canBeVerified(type);
 
 /**
  * The trip planner's stay and driver list: places on the route first, then verified hosts, then by

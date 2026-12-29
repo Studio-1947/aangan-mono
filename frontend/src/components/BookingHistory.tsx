@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CaretDown } from '@phosphor-icons/react';
 import { Button } from '@/components/ag';
@@ -40,7 +40,7 @@ export default function BookingHistory({ items, focusId, row, testId }: {
   );
 }
 
-/** One past booking on one or two lines; pressing it opens its full card below, again closes it. */
+/** One past booking on one or two lines; pressing it opens its full card below and brings it into view, again closes it. */
 export function HistoryRow({ b, who, amount, status, hint, openSignal, children, testId }: {
   b: any;
   /** After the dates: the guest, on the host's side. */
@@ -58,10 +58,19 @@ export function HistoryRow({ b, who, amount, status, hint, openSignal, children,
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(!!openSignal);
   useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
+  // Only when the person opened it: a notification does its own scrolling. "nearest" moves the page
+  // just enough, or not at all; a card taller than the screen gets its top in view.
+  const box = useRef<HTMLDivElement>(null);
+  const justOpened = useRef(false);
+  useEffect(() => {
+    if (!open || !justOpened.current) return;
+    justOpened.current = false;
+    box.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [open]);
   const line = [rowDates(formatTripDates(tripDay(b), b.check_in ? b.check_out : null, i18n.language)), who].filter(Boolean).join(' · ');
   return (
-    <>
-      <button type="button" className="ag-hist-row" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid={testId}>
+    <div ref={box} className="ag-hist-item">
+      <button type="button" className="ag-hist-row" aria-expanded={open} onClick={() => { justOpened.current = !open; setOpen(!open); }} data-testid={testId}>
         <span className="txt">
           <span className="ln"><b>{b.listing?.title || b.listing_title}</b>{amount ? <em>₹{Number(amount).toLocaleString('en-IN')}</em> : null}</span>
           <span className="ln"><span className="ag-small">{line}</span>{status}</span>
@@ -70,6 +79,6 @@ export function HistoryRow({ b, who, amount, status, hint, openSignal, children,
         <CaretDown className="chev" aria-hidden="true" />
       </button>
       {open && children()}
-    </>
+    </div>
   );
 }

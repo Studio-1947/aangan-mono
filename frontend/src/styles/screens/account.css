@@ -297,6 +297,8 @@ html[data-mode="dark"] .ag-account-tdtile > svg.i, html[data-mode="dark"] .ag-ac
 /* Past bookings on My trip and the host's Bookings: small rows by month (BookingHistory.tsx). */
 .ag-hist-month { display: flex; flex-direction: column; gap: 8px; }
 .ag-hist-month > h3 { margin: 0; font: 500 14px/20px var(--font); color: var(--ink-muted); }
+/* Kept clear of the sticky header and the tab bar when an opened booking is scrolled into view. */
+.ag-hist-item { display: flex; flex-direction: column; gap: 8px; scroll-margin: 76px 0 calc(var(--tabbar-h) + 16px); }
 .ag-hist-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px 10px 16px; border-radius: 18px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-strong); text-align: left; cursor: pointer; }
 .ag-hist-row:hover { border-color: var(--warmline); }
 .ag-hist-row:focus-visible { outline: 2px solid var(--r); outline-offset: 2px; }

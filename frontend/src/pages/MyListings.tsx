@@ -66,7 +66,6 @@ export default function MyListings() {
     return [...byKind.entries()].filter(([, g]) => g.length > 0);
   }, [listings, provider?.id, filter, type]);
   const all = (listings || []).filter((l) => l.provider_id === provider?.id);
-  const nOff = all.filter((l) => l.extras?.available === false).length;
 
   // The same switch as on the profile and the listing's page: saved at once, the one the server checks.
   const setTaking = async (l: any, on: boolean) => {
@@ -90,7 +89,7 @@ export default function MyListings() {
       <div className="ag-main" data-testid="my-listings">
         <div>
           <Link to="/provider/profile" className="ag-seeall">{t('hostProfile.title')}</Link>
-          <h1 className="ag-host-tabh mt-3">{t('host.your_listings', 'Your listings')} <span className="text-[var(--ink-muted)]">{all.length}</span></h1>
+          <h1 className="ag-host-tabh mt-3">{t('host.your_listings', 'Your listings')}</h1>
           <p className="ag-small mt-3">{t('hostProfile.listings_note', 'Tap one to edit its prices, details and photos.')}</p>
         </div>
 
@@ -108,7 +107,7 @@ export default function MyListings() {
         {/* Filter by Taking bookings, shown once there is something to tell apart. */}
         {all.length > 1 && (
           <Chips>
-            {([['all', `${t('home.filter_all', 'All')} · ${all.length}`], ['on', `${t('host.taking', 'Taking bookings')} · ${all.length - nOff}`], ['off', `${t('host.paused', 'Not taking bookings')} · ${nOff}`]] as [Filter, string][])
+            {([['all', t('home.filter_all', 'All')], ['on', t('host.taking', 'Taking bookings')], ['off', t('host.paused', 'Not taking bookings')]] as [Filter, string][])
               .map(([key, label]) => <Chip key={key} on={filter === key} onClick={() => setFilter(key)} data-testid={`listings-filter-${key}`}>{label}</Chip>)}
           </Chips>
         )}
@@ -117,7 +116,7 @@ export default function MyListings() {
 
         {groups.map(([kind, group]) => (
           <section key={kind} className="ag-host-sec" data-testid={`listings-group-${kind}`}>
-            <span className="ag-eyebrow">{t(`ob.wz.t_${kind}`, { defaultValue: kind })} · {group.length}</span>
+            <span className="ag-eyebrow">{t(`ob.wz.t_${kind}`, { defaultValue: kind })}</span>
             <div className="ag-host-lgrid">
               {group.map((l) => {
                 const e = l.extras || {};

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupPhotos } from './photoGroups';
+import { groupPhotos, replacePhoto } from './photoGroups';
 
 describe('homestay photo groups', () => {
   it('groups labelled photos front, outside, rooms, then the rest', () => {
@@ -16,5 +16,16 @@ describe('homestay photo groups', () => {
   });
   it('ignores an unknown label', () => {
     expect(groupPhotos(['a'], { a: 'garage' })).toEqual([{ kind: 'other', urls: ['a'] }]);
+  });
+});
+
+describe('replacePhoto', () => {
+  it('puts the new photo in the old place and hands over its label', () => {
+    expect(replacePhoto(['a', 'b', 'c'], { a: 'front', b: 'room' }, 'b', 'n')).toEqual({ images: ['a', 'n', 'c'], kinds: { a: 'front', n: 'room' } });
+    expect(replacePhoto(['a', 'b'], {}, 'a', 'n')).toEqual({ images: ['n', 'b'], kinds: {} });
+  });
+
+  it('changes nothing when the old photo is gone', () => {
+    expect(replacePhoto(['a'], { a: 'front' }, 'x', 'n')).toEqual({ images: ['a'], kinds: { a: 'front' } });
   });
 });

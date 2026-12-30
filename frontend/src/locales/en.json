@@ -1506,6 +1506,7 @@
     "add_photos": "Add Photos",
     "photo_alt": "Photo {{index}}",
     "cover": "Cover",
+    "change_photo": "Change photo",
     "make_cover": "Make cover",
     "photos_added_one": "{{count}} photo added. Hover any photo to remove it.",
     "photos_added_other": "{{count}} photos added. Hover any photo to remove it.",

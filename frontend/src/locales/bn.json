@@ -1310,6 +1310,7 @@
     "add_photos": "ছবি যোগ করুন",
     "photo_alt": "ছবি {{index}}",
     "cover": "কভার",
+    "change_photo": "ছবি বদলান",
     "make_cover": "কভার করুন",
     "photos_added_one": "{{count}}টি ছবি যোগ হয়েছে। সরাতে ছবির উপর কার্সর নিন।",
     "photos_added_other": "{{count}}টি ছবি যোগ হয়েছে। সরাতে ছবির উপর কার্সর নিন।",

@@ -1310,6 +1310,7 @@
     "add_photos": "फोटो थप्नुहोस्",
     "photo_alt": "फोटो {{index}}",
     "cover": "कभर",
+    "change_photo": "फोटो बदल्नुहोस्",
     "make_cover": "कभर बनाउनुहोस्",
     "photos_added_one": "{{count}} फोटो थपियो। हटाउन फोटोमा कर्सर लैजानुहोस्।",
     "photos_added_other": "{{count}} फोटो थपिए। हटाउन फोटोमा कर्सर लैजानुहोस्।",

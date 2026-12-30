@@ -14,7 +14,8 @@ import { sizedImage } from '@/lib/photoSize';
 /**
  * Account → My Listings: every listing the business runs, of any kind, as cards with what a host
  * checks at a glance (status, price, what it offers, photos, new requests), grouped by kind and
- * filterable by whether it is taking bookings. A card opens the listing's own page
+ * filterable by kind and by whether it is taking bookings, and sortable within a kind (newest first,
+ * oldest first, name). A card opens the listing's own page
  * (/provider/listings/:id), and Edit its form (user decision 2026-11-24). The Business profile shows
  * the same listings in short and links here.
  */
@@ -23,6 +24,7 @@ import { sizedImage } from '@/lib/photoSize';
 const OFFER_FIELD: Record<string, string> = { homestay: 'rooms', cafe: 'menu', shop: 'goods', guide: 'services', driver: 'routes' };
 
 type Filter = 'all' | 'on' | 'off';
+type Sort = 'new' | 'old' | 'name';
 
 export default function MyListings() {
   const { t } = useTranslation();
@@ -34,6 +36,8 @@ export default function MyListings() {
   const [listings, setListings] = useState<any[] | null>(null);
   const [bookings, setBookings] = useState<any[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
+  const [kindPick, setKind] = useState('all');
+  const [sort, setSort] = useState<Sort>('new');
   const [switching, setSwitching] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,18 +59,24 @@ export default function MyListings() {
   const type: string = provider?.business_type || '';
   const live = provider?.status === 'active';
 
-  // This business's own listings, grouped by kind (its own kind first), newest first within a kind.
+  const all = (listings || []).filter((l) => l.provider_id === provider?.id);
+  // Only the kinds this host has, its own first. A picked kind whose last listing is gone falls back to all.
+  const kinds = [...new Set<string>(all.map((l) => l.type))].sort((a, b) => Number(b === type) - Number(a === type));
+  const kind = kinds.includes(kindPick) ? kindPick : 'all';
+
+  // This business's own listings, grouped by kind (its own kind first), sorted within a kind.
   const groups = useMemo(() => {
     const own = (listings || []).filter((l) => l.provider_id === provider?.id)
       .filter((l) => filter === 'all' || (filter === 'on') === (l.extras?.available !== false))
-      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      .filter((l) => kind === 'all' || l.type === kind)
+      .sort((a, b) => (sort === 'name'
+        ? String(a.title || '').localeCompare(String(b.title || ''))
+        : String(a.created_at).localeCompare(String(b.created_at)) * (sort === 'old' ? 1 : -1)));
     const byKind = new Map<string, any[]>();
     if (type) byKind.set(type, []);
     for (const l of own) byKind.set(l.type, [...(byKind.get(l.type) || []), l]);
     return [...byKind.entries()].filter(([, g]) => g.length > 0);
-  }, [listings, provider?.id, filter, type]);
-  const all = (listings || []).filter((l) => l.provider_id === provider?.id);
-  const nOff = all.filter((l) => l.extras?.available === false).length;
+  }, [listings, provider?.id, filter, kind, sort, type]);
 
   // The same switch as on the profile and the listing's page: saved at once, the one the server checks.
   const setTaking = async (l: any, on: boolean) => {
@@ -90,7 +100,7 @@ export default function MyListings() {
       <div className="ag-main" data-testid="my-listings">
         <div>
           <Link to="/provider/profile" className="ag-seeall">{t('hostProfile.title')}</Link>
-          <h1 className="ag-host-tabh mt-3">{t('host.your_listings', 'Your listings')} <span className="text-[var(--ink-muted)]">{all.length}</span></h1>
+          <h1 className="ag-host-tabh mt-3">{t('host.your_listings', 'Your listings')}</h1>
           <p className="ag-small mt-3">{t('hostProfile.listings_note', 'Tap one to edit its prices, details and photos.')}</p>
         </div>
 
@@ -105,19 +115,30 @@ export default function MyListings() {
           <ButtonLink to="/feed" variant="text" data-testid="post-update-cta">{t('pd.post_update')}</ButtonLink>
         </div>
 
-        {/* Filter by Taking bookings, shown once there is something to tell apart. */}
-        {all.length > 1 && (
-          <Chips>
-            {([['all', `${t('home.filter_all', 'All')} · ${all.length}`], ['on', `${t('host.taking', 'Taking bookings')} · ${all.length - nOff}`], ['off', `${t('host.paused', 'Not taking bookings')} · ${nOff}`]] as [Filter, string][])
+        {/* Filters by kind and by Taking bookings, and the order, shown once there is something to tell apart. */}
+        {all.length > 1 && (<div className="ag-host-filters" data-testid="listings-filters">
+          {kinds.length > 1 && (
+            <Chips scroll aria-label={t('host.f_type', 'Filter by type')}>
+              <Chip on={kind === 'all'} onClick={() => setKind('all')} data-testid="listings-kind-all">{t('ui.providerDashboard.all_listings')}</Chip>
+              {kinds.map((k) => <Chip key={k} on={kind === k} onClick={() => setKind(k)} data-testid={`listings-kind-${k}`}>{t(`ob.wz.t_${k}`, { defaultValue: k })}</Chip>)}
+            </Chips>
+          )}
+          <Chips scroll>
+            {([['all', t('home.filter_all', 'All')], ['on', t('host.taking', 'Taking bookings')], ['off', t('host.paused', 'Not taking bookings')]] as [Filter, string][])
               .map(([key, label]) => <Chip key={key} on={filter === key} onClick={() => setFilter(key)} data-testid={`listings-filter-${key}`}>{label}</Chip>)}
           </Chips>
-        )}
+          <span className="ag-small">{t('filter.sort_by', 'Sort by')}</span>
+          <Chips scroll aria-label={t('filter.sort_by', 'Sort by')}>
+            {([['new', t('host.sort_new', 'Newest first')], ['old', t('host.sort_old', 'Oldest first')], ['name', t('filter.sort_name_asc', 'Name: A – Z')]] as [Sort, string][])
+              .map(([key, label]) => <Chip key={key} on={sort === key} onClick={() => setSort(key)} data-testid={`listings-sort-${key}`}>{label}</Chip>)}
+          </Chips>
+        </div>)}
 
-        {groups.length === 0 && <p className="ag-small" data-testid="listings-empty">{t('pd.no_listings', 'You have no active listings.')}</p>}
+        {groups.length === 0 && <p className="ag-small" data-testid="listings-empty">{all.length ? t('host.f_none', 'No listings match these filters.') : t('pd.no_listings', 'You have no active listings.')}</p>}
 
-        {groups.map(([kind, group]) => (
-          <section key={kind} className="ag-host-sec" data-testid={`listings-group-${kind}`}>
-            <span className="ag-eyebrow">{t(`ob.wz.t_${kind}`, { defaultValue: kind })} · {group.length}</span>
+        {groups.map(([k, group]) => (
+          <section key={k} className="ag-host-sec" data-testid={`listings-group-${k}`}>
+            <span className="ag-eyebrow">{t(`ob.wz.t_${k}`, { defaultValue: k })}</span>
             <div className="ag-host-lgrid">
               {group.map((l) => {
                 const e = l.extras || {};

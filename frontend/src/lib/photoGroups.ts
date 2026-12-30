@@ -14,3 +14,17 @@ export function groupPhotos(images: string[], kinds?: Record<string, string> | n
   }
   return [...groups].filter(([, urls]) => urls.length > 0).map(([kind, urls]) => ({ kind, urls }));
 }
+
+/**
+ * One photo changed for another in the same place, so the rest keep their order. The new photo takes
+ * over the old one's label. If the old photo was removed meanwhile, nothing changes.
+ */
+export function replacePhoto<K extends string>(images: string[], kinds: Record<string, K>, from: string, to: string) {
+  const at = images.indexOf(from);
+  if (at < 0) return { images, kinds };
+  const next = images.map((url, i) => (i === at ? to : url));
+  const labels = { ...kinds };
+  if (labels[from]) labels[to] = labels[from];
+  if (!next.includes(from)) delete labels[from];
+  return { images: next, kinds: labels };
+}

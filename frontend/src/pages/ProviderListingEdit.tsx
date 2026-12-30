@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import api from '@/lib/api';
 import { apiError } from '@/lib/plans';
 import { useSeo } from '@/components/Seo';
-import { uploadImages } from '@/lib/uploadImage';
+import { uploadImage, uploadImages } from '@/lib/uploadImage';
+import { replacePhoto } from '@/lib/photoGroups';
 import { photoGoalFor } from '@/lib/photoGoal';
 import { ROOM_BATHS, ROOM_BEDS, ROOM_FOODS, roomFit, roomPhotos, roomsCapacity } from '@/lib/roomFit';
 import { normalizeRoutes, startingPriceFrom } from '@/lib/routeFares';
@@ -133,11 +134,12 @@ export default function ProviderListingEdit() {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
   // Photos still uploading in a rooms / food / menu / goods / services list, by list. Save waits for
   // them (and for the gallery), so a photo never misses the save it was added for.
   const [rowUploads, setRowUploads] = useState<Record<string, boolean>>({});
   const trackUploads = (list: string) => (on: boolean) => setRowUploads((p) => (!!p[list] === on ? p : { ...p, [list]: on }));
-  const photosUploading = !!uploading || Object.values(rowUploads).some(Boolean);
+  const photosUploading = !!uploading || !!replacing || Object.values(rowUploads).some(Boolean);
   const [msg, setMsg] = useState<string | null>(null);
   // Back to the listing: one step back when it was opened from there (or the dashboard), else straight to it.
   const leave = useGoBack(`/provider/listings/${id}`);
@@ -184,6 +186,21 @@ export default function ProviderListingEdit() {
     try { const urls = await uploadImages(files); setForm((f) => (f ? { ...f, images: [...f.images, ...urls] } : f)); }
     catch (err) { setMsg(typeof err === 'string' ? err : t('kyc.uploadFailed')); }
     finally { setUploading(null); }
+  };
+
+  // Another photo in the same place, so the order (and which one is the cover) stays.
+  const changePhoto = async (from: string, file: File) => {
+    setReplacing(from);
+    try {
+      const url = await uploadImage(file);
+      setForm((f) => {
+        if (!f) return f;
+        const next = replacePhoto(f.images, f.photo_kinds, from, url);
+        return { ...f, images: next.images, photo_kinds: next.kinds };
+      });
+    }
+    catch (err) { setMsg(typeof err === 'string' ? err : t('kyc.uploadFailed')); }
+    finally { setReplacing(null); }
   };
 
   if (state === 'missing' || state === 'failed') {
@@ -475,6 +492,7 @@ export default function ProviderListingEdit() {
             <span className="text-xs text-[var(--ink-muted)]">{t('hostProfile.first_is_cover', 'The first photo is the cover travellers see on this listing. Tap Make cover to change it.')}</span>
             <GalleryUploader images={form.images} uploading={uploading === 'images'} onFilesSelected={uploadGallery}
               onRemove={(i) => setForm((f) => (f ? { ...f, images: f.images.filter((_, j) => j !== i) } : f))}
+              onReplace={changePhoto} replacing={replacing}
               onMakeCover={(i) => setForm((f) => (f ? { ...f, images: [f.images[i], ...f.images.filter((_, j) => j !== i)] } : f))}
               {...(type === 'homestay' ? {
                 kinds: form.photo_kinds,

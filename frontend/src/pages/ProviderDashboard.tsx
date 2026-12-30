@@ -546,7 +546,10 @@ function ProviderDashboardPage() {
         </p>
 
         <section className="ag-host-sec">
-          <SecHead title={<>{t('host.your_listings', 'Your listings')} <span className="n">{listings.length}</span></>} action={SHOW_SEE_ALL_LISTINGS ? <SeeAll to="/my-listings" data-testid="host-see-listings">{t('home.see_all', 'See all')}</SeeAll> : undefined} />
+          <SecHead title={t('host.your_listings', 'Your listings')} action={<>
+            {SHOW_SEE_ALL_LISTINGS && <SeeAll to="/my-listings" data-testid="host-see-listings">{t('home.see_all', 'See all')}</SeeAll>}
+            <span className="n" data-testid="host-listing-count">{listings.length}</span>
+          </>} />
           {listings.length > 1 && (() => {
             // Only the types and states this host actually has, each with its count.
             const types = [...new Set(listings.map((l) => l.type))];
